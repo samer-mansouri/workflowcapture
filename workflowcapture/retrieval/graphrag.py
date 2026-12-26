@@ -178,6 +178,14 @@ class CapabilityRetrieval:
             "application": application,
             "vector_baseline": baseline[:limit],
             "evidence": selected,
+            "retrieval_trace": [
+                {"key": point["payload"]["key"], "vector_score": point["score"], "graph_score": None}
+                for point in baseline[:limit]
+            ] + [
+                {"key": item["key"], "vector_score": item["vector_score"],
+                 "graph_score": item["score"], "depth": item.get("depth", 0)}
+                for item in selected
+            ],
             "compilation_input": self._input_projection(selected, "compile"),
             "repair_input": self._input_projection(selected, "repair"),
         }

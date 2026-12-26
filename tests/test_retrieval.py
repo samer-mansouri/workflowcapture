@@ -40,6 +40,10 @@ def test_application_evidence_is_comparable_and_provenance_preserving():
     assert result["compilation_input"][0]["purpose"] == "compile"
     assert result["repair_input"][0]["purpose"] == "repair"
     assert result["compilation_input"][0]["provenance"]["project"] == "tenant-a"
+    assert result["retrieval_trace"] == [
+        {"key": "tenant-a:save", "vector_score": 0.91, "graph_score": None},
+        {"key": "tenant-a:save", "vector_score": 0.91, "graph_score": 0.91, "depth": 0},
+    ]
 
 
 def test_application_evidence_rejects_unbounded_depth_and_missing_scope():

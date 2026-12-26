@@ -42,6 +42,7 @@ def main():
         "vector_count": len(result["vector_baseline"]), "graph_count": len(result["evidence"]),
         "vector_keys": [row["payload"]["key"] for row in result["vector_baseline"]],
         "graph_keys": [row["key"] for row in result["evidence"]],
+        "retrieval_trace": result["retrieval_trace"],
         "provenance_count": sum(bool(row.get("provenance")) for row in result["evidence"]),
         "embedding_batches": len(embeddings.usage_records),
     }, sort_keys=True))
