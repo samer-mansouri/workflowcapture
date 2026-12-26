@@ -53,3 +53,10 @@ def test_side_effects_need_write_review_and_no_retries():
                         side_effect=True), risk="read")
     workflow(Action(id="save", kind="click", selectors=[Selector(kind="text", value="Save")],
                     side_effect=True), risk="write", review_required=True)
+
+
+def test_numeric_and_boolean_condition_values():
+    from workflowcapture.schema import Action, Condition
+
+    assert Action(id="set_quantity", kind="assign", value=5, output="quantity").value == 5
+    assert Condition(kind="variable_equals", value=False, variable="enabled").value is False

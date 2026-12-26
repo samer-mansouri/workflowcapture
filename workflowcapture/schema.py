@@ -76,11 +76,13 @@ class Parameter(StrictModel):
 class Condition(StrictModel):
     kind: Literal["visible", "text_equals", "url_equals", "variable_equals"]
     selectors: list[Selector] | None = Field(default=None, max_length=100)
-    value: Scalar | None = Field(default=None, max_length=100_000)
+    value: Scalar | None = None
     variable: str | None = Field(default=None, min_length=1, max_length=256)
 
     @model_validator(mode="after")
     def condition_shape(self) -> "Condition":
+        if isinstance(self.value, str) and len(self.value) > 100_000:
+            raise ValueError("condition value is too long")
         if self.kind == "visible":
             if not self.selectors:
                 raise ValueError("visible requires selectors")
@@ -99,7 +101,7 @@ class Action(StrictModel):
     id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z_][A-Za-z0-9_-]*$")
     kind: Literal["navigate", "click", "fill", "select", "read_text", "extract", "wait", "assert", "assign", "branch"]
     selectors: list[Selector] | None = Field(default=None, max_length=100)
-    value: Scalar | None = Field(default=None, max_length=100_000)
+    value: Scalar | None = None
     url: str | None = Field(default=None, min_length=1, max_length=8192)
     output: str | None = Field(default=None, min_length=1, max_length=256)
     depends_on: list[str] = Field(default_factory=list, max_length=100)
@@ -114,16 +116,18 @@ class Action(StrictModel):
 
     @model_validator(mode="after")
     def action_shape(self) -> "Action":
+        if isinstance(self.value, str) and len(self.value) > 100_000:
+            raise ValueError("action value is too long")
         if self.kind == "navigate" and not self.url:
             raise ValueError("navigate requires url")
-        if self.kind in {"click", "fill", "select", "read_text", "wait"} and not self.selectors:
+        if self.kind in {"click", "fill", "select", "read_text", "extract"} and not self.selectors:
             raise ValueError(f"{self.kind} requires selectors")
         if self.kind in {"fill", "select", "assign"} and self.value is None:
             raise ValueError(f"{self.kind} requires value")
         if self.kind == "branch" and self.condition is None:
             raise ValueError("branch requires condition")
-        if self.kind == "assert" and self.condition is None:
-            raise ValueError("assert requires condition")
+        if self.kind in {"assert", "wait"} and self.condition is None:
+            raise ValueError(f"{self.kind} requires condition")
         if self.kind in {"read_text", "extract", "assign"} and not self.output:
             raise ValueError(f"{self.kind} requires output")
         if self.kind == "branch" and (self.then is None or self.otherwise is None):
@@ -156,7 +160,7 @@ class Workflow(StrictModel):
         known = set(self.parameters)
         if len(self.parameters) > 256 or any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", n) for n in self.parameters):
             raise ValueError("invalid parameter name")
-        if self.risk == "write" and any(a.side_effect for a in self.actions) and not self.review_required:
+        if self.risk == "write" and not self.review_required:
             raise ValueError("write side effects require review")
         for action in self.actions:
             for dep in action.depends_on:
