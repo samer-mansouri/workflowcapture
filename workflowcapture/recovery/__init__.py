@@ -160,22 +160,43 @@ def capture_failure(result: Any) -> RecoveryFailure:
 
 @dataclass
 class ReplayLedger:
-    """In memory proof that completed side effects are not dispatched twice."""
+    """Track replay safety for actions whose dispatch outcome is known."""
 
     completed_writes: set[str] = field(default_factory=set)
+    unresolved_writes: set[str] = field(default_factory=set)
     dispatches: list[str] = field(default_factory=list)
 
     def should_dispatch(self, action: Action) -> bool:
-        if action.side_effect and action.id in self.completed_writes:
+        if action.side_effect and (
+            action.id in self.completed_writes or action.id in self.unresolved_writes
+        ):
             return False
         return True
 
-    def record(self, action: Action, *, succeeded: bool) -> None:
-        if not succeeded:
+    def record(self, action: Action, *, succeeded: bool, uncertain: bool = False) -> None:
+        """Record an attempted dispatch; unresolved writes require verification.
+
+        ``uncertain`` documents an outcome such as a connection loss after the
+        request may have reached the target. Both failed and uncertain writes
+        are held out of replay until :meth:`verify` establishes their result.
+        """
+        if action.side_effect and (not succeeded or uncertain):
+            self.unresolved_writes.add(action.id)
             return
         self.dispatches.append(action.id)
         if action.side_effect:
+            self.completed_writes.discard(action.id)
             self.completed_writes.add(action.id)
+
+    def verify(self, action: Action, *, applied: bool) -> None:
+        """Resolve an uncertain or failed side-effect dispatch independently."""
+        if not action.side_effect:
+            return
+        self.unresolved_writes.discard(action.id)
+        if applied:
+            self.completed_writes.add(action.id)
+        else:
+            self.completed_writes.discard(action.id)
 
     def assert_safe(self) -> None:
         writes = [item for item in self.dispatches if item in self.completed_writes]
@@ -184,7 +205,11 @@ class ReplayLedger:
 
 
 def replay_plan(workflow: Workflow, ledger: ReplayLedger) -> list[str]:
-    """Return actions eligible for replay after a failure, excluding completed writes."""
+    """Return actions eligible for replay after a failure.
+
+    Completed, failed, and uncertain side effects are excluded. An unresolved
+    side effect becomes eligible only after ``ledger.verify(..., applied=False)``.
+    """
     plan = [action.id for action in workflow.actions if ledger.should_dispatch(action)]
     ledger.assert_safe()
     return plan

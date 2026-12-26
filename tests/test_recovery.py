@@ -79,12 +79,36 @@ def test_failure_capture_and_safe_replay_prevent_duplicate_write():
     ledger.assert_safe()
 
 
-def test_replay_allows_failed_write_once_and_does_not_mark_it_completed():
+def test_replay_refuses_ambiguous_write_until_verified():
+    save = workflow().actions[1]
+    ledger = ReplayLedger()
+    ledger.record(save, succeeded=False, uncertain=True)
+    assert not ledger.should_dispatch(save)
+    assert replay_plan(workflow(), ledger) == ["fill"]
+    ledger.verify(save, applied=False)
+    assert ledger.should_dispatch(save)
+
+
+def test_replay_excludes_successful_write_but_allows_safe_read():
+    save = workflow().actions[1]
+    read = Action.model_validate({
+        "id": "status", "kind": "read_text",
+        "selectors": [{"kind": "label", "value": "Status"}], "output": "status",
+    })
+    replay_workflow = workflow().model_copy(update={"actions": [save, read]})
+    ledger = ReplayLedger()
+    ledger.record(save, succeeded=True)
+    assert replay_plan(replay_workflow, ledger) == ["status"]
+
+
+def test_replay_keeps_failed_write_blocked_until_verification():
     save = Action.model_validate({
         "id": "save", "kind": "click", "selectors": [{"kind": "text", "value": "Save"}], "side_effect": True,
     })
     ledger = ReplayLedger()
     ledger.record(save, succeeded=False)
+    assert not ledger.should_dispatch(save)
+    ledger.verify(save, applied=False)
     assert ledger.should_dispatch(save)
     ledger.record(save, succeeded=True)
     assert not ledger.should_dispatch(save)
