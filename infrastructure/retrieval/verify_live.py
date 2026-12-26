@@ -19,9 +19,43 @@ def load_env(path):
         os.environ.setdefault(key.strip(), value.strip().strip("'\""))
 
 
+def private_env_paths():
+    """Return the default private env files, with an optional explicit override."""
+    if len(sys.argv) > 1:
+        return [Path(argument) for argument in sys.argv[1:]]
+    private = Path("/home/samer/.local/share/workflowcapture-private")
+    return [private / "knowledge.env", private / "openai.env"]
+
+
+def load_private_env():
+    for path in private_env_paths():
+        if path.is_file():
+            load_env(path)
+
+
+def _safe_result(result, embeddings):
+    baseline = result["vector_baseline"]
+    evidence = result["evidence"]
+    baseline_keys = [row["payload"]["key"] for row in baseline]
+    graph_keys = [row["key"] for row in evidence]
+    return {
+        "status": "ok", "project": result["project"], "application": result["application"],
+        "query": result["query"], "vector_count": len(baseline), "graph_count": len(evidence),
+        "vector_keys": baseline_keys, "graph_keys": graph_keys,
+        "recovered_keys": [key for key in graph_keys if key not in baseline_keys],
+        "graph_depths": [row.get("depth", 0) for row in evidence],
+        "retrieval_trace": result["retrieval_trace"],
+        "provenance": [{"key": row["key"], "project": row["provenance"]["project"],
+                        "application": row["provenance"]["application"],
+                        "references": row["provenance"]["references"],
+                        "depth": row["provenance"]["depth"]} for row in evidence],
+        "embedding_batches": len(embeddings.usage_records),
+        "embedding_usage": embeddings.usage_records,
+    }
+
+
 def main():
-    env_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("knowledge.env")
-    load_env(env_path)
+    load_private_env()
     required = ["OPENAI_API_KEY", "WC_NEO4J_PASSWORD", "WC_QDRANT_KEY"]
     missing = [key for key in required if not os.environ.get(key)]
     if missing:
@@ -35,17 +69,11 @@ def main():
     vectors.initialize()
     result = CapabilityRetrieval(graph, vectors).application_evidence(
         os.environ.get("WC_PROJECT", "demo"), os.environ.get("WC_APPLICATION", "crm.example.test"),
-        os.environ.get("WC_RETRIEVAL_QUERY", "save contact"), limit=5,
+        os.environ.get("WC_RETRIEVAL_QUERY", "save contact"),
+        limit=int(os.environ.get("WC_RETRIEVAL_LIMIT", "5")),
+        traversal_depth=int(os.environ.get("WC_TRAVERSAL_DEPTH", "2")),
     )
-    print(json.dumps({
-        "status": "ok", "project": result["project"], "application": result["application"],
-        "vector_count": len(result["vector_baseline"]), "graph_count": len(result["evidence"]),
-        "vector_keys": [row["payload"]["key"] for row in result["vector_baseline"]],
-        "graph_keys": [row["key"] for row in result["evidence"]],
-        "retrieval_trace": result["retrieval_trace"],
-        "provenance_count": sum(bool(row.get("provenance")) for row in result["evidence"]),
-        "embedding_batches": len(embeddings.usage_records),
-    }, sort_keys=True))
+    print(json.dumps(_safe_result(result, embeddings), sort_keys=True))
 
 
 if __name__ == "__main__":
