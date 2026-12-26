@@ -30,6 +30,41 @@ class RepairProvider(Protocol):
     async def propose(self, prompt: str) -> Any: ...
 
 
+class EvidenceRetrieval(Protocol):
+    def retrieve(self, project: str, query: str, *, limit: int = 5, origin: str | None = None) -> Mapping[str, Any]: ...
+
+
+class RecoveryRuntime:
+    """Runtime repair coordinator backed by project-scoped persisted evidence."""
+
+    def __init__(self, *, project: str, retrieval: EvidenceRetrieval, provider: RepairProvider, limit: int = 5):
+        if not project or len(project) > 128:
+            raise ValueError("recovery project must be a nonempty identifier of at most 128 characters")
+        if not 1 <= limit <= 10:
+            raise ValueError("recovery evidence limit must be between 1 and 10")
+        self.project = project
+        self.retrieval = retrieval
+        self.provider = provider
+        self.limit = limit
+
+    async def propose(self, workflow: Workflow, action: Action, error: str, *, origin: str | None = None) -> tuple[RepairProposal, list[dict[str, Any]]]:
+        query = f"{workflow.objective} {action.id} {action.kind} {error[:1000]}"
+        result = self.retrieval.retrieve(self.project, query, limit=self.limit, origin=origin)
+        raw_evidence = result.get("evidence") if isinstance(result, Mapping) else None
+        if not isinstance(raw_evidence, list):
+            raise ValueError("recovery retrieval returned no persisted graph evidence")
+        evidence = [dict(item) for item in raw_evidence if isinstance(item, Mapping)]
+        if not evidence or any(item.get("project") != self.project for item in evidence):
+            raise ValueError("recovery evidence is outside the project scope")
+        prompt = json.dumps({
+            "workflow_id": workflow.id, "project": self.project, "action_id": action.id,
+            "action_kind": action.kind, "failure": error[:2000], "evidence": evidence,
+        }, ensure_ascii=False, sort_keys=True)
+        raw = await self.provider.propose(prompt)
+        proposal = raw if isinstance(raw, RepairProposal) else RepairProposal.model_validate(raw)
+        return validate_repair(workflow, proposal, evidence, failure_action_id=action.id), evidence
+
+
 class OpenAIRepairProvider:
     """Use OpenAI structured outputs for selector repair proposals."""
 
@@ -216,6 +251,6 @@ def replay_plan(workflow: Workflow, ledger: ReplayLedger) -> list[str]:
 
 
 __all__ = [
-    "OpenAIRepairProvider", "RepairProposal", "ReplayLedger", "RecoveryFailure",
+    "OpenAIRepairProvider", "RepairProposal", "RecoveryRuntime", "ReplayLedger", "RecoveryFailure",
     "capture_failure", "replay_plan", "validate_repair",
 ]

@@ -166,6 +166,8 @@ async def execute(
     approved: bool = False,
     evidence_dir: Path | None = None,
     on_event: Callable[[dict[str, Any]], Any] | None = None,
+    recovery_runtime: Any | None = None,
+    replay_ledger: Any | None = None,
 ) -> ExecutionResult:
     """Execute a validated workflow against a Playwright page."""
     events: list[dict[str, Any]] = []
@@ -195,6 +197,10 @@ async def execute(
         while index < len(workflow.actions):
             action = workflow.actions[index]
             timeout_ms = min(action.timeout_ms or _DEFAULT_TIMEOUT_MS, _MAX_TIMEOUT_MS)
+            if replay_ledger is not None and not replay_ledger.should_dispatch(action):
+                events.append({"action_id": action.id, "kind": action.kind, "status": "replay_blocked"})
+                index += 1
+                continue
             if action.depends_on and any(not any(event.get("action_id") == dep and event.get("status") == "succeeded" for event in events) for dep in action.depends_on):
                 raise _ExecutionError(f"dependencies not satisfied for {action.id}")
             if action.kind not in {"assert", "wait", "branch"} and action.condition and not await _condition(action.condition, page, variables):
@@ -212,8 +218,23 @@ async def execute(
                         await _wait_condition(action.postcondition, page, variables, timeout_ms)
                     if _origin(page.url) not in origins and page.url != "about:blank":
                         raise _ExecutionError("page origin is outside the allowlist")
+                    if replay_ledger is not None:
+                        replay_ledger.record(action, succeeded=True)
                     break
                 except Exception as exc:
+                    if replay_ledger is not None and action.side_effect:
+                        replay_ledger.record(action, succeeded=False, uncertain=True)
+                    if recovery_runtime is not None and not action.side_effect and action.kind in {"click", "fill", "select", "read_text", "extract"}:
+                        try:
+                            proposal, graph_evidence = await recovery_runtime.propose(workflow, action, str(exc), origin=_origin(page.url))
+                            action = action.model_copy(update={"selectors": proposal.selectors})
+                            events.append({"action_id": action.id, "kind": action.kind, "status": "repaired", "evidence_refs": proposal.evidence_refs, "graph_evidence": graph_evidence})
+                            await asyncio.wait_for(_run_action(action, page, variables, origins, timeout_ms), timeout_ms / 1000)
+                            if replay_ledger is not None:
+                                replay_ledger.record(action, succeeded=True)
+                            break
+                        except Exception as repair_exc:
+                            events.append({"action_id": action.id, "status": "repair_failed", "error": str(repair_exc)})
                     if attempt + 1 == attempts:
                         raise _ExecutionError(f"action {action.id} failed: {exc}") from exc
             done = {"action_id": action.id, "kind": action.kind, "status": "succeeded"}

@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from workflowcapture.recovery import (
+    RecoveryRuntime,
     RepairProposal,
     ReplayLedger,
     capture_failure,
@@ -124,9 +125,40 @@ def test_openai_provider_uses_strict_structured_output_schema():
 
 
 
-def test_repair_validation_does_not_require_dispatch_or_browser():
-    proposal = RepairProposal.model_validate({
-        "action_id": "fill", "selectors": [{"kind": "label", "value": "New label"}],
-        "rationale": "Persisted observation", "evidence_refs": ["revision:fill"],
-    })
-    assert validate_repair(workflow(), proposal, evidence(), failure_action_id="fill").action_id == "fill"
+
+def test_runtime_uses_project_scoped_persisted_evidence():
+    class Retrieval:
+        def retrieve(self, project, query, *, limit, origin=None):
+            assert project == "tenant-a"
+            assert origin == "http://127.0.0.1:18681"
+            return {"evidence": [{"key": "revision:fill", "project": project, "depth": 1,
+                "seed_keys": ["revision:fill"], "references": ["event-7"],
+                "selectors": [{"kind": "label", "value": "Company name", "role": None}]}]}
+
+    class Provider:
+        async def propose(self, prompt):
+            assert '"project": "tenant-a"' in prompt
+            return {"action_id": "fill", "selectors": [{"kind": "label", "value": "Company name"}],
+                    "rationale": "Selector is present in persisted tenant evidence.",
+                    "evidence_refs": ["revision:fill"]}
+
+    proposal, evidence = __import__("asyncio").run(RecoveryRuntime(
+        project="tenant-a", retrieval=Retrieval(), provider=Provider(),
+    ).propose(workflow(), workflow().actions[0], "selector failure", origin="http://127.0.0.1:18681"))
+    assert proposal.action_id == "fill"
+    assert evidence[0]["depth"] == 1
+
+
+def test_runtime_rejects_cross_project_graph_evidence():
+    class Retrieval:
+        def retrieve(self, project, query, *, limit, origin=None):
+            return {"evidence": [{"key": "foreign", "project": "tenant-b", "selectors": []}]}
+
+    class Provider:
+        async def propose(self, prompt):
+            raise AssertionError("provider must not receive foreign evidence")
+
+    with pytest.raises(ValueError, match="project scope"):
+        __import__("asyncio").run(RecoveryRuntime(
+            project="tenant-a", retrieval=Retrieval(), provider=Provider(),
+        ).propose(workflow(), workflow().actions[0], "selector failure"))
