@@ -115,3 +115,20 @@ def test_pi_counts_completed_assistant_message_usage():
     events = [{"type": "message_update", "message": message}, {"type": "message_end", "message": message}]
     result = _pi_final_assistant("\n".join(json.dumps(event) for event in events))
     assert result["_usage"]["totalTokens"] == 15
+
+
+@run_async
+async def test_flat_workflow_separates_metadata_from_validated_fields():
+    response = workflow_payload()
+    flat = dict(response.pop("workflow"), **response)
+    result = await compile_recording(CAPTURE, FixtureProvider(flat))
+    assert result.workflow.id == "compiled"
+    assert result.decisions == response["decisions"]
+
+
+@run_async
+async def test_flat_workflow_still_rejects_unsupported_fields():
+    response = workflow_payload()
+    flat = dict(response.pop("workflow"), executable="unknown", **response)
+    with pytest.raises(ValueError, match="Extra inputs"):
+        await compile_recording(CAPTURE, FixtureProvider(flat))

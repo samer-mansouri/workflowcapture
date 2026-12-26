@@ -102,6 +102,7 @@ class PiProvider:
         self.executable = executable
         self.model = model
         self.timeout = timeout
+        self.usage_records: list[dict[str, Any]] = []
 
     async def complete(self, prompt: str) -> Any:
         args = [
@@ -122,7 +123,10 @@ class PiProvider:
         if process.returncode != 0:
             detail = stderr.decode("utf-8", "replace")[-1000:]
             raise RuntimeError(f"Pi compiler exited with {process.returncode}: {detail}")
-        return _pi_final_assistant(stdout.decode("utf-8", "replace"))
+        result = _pi_final_assistant(stdout.decode("utf-8", "replace"))
+        if isinstance(result, Mapping) and isinstance(result.get("_usage"), Mapping):
+            self.usage_records.append(dict(result["_usage"]))
+        return result
 
 
 def _pi_final_assistant(output: str) -> dict[str, Any] | str:
@@ -186,7 +190,10 @@ async def compile_recording(
         try:
             raw = await provider.complete(prompt)
             payload, usage = _provider_payload(raw)
-            workflow_data = payload.get("workflow", payload) if isinstance(payload, Mapping) else payload
+            workflow_data = payload.get("workflow") if "workflow" in payload else {
+                key: value for key, value in payload.items()
+                if key not in {"decisions", "warnings", "usage"}
+            }
             if not isinstance(workflow_data, Mapping):
                 raise ValueError("provider must return a workflow JSON object")
             workflow = Workflow.model_validate(workflow_data)
