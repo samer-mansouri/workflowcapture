@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "WorkflowCapture Recorder",
+  "version": "1.0.0",
+  "description": "Record browser actions as WorkflowCapture v1 JSON.",
+  "permissions": ["storage", "tabs", "downloads"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "action": { "default_popup": "popup.html" },
+  "background": { "service_worker": "dist/background.js", "type": "module" },
+  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["dist/content.js"], "run_at": "document_start" }]
+}

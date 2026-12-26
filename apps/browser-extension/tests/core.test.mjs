@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { RecorderCore, originOf, permitted, sensitive } from '../dist/core.js';
+assert.equal(originOf('https://example.test/a'), 'https://example.test');
+assert.equal(originOf('file:///tmp/x'), null);
+assert.equal(permitted('https://example.test/a', new Set(['https://example.test'])), true);
+assert.equal(permitted('https://example.test/a', new Set(['https://other.test'])), false);
+const password = { type: 'password', hidden: false, name: '', id: '', autocomplete: '', getAttribute: () => null };
+assert.equal(sensitive(password), true);
+const recorder = new RecorderCore(new Set(['https://example.test']));
+recorder.add({ kind: 'fill', url: 'https://example.test/form', timestamp: 1, selectors: [{ kind: 'css', value: '#name' }], value: 'A' });
+recorder.add({ kind: 'fill', url: 'https://example.test/form', timestamp: 2, selectors: [{ kind: 'css', value: '#name' }], value: 'Acme' });
+recorder.add({ kind: 'click', url: 'https://blocked.test/', timestamp: 3 });
+assert.equal(recorder.export().version, '1');
+assert.equal(recorder.export().events.length, 1);
+assert.equal(recorder.export().events[0].value, 'Acme');
+console.log('extension core tests passed');
