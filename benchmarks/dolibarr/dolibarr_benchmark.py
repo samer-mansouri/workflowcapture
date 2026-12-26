@@ -31,6 +31,10 @@ FIELDS = ("name", "address", "zip", "town", "phone", "email")
 DEFAULT_BASE_URL = "http://127.0.0.1:18681"
 
 
+class _VerificationUsageError(ValueError):
+    """Reject an invalid live invocation before private settings or browser access."""
+
+
 def read_env(path: Path) -> dict[str, str]:
     """Read simple KEY=VALUE settings without interpreting shell syntax."""
     values: dict[str, str] = {}
@@ -221,11 +225,13 @@ async def compile_workflow(args: argparse.Namespace) -> dict[str, Any]:
 
 
 async def verify(args: argparse.Namespace) -> dict[str, Any]:
-    config = read_env(args.env_file)
     compiled = json.loads(args.workflow.read_text(encoding="utf-8"))
     workflow = Workflow.model_validate(compiled["workflow"])
+    if workflow.risk == "write" and not args.approved and not args.invalid:
+        raise _VerificationUsageError(
+            "write workflow requires approval; review the workflow and rerun verify with --approved"
+        )
     base = args.base_url.rstrip("/")
-    key = _api_key(args)
     customer = args.customer
     index = CUSTOMERS.index(customer) + 1
     values = benchmark_values(customer, index)
@@ -234,6 +240,8 @@ async def verify(args: argparse.Namespace) -> dict[str, Any]:
     if args.invalid and not workflow.parameters:
         raise ValueError("the compiled workflow has no parameters to test")
     inputs = {name: value for name in workflow.parameters if (value := _parameter_value(name, values)) is not None}
+    config = read_env(args.env_file)
+    key = _api_key(args)
     async with async_playwright() as playwright:
         api = await playwright.request.new_context(base_url=base, extra_http_headers={"DOLAPIKEY": key}, max_redirects=0)
         async def snapshot() -> dict[str, Any]:
@@ -309,16 +317,19 @@ def parser() -> argparse.ArgumentParser:
     verify_parser.add_argument("--output", type=Path, required=True)
     verify_parser.add_argument("--customer", choices=CUSTOMERS, required=True)
     verify_parser.add_argument("--api-key-file", type=Path)
-    verify_parser.add_argument("--approved", action="store_true")
+    verify_parser.add_argument("--approved", action="store_true",
+                               help="explicitly approve the reviewed write workflow for live execution")
     verify_parser.add_argument("--evidence-dir", type=Path)
-    verify_parser.add_argument("--invalid", action="store_true")
+    verify_parser.add_argument("--invalid", action="store_true",
+                               help="test missing-input rejection without login; does not require --approved")
     verify_parser.add_argument("--variant", type=int, default=0)
     verify_parser.set_defaults(handler=verify)
     return root
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parser().parse_args(argv)
+    root = parser()
+    args = root.parse_args(argv)
     base = urlsplit(args.base_url)
     if base.scheme != "http" or base.hostname != "127.0.0.1" or base.path not in ("", "/") or base.query or base.fragment or base.username or base.password:
         raise SystemExit("Dolibarr demo commands require a loopback HTTP origin")
@@ -328,7 +339,10 @@ def main(argv: list[str] | None = None) -> int:
         args.output.parent.mkdir(parents=True, exist_ok=True)
     if args.command == "verify":
         args.output.parent.mkdir(parents=True, exist_ok=True)
-    result = asyncio.run(args.handler(args))
+    try:
+        result = asyncio.run(args.handler(args))
+    except _VerificationUsageError as exc:
+        root.error(str(exc))
     print(json.dumps(result, indent=2))
     if args.command == "verify":
         if args.invalid:
