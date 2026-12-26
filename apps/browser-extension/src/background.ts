@@ -20,7 +20,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === 'start') {
       const origin = originOf(message.url || '');
       if (!origin) throw new Error('Use an HTTP or HTTPS tab');
-      await chrome.permissions.request({ origins: [`${origin}/*`] });
+      const granted = await chrome.permissions.contains({ origins: [`${origin}/*`] });
+      if (!granted) throw new Error(`Host permission not granted for ${origin}`);
       allowed.add(origin);
       recorder = new RecorderCore(allowed);
       state.active = true;
