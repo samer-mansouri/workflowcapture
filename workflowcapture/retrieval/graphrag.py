@@ -121,3 +121,72 @@ class CapabilityRetrieval:
         evidence = [item for item in evidence if "score" in item]
         evidence.sort(key=lambda item: (-item["score"], item["key"]))
         return {"vector_baseline": baseline[:limit], "evidence": evidence[:limit]}
+
+    def application_evidence(self, project, application, query, *, limit=5, traversal_depth=2):
+        """Return provenance preserving evidence for compiler and repair inputs.
+
+        ``application`` is matched against the persisted Application.origin field. The
+        graph query is deliberately bounded and repeats the project predicate on every
+        tenant owned node so a shared database cannot cross project boundaries.
+        """
+        if not project or not application:
+            raise ValueError("project and application are required")
+        if not 1 <= limit <= 10:
+            raise ValueError("retrieval limit must be between 1 and 10")
+        if not 0 <= traversal_depth <= 3:
+            raise ValueError("graph traversal depth must be between 0 and 3")
+        baseline = self.vectors.search(project, query, limit * 2, application)
+        scores = {point["payload"]["key"]: point["score"] for point in baseline}
+        seeds = list(scores)
+        rows = self.graph.query(
+            f"""
+            UNWIND $seeds AS seed_key
+            MATCH (app:Application {{project:$project, origin:$application}})-[:EXPOSES]->
+                  (seed:Capability {{key:seed_key, project:$project}})
+            MATCH path=(seed)-[:REQUIRES*0..{traversal_depth}]->(cap:Capability {{project:$project}})
+            WITH cap, min(length(path)) AS depth, collect(DISTINCT seed.key)[..5] AS seed_keys
+            OPTIONAL MATCH (cap)-[:SUPPORTED_BY]->(ev:Evidence)
+            WITH cap, depth, seed_keys, collect(DISTINCT ev.reference)[..5] AS references
+            OPTIONAL MATCH (cap)-[:OBSERVED_SELECTOR]->(selector:ObservedSelector)
+            RETURN cap.key AS key, cap.action_id AS action, cap.description AS description,
+                   cap.origin AS origin, cap.project AS project, depth, seed_keys,
+                   references, collect(DISTINCT selector {{.kind, .value, .role}})[..5] AS selectors
+            ORDER BY depth, key
+            LIMIT $limit
+            """,
+            project=project, application=application, seeds=seeds, limit=limit * 2,
+        )
+        evidence = []
+        for item in rows:
+            seed_scores = [scores[key] for key in item.get("seed_keys", []) if key in scores]
+            if not seed_scores:
+                continue
+            item = dict(item)
+            item["vector_score"] = max(seed_scores)
+            item["score"] = item["vector_score"] / (1 + 0.05 * item.get("depth", 0))
+            item["provenance"] = {
+                "project": project, "application": application,
+                "origin": item.get("origin"), "references": item.get("references", []),
+                "selectors": item.get("selectors", []), "depth": item.get("depth", 0),
+            }
+            evidence.append(item)
+        evidence.sort(key=lambda item: (-item["score"], item["key"]))
+        selected = evidence[:limit]
+        return {
+            "query": query,
+            "project": project,
+            "application": application,
+            "vector_baseline": baseline[:limit],
+            "evidence": selected,
+            "compilation_input": self._input_projection(selected, "compile"),
+            "repair_input": self._input_projection(selected, "repair"),
+        }
+
+    @staticmethod
+    def _input_projection(evidence, purpose):
+        return [{
+            "key": item["key"], "action": item.get("action"),
+            "description": item.get("description", ""), "references": item.get("references", []),
+            "selectors": item.get("selectors", []), "provenance": item["provenance"],
+            "purpose": purpose,
+        } for item in evidence]
