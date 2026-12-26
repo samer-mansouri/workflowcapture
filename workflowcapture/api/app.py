@@ -6,6 +6,7 @@ import os
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -23,6 +24,7 @@ class ExecutionCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     inputs: dict[str, Any] = Field(default_factory=dict)
     approved: bool = False
+    timeout_seconds: int = Field(default=300, ge=1, le=300)
 
 
 def create_app(store: Store | None = None) -> FastAPI:
@@ -37,9 +39,9 @@ def create_app(store: Store | None = None) -> FastAPI:
             raise HTTPException(status_code=403, detail={"code": "forbidden", "message": "project access denied"})
         return x_project_id, "api-key"
 
-    @api.exception_handler(ValidationError)
-    async def validation_error(_: Request, exc: ValidationError):
-        return JSONResponse(status_code=422, content={"code": "validation_error", "message": "request validation failed", "errors": exc.errors(include_url=False)})
+    @api.exception_handler(RequestValidationError)
+    async def request_validation_error(_: Request, exc: RequestValidationError):
+        return JSONResponse(status_code=422, content={"code": "validation_error", "message": "request validation failed", "errors": exc.errors()})
 
     @api.get("/health", tags=["system"])
     async def health() -> dict[str, str]:
@@ -84,7 +86,7 @@ def create_app(store: Store | None = None) -> FastAPI:
             raise HTTPException(status_code=422, detail={"code": "input_invalid", "message": str(exc)}) from exc
         if definition.risk == "write" and not payload.approved:
             raise HTTPException(status_code=409, detail={"code": "approval_required", "message": "write workflow requires approval"})
-        job = db.execution(project_id, workflow_id, version, payload.inputs)
+        job = db.execution(project_id, workflow_id, version, payload.inputs, payload.timeout_seconds)
         db.audit(project_id, actor, "execution.queued", "execution", job["id"], {"workflow_version": version})
         return job
 
