@@ -110,7 +110,8 @@ class StoreJobRepository:
         if changed != 1:
             return None
         import json
-        return {"id": row[0], "project_id": row[1], "workflow_id": row[2], "workflow_version": row[3], "inputs": json.loads(row[4]), "timeout_seconds": row[5], "approved": bool(row[6])}
+        inputs = row[4] if isinstance(row[4], dict) else json.loads(row[4])
+        return {"id": row[0], "project_id": row[1], "workflow_id": row[2], "workflow_version": row[3], "inputs": inputs, "timeout_seconds": row[5], "approved": bool(row[6])}
 
     def workflow(self, project_id: str, workflow_id: str, version: int) -> Mapping[str, Any] | None:
         return self.store.get_workflow(project_id, workflow_id, version)

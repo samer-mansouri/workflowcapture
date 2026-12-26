@@ -70,7 +70,7 @@ class PostgresStore:
         run_migrations(self._conn)
 
     def _execute(self, sql: str, args: tuple[Any, ...] = ()):
-        return self._conn.execute(sql, args)
+        return self._conn.execute(sql.replace("?", "%s"), args)
 
     def add_project(self, project_id: str, name: str, api_key: str) -> None:
         self._execute("INSERT INTO projects VALUES (%s, %s, %s)", (project_id, name, api_key))
