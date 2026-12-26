@@ -15,7 +15,7 @@ from typing import Any
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, api_key TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS workflows (id TEXT NOT NULL, project_id TEXT NOT NULL, version INTEGER NOT NULL, definition TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(project_id,id,version));
-CREATE TABLE IF NOT EXISTS executions (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, workflow_id TEXT NOT NULL, workflow_version INTEGER NOT NULL, status TEXT NOT NULL, inputs TEXT NOT NULL, outputs TEXT NOT NULL, error TEXT, timeout_seconds INTEGER NOT NULL, created_at TEXT NOT NULL, finished_at TEXT);
+CREATE TABLE IF NOT EXISTS executions (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, workflow_id TEXT NOT NULL, workflow_version INTEGER NOT NULL, status TEXT NOT NULL, inputs TEXT NOT NULL, outputs TEXT NOT NULL, error TEXT, timeout_seconds INTEGER NOT NULL, approved INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, finished_at TEXT);
 CREATE TABLE IF NOT EXISTS audit_events (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, resource_type TEXT NOT NULL, resource_id TEXT, detail TEXT NOT NULL, created_at TEXT NOT NULL);
 """
 
@@ -45,8 +45,7 @@ class Store:
         if self._postgres:
             self._conn.execute(_SCHEMA.replace(";\n", ";\n"))
             self._conn.execute(
-                "ALTER TABLE executions ADD COLUMN IF NOT EXISTS timeout_seconds INTEGER NOT NULL DEFAULT %s CHECK (timeout_seconds BETWEEN 1 AND 300)"
-                % _DEFAULT_TIMEOUT_SECONDS
+                "ALTER TABLE executions ADD COLUMN IF NOT EXISTS approved BOOLEAN NOT NULL DEFAULT FALSE"
             )
         else:
             self._conn.executescript(_SCHEMA)
@@ -55,6 +54,8 @@ class Store:
                 self._conn.execute(
                     f"ALTER TABLE executions ADD COLUMN timeout_seconds INTEGER NOT NULL DEFAULT {_DEFAULT_TIMEOUT_SECONDS}"
                 )
+            if "approved" not in columns:
+                self._conn.execute("ALTER TABLE executions ADD COLUMN approved INTEGER NOT NULL DEFAULT 0")
         self._conn.commit()
 
     def _execute(self, sql: str, args: tuple[Any, ...] = ()):
@@ -95,11 +96,11 @@ class Store:
         rows = self._execute("SELECT id, actor, action, resource_type, resource_id, detail, created_at FROM audit_events WHERE project_id=? ORDER BY created_at DESC LIMIT ?", (project_id, limit)).fetchall()
         return [{"id": r[0], "actor": r[1], "action": r[2], "resource_type": r[3], "resource_id": r[4], "detail": json.loads(r[5]), "created_at": r[6]} for r in rows]
 
-    def execution(self, project_id: str, workflow_id: str, version: int, inputs: dict[str, Any], timeout_seconds: int = _DEFAULT_TIMEOUT_SECONDS) -> dict[str, Any]:
-        item = {"id": str(uuid.uuid4()), "project_id": project_id, "workflow_id": workflow_id, "workflow_version": version, "status": "queued", "inputs": inputs, "outputs": {}, "error": None, "timeout_seconds": timeout_seconds, "created_at": _now(), "finished_at": None}
+    def execution(self, project_id: str, workflow_id: str, version: int, inputs: dict[str, Any], timeout_seconds: int = _DEFAULT_TIMEOUT_SECONDS, approved: bool = False) -> dict[str, Any]:
+        item = {"id": str(uuid.uuid4()), "project_id": project_id, "workflow_id": workflow_id, "workflow_version": version, "status": "queued", "inputs": inputs, "outputs": {}, "error": None, "timeout_seconds": timeout_seconds, "approved": approved, "created_at": _now(), "finished_at": None}
         self._execute(
-            "INSERT INTO executions (id, project_id, workflow_id, workflow_version, status, inputs, outputs, error, timeout_seconds, created_at, finished_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (item["id"], project_id, workflow_id, version, "queued", json.dumps(inputs), "{}", None, timeout_seconds, item["created_at"], None),
+            "INSERT INTO executions (id, project_id, workflow_id, workflow_version, status, inputs, outputs, error, timeout_seconds, approved, created_at, finished_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (item["id"], project_id, workflow_id, version, "queued", json.dumps(inputs), "{}", None, timeout_seconds, approved, item["created_at"], None),
         )
         self._conn.commit()
         return item
