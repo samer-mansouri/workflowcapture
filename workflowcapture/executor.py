@@ -1,0 +1,280 @@
+"""Generic asynchronous Playwright workflow executor."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import time
+from collections.abc import Awaitable, Callable, Mapping
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from .schema import Action, Condition, Selector, Workflow
+
+_DEFAULT_TIMEOUT_MS = 30_000
+_MAX_TIMEOUT_MS = 300_000
+_SAFE_RETRIES = {"navigate", "read_text", "extract", "wait", "assert"}
+_REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+class ExecutionResult:
+    def __init__(
+        self,
+        status: str,
+        outputs: dict[str, Any],
+        events: list[dict[str, Any]],
+        error: str | None = None,
+    ) -> None:
+        self.status = status
+        self.outputs = outputs
+        self.events = events
+        self.error = error
+
+
+class _ExecutionError(RuntimeError):
+    pass
+
+
+def _origin(url: str) -> str:
+    try:
+        parts = urlsplit(url)
+        if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username or parts.password:
+            return ""
+        host = parts.hostname.lower()
+        port = parts.port
+        if ":" in host:
+            host = f"[{host}]"
+        if port and not ((parts.scheme == "http" and port == 80) or (parts.scheme == "https" and port == 443)):
+            host = f"{host}:{port}"
+        return f"{parts.scheme}://{host}"
+    except ValueError:
+        return ""
+
+
+def _allowed_origins(values: set[str]) -> set[str]:
+    result = set()
+    for value in values:
+        parts = urlsplit(value)
+        origin = _origin(value)
+        if not origin or parts.path not in ("", "/") or parts.query or parts.fragment:
+            raise ValueError("allowed entries must be exact HTTP origins")
+        result.add(origin)
+    if not result:
+        raise ValueError("at least one HTTP origin is required")
+    return result
+
+
+def _resolve(value: Any, variables: Mapping[str, Any]) -> Any:
+    if not isinstance(value, str):
+        return value
+    match = _REFERENCE.fullmatch(value)
+    if match:
+        name = match.group(1)
+        if name not in variables:
+            raise _ExecutionError(f"unknown reference: {name}")
+        return variables[name]
+
+    def replace(match: re.Match[str]) -> str:
+        name = match.group(1)
+        if name not in variables:
+            raise _ExecutionError(f"unknown reference: {name}")
+        return str(variables[name])
+
+    return _REFERENCE.sub(replace, value)
+
+
+async def _one(locator: Any, *, actionable: bool) -> Any:
+    count = await locator.count()
+    if count != 1:
+        raise _ExecutionError(f"selector matched {count} elements; expected exactly one")
+    if actionable:
+        if not await locator.is_visible():
+            raise _ExecutionError("selector matched a hidden element")
+        if not await locator.is_enabled():
+            raise _ExecutionError("selector matched a disabled element")
+    return locator
+
+
+async def _resolve_selector(page: Any, selectors: list[Selector], variables: Mapping[str, Any], *, actionable: bool) -> Any:
+    errors: list[str] = []
+    for selector in selectors:
+        if selector.kind == "css" and _REFERENCE.search(selector.value):
+            raise _ExecutionError("variable references are forbidden in CSS selectors")
+        value = str(_resolve(selector.value, variables))
+        if selector.kind == "role":
+            locator = page.get_by_role(selector.role, name=value, exact=True)
+        elif selector.kind == "label":
+            locator = page.get_by_label(value, exact=True)
+        elif selector.kind == "text":
+            locator = page.get_by_text(value, exact=True)
+        else:
+            locator = page.locator("css=" + value)
+        try:
+            return await _one(locator, actionable=actionable)
+        except Exception as exc:
+            errors.append(str(exc))
+    raise _ExecutionError("no unique selector match: " + "; ".join(errors))
+
+
+async def _condition(condition: Condition, page: Any, variables: Mapping[str, Any]) -> bool:
+    value = _resolve(condition.value, variables)
+    if condition.kind == "variable_equals":
+        return variables.get(condition.variable) == value
+    if condition.kind == "url_equals":
+        return page.url == str(value)
+    locator = await _resolve_selector(page, condition.selectors or [], variables, actionable=False)
+    if condition.kind == "visible":
+        return await locator.is_visible()
+    return (await locator.inner_text()).strip() == str(value)
+
+
+async def _wait_condition(condition: Condition, page: Any, variables: Mapping[str, Any], timeout_ms: int) -> None:
+    deadline = time.monotonic() + timeout_ms / 1000
+    last_error: Exception | None = None
+    while time.monotonic() < deadline:
+        try:
+            if await _condition(condition, page, variables):
+                return
+        except Exception as exc:
+            last_error = exc
+        await asyncio.sleep(min(0.05, max(0.001, deadline - time.monotonic())))
+    if last_error:
+        raise _ExecutionError(f"condition timed out: {last_error}")
+    raise _ExecutionError("condition timed out")
+
+
+async def execute(
+    workflow: Workflow,
+    inputs: dict[str, Any],
+    page: Any,
+    *,
+    allowed_origins: set[str],
+    approved: bool = False,
+    evidence_dir: Path | None = None,
+    on_event: Callable[[dict[str, Any]], Any] | None = None,
+) -> ExecutionResult:
+    """Execute a validated workflow against a Playwright page."""
+    events: list[dict[str, Any]] = []
+    variables: dict[str, Any] = {}
+    try:
+        variables.update(workflow.bind_inputs(inputs))
+        if workflow.risk == "write" and not approved:
+            raise _ExecutionError("write workflow requires approval")
+        origins = _allowed_origins(allowed_origins)
+        for condition in workflow.preconditions:
+            if not await _condition(condition, page, variables):
+                raise _ExecutionError("precondition failed")
+    except Exception as exc:
+        return ExecutionResult("failed", {}, events, str(exc))
+
+    async def route_handler(route: Any) -> None:
+        if _origin(route.request.url) in origins:
+            await route.continue_()
+        else:
+            await route.abort()
+
+    context = page.context
+    await context.route("**/*", route_handler)
+    try:
+        index = 0
+        positions = {action.id: number for number, action in enumerate(workflow.actions)}
+        while index < len(workflow.actions):
+            action = workflow.actions[index]
+            timeout_ms = min(action.timeout_ms or _DEFAULT_TIMEOUT_MS, _MAX_TIMEOUT_MS)
+            if action.depends_on and any(not any(event.get("action_id") == dep and event.get("status") == "succeeded" for event in events) for dep in action.depends_on):
+                raise _ExecutionError(f"dependencies not satisfied for {action.id}")
+            if action.kind not in {"assert", "wait", "branch"} and action.condition and not await _condition(action.condition, page, variables):
+                events.append({"action_id": action.id, "kind": action.kind, "status": "skipped"})
+                index += 1
+                continue
+
+            attempts = 1 + (action.retries if action.kind in _SAFE_RETRIES and not action.side_effect else 0)
+            for attempt in range(attempts):
+                try:
+                    event = {"action_id": action.id, "kind": action.kind, "status": "started", "attempt": attempt + 1}
+                    events.append(event)
+                    await asyncio.wait_for(_run_action(action, page, variables, origins, timeout_ms), timeout_ms / 1000)
+                    if action.postcondition:
+                        await _wait_condition(action.postcondition, page, variables, timeout_ms)
+                    if _origin(page.url) not in origins and page.url != "about:blank":
+                        raise _ExecutionError("page origin is outside the allowlist")
+                    break
+                except Exception as exc:
+                    if attempt + 1 == attempts:
+                        raise _ExecutionError(f"action {action.id} failed: {exc}") from exc
+            done = {"action_id": action.id, "kind": action.kind, "status": "succeeded"}
+            events.append(done)
+            if on_event:
+                callback_result = on_event(done)
+                if isinstance(callback_result, Awaitable):
+                    await callback_result
+            if evidence_dir and (action.evidence or workflow.evidence):
+                await _capture_evidence(evidence_dir, action, page, events)
+            if action.kind == "branch":
+                target = action.then if await _condition(action.condition, page, variables) else action.otherwise
+                index = positions[target]
+            else:
+                index += 1
+
+        for condition in workflow.postconditions:
+            if not await _condition(condition, page, variables):
+                raise _ExecutionError("postcondition failed")
+        return ExecutionResult("succeeded", {name: variables.get(name) for name in workflow.outputs}, events)
+    except Exception as exc:
+        events.append({"status": "failed", "error": str(exc)})
+        return ExecutionResult("failed", {name: variables.get(name) for name in workflow.outputs if name in variables}, events, str(exc))
+    finally:
+        await context.unroute("**/*", route_handler)
+
+
+async def _run_action(action: Action, page: Any, variables: dict[str, Any], origins: set[str], timeout_ms: int) -> None:
+    if action.kind == "navigate":
+        url = str(_resolve(action.url, variables))
+        if _origin(url) not in origins:
+            raise _ExecutionError("navigation origin is not allowed")
+        await page.goto(url, timeout=timeout_ms)
+        if _origin(page.url) not in origins:
+            raise _ExecutionError("navigation redirected to a disallowed origin")
+        return
+    if action.kind == "assign":
+        variables[action.output] = _resolve(action.value, variables)
+        return
+    if action.kind == "branch":
+        return
+    if action.kind in {"click", "fill", "select", "read_text", "extract"}:
+        locator = await _resolve_selector(page, action.selectors or [], variables, actionable=action.kind in {"click", "fill", "select"})
+        if action.kind == "click":
+            await locator.click(timeout=timeout_ms)
+        elif action.kind == "fill":
+            await locator.fill(str(_resolve(action.value, variables)), timeout=timeout_ms)
+        elif action.kind == "select":
+            await locator.select_option(str(_resolve(action.value, variables)), timeout=timeout_ms)
+        elif action.kind == "read_text":
+            variables[action.output] = (await locator.inner_text()).strip()
+        else:
+            if len(action.selectors or []) == 1:
+                variables[action.output] = {"text": (await locator.inner_text()).strip()}
+            else:
+                values: dict[str, str] = {}
+                for selector in action.selectors or []:
+                    item = await _resolve_selector(page, [selector], variables, actionable=False)
+                    values[selector.value] = (await item.inner_text()).strip()
+                variables[action.output] = values
+        return
+    if action.kind == "wait":
+        await _wait_condition(action.condition, page, variables, timeout_ms)
+        return
+    if action.kind == "assert":
+        if not await _condition(action.condition, page, variables):
+            raise _ExecutionError("assertion failed")
+        return
+    raise _ExecutionError(f"unsupported action: {action.kind}")
+
+
+async def _capture_evidence(directory: Path, action: Action, page: Any, events: list[dict[str, Any]]) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    safe_id = re.sub(r"[^A-Za-z0-9_.-]", "_", action.id)
+    await page.screenshot(path=str(directory / f"{safe_id}.png"), full_page=False)
+    (directory / f"{safe_id}.json").write_text(json.dumps(events[-2:], ensure_ascii=False), encoding="utf-8")
