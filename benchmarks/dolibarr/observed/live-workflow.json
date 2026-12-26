@@ -1,0 +1,367 @@
+{
+  "workflow": {
+    "version": "1",
+    "id": "e1dd5c05-c6f2-43bc-8fb0-c0f4f9f7486f",
+    "name": "Update a company contact record",
+    "objective": "Find a company by name, update its address and contact details, and check that the supplied email is visible after saving.",
+    "parameters": {
+      "company_name": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "address": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "zipcode": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "town": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "phone": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "email": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "open_company_list",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18681/societe/list.php",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "fill_company_search",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "tbody > tr.liste_titre_filter:nth-of-type(1) > td.liste_titre:nth-of-type(2) > input.flat.searchstring"
+          }
+        ],
+        "value": "${company_name}",
+        "depends_on": [
+          "open_company_list"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "submit_company_search",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "tr.liste_titre_filter:nth-of-type(1) > td.liste_titre.maxwidthsearch:nth-of-type(1) > div.nowraponall > button.liste_titre.button_search:nth-of-type(1)"
+          }
+        ],
+        "depends_on": [
+          "fill_company_search"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 4"
+        ]
+      },
+      {
+        "id": "open_company_record",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "${company_name}",
+            "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "${company_name}"
+          }
+        ],
+        "depends_on": [
+          "submit_company_search"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 6"
+        ]
+      },
+      {
+        "id": "open_edit_form",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Modify",
+            "role": "link"
+          }
+        ],
+        "depends_on": [
+          "open_company_record"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 8"
+        ]
+      },
+      {
+        "id": "fill_address",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#address"
+          }
+        ],
+        "value": "${address}",
+        "depends_on": [
+          "open_edit_form"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 10"
+        ]
+      },
+      {
+        "id": "fill_zipcode",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#zipcode"
+          }
+        ],
+        "value": "${zipcode}",
+        "depends_on": [
+          "fill_address"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 11"
+        ]
+      },
+      {
+        "id": "fill_town",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#town"
+          }
+        ],
+        "value": "${town}",
+        "depends_on": [
+          "fill_zipcode"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 12"
+        ]
+      },
+      {
+        "id": "fill_phone",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#phone"
+          }
+        ],
+        "value": "${phone}",
+        "depends_on": [
+          "fill_town"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 13"
+        ]
+      },
+      {
+        "id": "fill_email",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#email"
+          }
+        ],
+        "value": "${email}",
+        "depends_on": [
+          "fill_phone"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 14"
+        ]
+      },
+      {
+        "id": "save_company_record",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.fiche > form > div.center:nth-of-type(3) > input.button.button-save:nth-of-type(1)"
+          }
+        ],
+        "depends_on": [
+          "fill_email"
+        ],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 15"
+        ]
+      },
+      {
+        "id": "verify_saved_email",
+        "kind": "assert",
+        "depends_on": [
+          "save_company_record"
+        ],
+        "retries": 0,
+        "condition": {
+          "kind": "visible",
+          "selectors": [
+            {
+              "kind": "text",
+              "value": "${email}"
+            }
+          ]
+        },
+        "side_effect": false,
+        "evidence": [
+          "event 16"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [
+      {
+        "kind": "visible",
+        "selectors": [
+          {
+            "kind": "text",
+            "value": "${email}"
+          }
+        ]
+      }
+    ],
+    "evidence": [
+      "event 2",
+      "event 3",
+      "event 4",
+      "event 5",
+      "event 6",
+      "event 7",
+      "event 8",
+      "event 9",
+      "event 10",
+      "event 11",
+      "event 12",
+      "event 13",
+      "event 14",
+      "event 15",
+      "event 16"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "Used the first explicit navigation to the company list as the destination; omitted the initial existing-tab page because it is unrelated context.",
+      "action_id": "open_company_list",
+      "evidence": [
+        "event 1",
+        "event 2"
+      ]
+    },
+    {
+      "explanation": "Treated the UI-tagged navigation after search submission as resulting state evidence and did not add a navigation action.",
+      "action_id": "submit_company_search",
+      "evidence": [
+        "event 4",
+        "event 5"
+      ]
+    },
+    {
+      "explanation": "Parameterized the company name and used the exact role and text selectors observed for the business record. Omitted its positional CSS alternative.",
+      "action_id": "open_company_record",
+      "evidence": [
+        "event 6"
+      ]
+    },
+    {
+      "explanation": "Parameterized every demonstrated fill value, including the company name used in the search and record selection.",
+      "evidence": [
+        "event 3",
+        "event 6",
+        "event 10",
+        "event 11",
+        "event 12",
+        "event 13",
+        "event 14"
+      ]
+    },
+    {
+      "explanation": "Marked saving as a write side effect, required review, and set retries to zero because the result of a repeated save could be uncertain.",
+      "action_id": "save_company_record",
+      "evidence": [
+        "event 15"
+      ]
+    },
+    {
+      "explanation": "Checked for the supplied email as visible text after saving, based on the observed return to the record page; no record-specific URL or unsupported page text was asserted.",
+      "action_id": "verify_saved_email",
+      "evidence": [
+        "event 16"
+      ]
+    }
+  ],
+  "warnings": [],
+  "usage": {
+    "input": 5747,
+    "output": 1307,
+    "cacheRead": 1298,
+    "cacheWrite": 0,
+    "reasoning": 0,
+    "totalTokens": 8352,
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "total": 0,
+      "totalFromProvider": false
+    }
+  },
+  "duration_seconds": 26.527
+}
