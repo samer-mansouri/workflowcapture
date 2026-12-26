@@ -1,0 +1,38 @@
+name: workflowcapture-dolibarr
+services:
+  db:
+    image: mariadb:11.4.10
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_DATABASE: dolibarr
+      MARIADB_USER: dolibarr
+      MARIADB_PASSWORD: ${DOLI_DB_PASSWORD:?Set DOLI_DB_PASSWORD in a private env file}
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 35
+  app:
+    image: dolibarr/dolibarr:22.0.5-php8.4
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DOLI_PORT:-18681}:80"
+    environment:
+      DOLI_DB_HOST: db
+      DOLI_DB_NAME: dolibarr
+      DOLI_DB_USER: dolibarr
+      DOLI_DB_PASSWORD: ${DOLI_DB_PASSWORD:?Set DOLI_DB_PASSWORD in a private env file}
+      DOLI_ADMIN_LOGIN: ${DOLI_ADMIN_LOGIN:-admin}
+      DOLI_ADMIN_PASSWORD: ${DOLI_ADMIN_PASSWORD:?Set DOLI_ADMIN_PASSWORD in a private env file}
+      DOLI_URL_ROOT: http://127.0.0.1:${DOLI_PORT:-18681}
+    volumes:
+      - documents:/var/www/documents
+      - custom:/var/www/html/custom
+volumes:
+  db:
+  documents:
+  custom:
