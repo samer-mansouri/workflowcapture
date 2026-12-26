@@ -62,6 +62,7 @@ class PostgresStore:
                 raise RuntimeError("PostgreSQL storage requires psycopg") from exc
             connection = psycopg.connect(url or os.environ["WORKFLOWCAPTURE_DATABASE_URL"])
         self._conn = connection
+        self._postgres = True
         self.url = url or os.getenv("WORKFLOWCAPTURE_DATABASE_URL")
         self._init()
 
@@ -121,7 +122,7 @@ class PostgresStore:
     def get_execution(self, project_id: str, execution_id: str) -> dict[str, Any] | None:
         row = self._execute(
             "SELECT id, workflow_id, workflow_version, status, inputs, outputs, error, "
-            "timeout_seconds, created_at, finished_at FROM executions "
+            "timeout_seconds, approved, created_at, finished_at FROM executions "
             "WHERE project_id=%s AND id=%s", (project_id, execution_id)
         ).fetchone()
         if row is None:
@@ -129,7 +130,7 @@ class PostgresStore:
         return {
             "id": str(row[0]), "workflow_id": row[1], "workflow_version": row[2], "status": row[3],
             "inputs": _json(row[4]), "outputs": _json(row[5]), "error": row[6],
-            "timeout_seconds": row[7], "created_at": _text(row[8]), "finished_at": _text(row[9]),
+            "timeout_seconds": row[7], "approved": bool(row[8]), "created_at": _text(row[9]), "finished_at": _text(row[10]),
         }
 
     def audit_events(self, project_id: str, limit: int) -> list[dict[str, Any]]:
@@ -143,17 +144,19 @@ class PostgresStore:
             for r in rows
         ]
 
-    def execution(self, project_id: str, workflow_id: str, version: int, inputs: dict[str, Any], timeout_seconds: int = _DEFAULT_TIMEOUT_SECONDS) -> dict[str, Any]:
+    def execution(self, project_id: str, workflow_id: str, version: int, inputs: dict[str, Any], timeout_seconds: int = _DEFAULT_TIMEOUT_SECONDS, approved: bool = False) -> dict[str, Any]:
+
         item = {
             "id": str(uuid.uuid4()), "project_id": project_id, "workflow_id": workflow_id,
             "workflow_version": version, "status": "queued", "inputs": inputs, "outputs": {},
-            "error": None, "timeout_seconds": timeout_seconds, "created_at": _now(), "finished_at": None,
+            "error": None, "timeout_seconds": timeout_seconds, "approved": approved, "created_at": _now(), "finished_at": None,
+
         }
         self._execute(
             "INSERT INTO executions(id, project_id, workflow_id, workflow_version, status, inputs, outputs, "
-            "error, timeout_seconds, created_at, finished_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "error, timeout_seconds, approved, created_at, finished_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (item["id"], project_id, workflow_id, version, "queued", json.dumps(inputs), json.dumps({}),
-             None, timeout_seconds, item["created_at"], None),
+             None, timeout_seconds, approved, item["created_at"], None),
         )
         self._conn.commit()
         item["created_at"] = item["created_at"].isoformat()

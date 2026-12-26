@@ -92,12 +92,12 @@ class StoreJobRepository:
         conn = self.store._conn
         if self.store._postgres:
             row = conn.execute(
-                "SELECT id, project_id, workflow_id, workflow_version, inputs, timeout_seconds "
+                "SELECT id, project_id, workflow_id, workflow_version, inputs, timeout_seconds, approved "
                 "FROM executions WHERE status='queued' ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1"
             ).fetchone()
         else:
             row = conn.execute(
-                "SELECT id, project_id, workflow_id, workflow_version, inputs, timeout_seconds "
+                "SELECT id, project_id, workflow_id, workflow_version, inputs, timeout_seconds, approved "
                 "FROM executions WHERE status='queued' ORDER BY created_at LIMIT 1"
             ).fetchone()
         if row is None:
@@ -110,7 +110,7 @@ class StoreJobRepository:
         if changed != 1:
             return None
         import json
-        return {"id": row[0], "project_id": row[1], "workflow_id": row[2], "workflow_version": row[3], "inputs": json.loads(row[4]), "timeout_seconds": row[5]}
+        return {"id": row[0], "project_id": row[1], "workflow_id": row[2], "workflow_version": row[3], "inputs": json.loads(row[4]), "timeout_seconds": row[5], "approved": bool(row[6])}
 
     def workflow(self, project_id: str, workflow_id: str, version: int) -> Mapping[str, Any] | None:
         return self.store.get_workflow(project_id, workflow_id, version)
@@ -164,7 +164,7 @@ class JobWorker:
             page = await context.new_page()
             origins = self.allowed_origins or _origins(workflow)
             result = await asyncio.wait_for(
-                execute(workflow, dict(job["inputs"]), page, allowed_origins=origins, approved=self.approved),
+                execute(workflow, dict(job["inputs"]), page, allowed_origins=origins, approved=bool(job.get("approved")) or self.approved),
                 timeout=max(1, int(job["timeout_seconds"])),
             )
             self.repository.finish(execution_id, result.status, result.outputs, result.error)
