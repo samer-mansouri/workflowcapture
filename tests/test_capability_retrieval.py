@@ -1,6 +1,6 @@
 import pytest
 
-from workflowcapture.knowledge.graph import capability_rows
+from workflowcapture.knowledge.graph import Neo4jKnowledge, capability_rows
 from workflowcapture.retrieval.graphrag import CapabilityRetrieval
 from workflowcapture.schema import Workflow
 
@@ -26,6 +26,66 @@ def test_capability_rows_are_stable_and_include_origin_evidence_and_dependencies
     assert rows[1]["evidence"] == ["event 2"]
     assert rows[2]["depends"] == [f"{revision}:fill_name"]
     assert capability_rows(workflow(), "demo")[0] == revision
+
+
+def test_retrieval_fuses_vector_scores_with_expanded_graph_evidence():
+    class Vectors:
+        def search(self, project, query, limit, origin):
+            return [{"payload": {"key": "seed"}, "score": 0.8}]
+
+    class Graph:
+        def evidence(self, project, seeds, limit):
+            assert (project, seeds) == ("demo", ["seed"])
+            return [
+                {"key": "seed", "depth": 0, "seed_keys": ["seed"], "references": [], "prerequisites": []},
+                {"key": "required", "depth": 1, "seed_keys": ["seed"], "references": ["event 1"], "prerequisites": []},
+            ]
+
+    result = CapabilityRetrieval(Graph(), Vectors()).retrieve("demo", "contact name")
+    assert [item["key"] for item in result["evidence"]] == ["seed", "required"]
+    assert result["evidence"][1]["vector_score"] == pytest.approx(0.8)
+    assert result["evidence"][1]["score"] == pytest.approx(0.8 / 1.05 + 0.025)
+
+
+def test_graph_expansion_is_bounded_and_tenant_scoped():
+    calls = []
+
+    class Graph(Neo4jKnowledge):
+        def __init__(self):
+            pass
+
+        def query(self, statement, **parameters):
+            calls.append((statement, parameters))
+            return [{"key": "demo:required", "project": "demo", "depth": 1}]
+
+    result = Graph().evidence("demo", ["demo:seed"], limit=4, traversal_depth=2)
+    assert result[0]["project"] == "demo"
+    statement, parameters = calls[0]
+    assert "REQUIRES*0..2" in statement
+    assert "seed:Capability {key:seed_key, project:$project}" in statement
+    assert "WHERE cap.project=$project" in statement
+    assert parameters == {"project": "demo", "seeds": ["demo:seed"], "limit": 4}
+
+
+def test_graph_rejects_foreign_project_seed_before_query():
+    class Graph(Neo4jKnowledge):
+        def __init__(self):
+            self.called = False
+            self.last_call = None
+
+        def query(self, statement, **parameters):
+            self.called = True
+            self.last_call = (statement, parameters)
+            return []
+
+    graph = Graph()
+    # The project predicate is enforced in Cypher, so a foreign key returns no rows.
+    assert graph.evidence("demo", ["other:seed"]) == []
+    assert graph.called
+    statement, parameters = graph.last_call
+    assert "seed:Capability {key:seed_key, project:$project}" in statement
+    assert parameters["project"] == "demo"
+    assert parameters["seeds"] == ["other:seed"]
 
 
 def test_retrieval_fuses_vector_scores_with_graph_evidence():

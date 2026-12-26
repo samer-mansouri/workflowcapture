@@ -124,24 +124,35 @@ class Neo4jKnowledge:
         )
         return revision, rows
 
-    def evidence(self, project: str, seeds: list[str], limit: int = 8):
-        if not 1 <= limit <= 20 or len(seeds) > 20:
+    def evidence(self, project: str, seeds: list[str], limit: int = 8, traversal_depth: int = 2):
+        if not project or not 1 <= limit <= 20 or len(seeds) > 20:
             raise ValueError("graph retrieval limits exceeded")
+        if not 0 <= traversal_depth <= 3:
+            raise ValueError("graph traversal depth must be between 0 and 3")
+        # The bounded literal keeps the Cypher query portable across Neo4j versions while
+        # preventing an unbounded tenant graph walk.
         return self.query(
-            """
-            UNWIND $seeds AS key
-            MATCH (revision:WorkflowRevision {project:$project})-[:CONTAINS]->(cap:Capability {key:key})
-            OPTIONAL MATCH (cap)-[:REQUIRES]->(prerequisite:Capability {project:$project})
-            WITH revision, cap, collect(DISTINCT prerequisite.action_id)[..5] AS prerequisites
+            f"""
+            UNWIND $seeds AS seed_key
+            MATCH (revision:WorkflowRevision {{project:$project}})-[:CONTAINS]->
+                  (seed:Capability {{key:seed_key, project:$project}})
+            MATCH path=(seed)-[:REQUIRES*0..{traversal_depth}]->(cap:Capability)
+            WHERE cap.project=$project
+            WITH cap, min(length(path)) AS depth, collect(DISTINCT seed.key)[..5] AS seed_keys
+            OPTIONAL MATCH (cap)-[:REQUIRES]->(prerequisite:Capability)
+            WHERE prerequisite.project=$project
+            WITH cap, depth, seed_keys,
+                 collect(DISTINCT prerequisite.action_id)[..5] AS prerequisites
             OPTIONAL MATCH (cap)-[:SUPPORTED_BY]->(evidence:Evidence)
-            WITH revision, cap, prerequisites, collect(DISTINCT evidence.reference)[..5] AS references
+            WITH cap, depth, seed_keys, prerequisites,
+                 collect(DISTINCT evidence.reference)[..5] AS references
             OPTIONAL MATCH (cap)-[:OBSERVED_SELECTOR]->(selector:ObservedSelector)
-            WITH revision, cap, prerequisites, references,
-                 collect(DISTINCT selector {.kind, .value, .role})[..5] AS selectors
+            WITH cap, depth, seed_keys, prerequisites, references,
+                 collect(DISTINCT selector {{.kind, .value, .role}})[..5] AS selectors
             RETURN cap.key AS key, cap.action_id AS action, cap.description AS description,
-                   cap.origin AS origin, revision.name AS workflow, revision.key AS revision,
-                   prerequisites, references, selectors,
-                   ['WorkflowRevision', 'CONTAINS', 'Capability'] AS path
+                   cap.origin AS origin, cap.project AS project, depth, seed_keys,
+                   prerequisites, references, selectors
+            ORDER BY depth, key
             LIMIT $limit
             """, project=project, seeds=seeds, limit=limit,
         )

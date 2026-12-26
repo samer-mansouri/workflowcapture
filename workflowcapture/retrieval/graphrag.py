@@ -112,7 +112,12 @@ class CapabilityRetrieval:
         scores = {point["payload"]["key"]: point["score"] for point in baseline}
         evidence = self.graph.evidence(project, list(scores), limit * 2)
         for item in evidence:
-            item["vector_score"] = scores[item["key"]]
-            item["score"] = item["vector_score"] + 0.025 * bool(item["references"]) + 0.025 * bool(item["prerequisites"])
+            seed_scores = [scores[key] for key in item.get("seed_keys", [item["key"]]) if key in scores]
+            if not seed_scores:
+                continue
+            item["vector_score"] = max(seed_scores)
+            item["score"] = item["vector_score"] / (1 + 0.05 * item.get("depth", 0))
+            item["score"] += 0.025 * bool(item["references"]) + 0.025 * bool(item["prerequisites"])
+        evidence = [item for item in evidence if "score" in item]
         evidence.sort(key=lambda item: (-item["score"], item["key"]))
         return {"vector_baseline": baseline[:limit], "evidence": evidence[:limit]}
