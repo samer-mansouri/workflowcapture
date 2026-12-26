@@ -82,9 +82,10 @@ class PostgresStore:
 
     def create_workflow(self, project_id: str, workflow_id: str, definition: dict[str, Any]) -> dict[str, Any]:
         # The lock serializes MAX(version)+1 for this logical workflow across connections.
+        lock_key = f"{len(project_id)}:{project_id}:{len(workflow_id)}:{workflow_id}"
         self._execute(
             "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
-            (f"{project_id}\x00{workflow_id}",),
+            (lock_key,),
         )
         version = self._execute(
             "SELECT COALESCE(MAX(version), 0) + 1 FROM workflows "
