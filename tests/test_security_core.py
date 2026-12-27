@@ -251,11 +251,36 @@ class _SensitiveFixture(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b"""
             <label for="customer">Customer</label><input id="customer">
-            <label for="zipcode">Zipcode</label><input id="zipcode">
+            <label for="country_code_input">Country code</label><input id="country_code_input">
+            <input id="customer_code" name="customer_code" aria-label="Customer code">
+            <input id="product_code" name="product-code" aria-label="product-code">
+            <input id="zip_code" name="zip_code">
+            <label for="session_date">Session date</label><input id="session_date">
+            <label for="business_card">Business card</label><input id="business_card">
+            <label for="author">Author</label><input id="author">
             <label for="cvc_code">CVC</label><input id="cvc_code">
             <label for="pin_code">PIN</label><input id="pin_code">
             <label for="otp_code">OTP</label><input id="otp_code">
-            <a href="/next?session_id=SYNTH_SESSION&amp;code=SYNTH_CODE&amp;token=STRIP_ME&amp;state=active">Next</a>
+            <label for="auth_code">Auth code</label><input id="auth_code">
+            <label for="verification_code">Verification code</label><input id="verification_code">
+            <label for="security_code">Security code</label><input id="security_code">
+            <label for="one_time_code">One-time code</label><input id="one_time_code">
+            <label for="two_fa_code">2FA code</label><input id="two_fa_code">
+            <label for="cvv_code">CVV code</label><input id="cvv_code">
+            <label for="sid">SID</label><input id="sid">
+            <label for="otp">OTP</label><input id="otp">
+            <label for="totp">TOTP</label><input id="totp">
+            <label for="bearer">Bearer</label><input id="bearer">
+            <label for="private_key">Private key</label><input id="private_key">
+            <label for="session_token">Session token</label><input id="session_token">
+            <label for="session_key">Session key</label><input id="session_key">
+            <label for="card_number">Card number</label><input id="card_number">
+            <label for="card_holder">Card holder</label><input id="card_holder">
+            <label for="card_expiry">Card expiry</label><input id="card_expiry">
+            <label for="credit_card">Credit card</label><input id="credit_card">
+            <label for="debit_card">Debit card</label><input id="debit_card">
+            <label for="payment_card">Payment card</label><input id="payment_card">
+            <a href="/next?session_id=SYNTH_SESSION&amp;code=SYNTH_CODE&amp;token=STRIP_ME&amp;country_code=US&amp;zip_code=12345&amp;state=active">Next</a>
         """)
 
     def log_message(self, *_args):
@@ -270,12 +295,47 @@ def test_sec_009_recorder_and_compiler_scrub_shared_sensitive_data():
             recorder = Recorder({origin})
             await recorder.start(context)
             page = await context.new_page()
-            await page.goto(f"{origin}/?session_id=SYNTH_SESSION&code=SYNTH_CODE&token=STRIP_ME&state=active")
+            await page.goto(
+                f"{origin}/?session_id=SYNTH_SESSION&code=SYNTH_CODE&token=STRIP_ME"
+                "&country_code=US&zip_code=12345&state=active"
+            )
+            # Legitimate business fields must remain recorded by injected JS and recorder.py.
             await page.locator("#customer").fill("Acme")
-            await page.locator("#zipcode").fill("12345")
-            await page.locator("#cvc_code").fill("SYNTH_CVC_999")
-            await page.locator("#pin_code").fill("SYNTH_PIN_7391")
-            await page.locator("#otp_code").fill("SYNTH_OTP_654321")
+            await page.locator("#country_code_input").fill("US")
+            await page.locator("#customer_code").fill("CUST-42")
+            await page.locator("#product_code").fill("PROD-99")
+            await page.locator("#zip_code").fill("12345")
+            await page.locator("#session_date").fill("2026-12-27")
+            await page.locator("#business_card").fill("Acme Card")
+            await page.locator("#author").fill("Ada Lovelace")
+
+            # Sensitive auth/payment fields must be hidden by injected JS.
+            for selector, secret in [
+                ("#cvc_code", "SYNTH_CVC_999"),
+                ("#pin_code", "SYNTH_PIN_7391"),
+                ("#otp_code", "SYNTH_OTP_654321"),
+                ("#auth_code", "SYNTH_AUTH_CODE"),
+                ("#verification_code", "SYNTH_VERIF_CODE"),
+                ("#security_code", "SYNTH_SEC_CODE"),
+                ("#one_time_code", "SYNTH_ONETIME_CODE"),
+                ("#two_fa_code", "SYNTH_2FA_CODE"),
+                ("#cvv_code", "SYNTH_CVV_CODE"),
+                ("#sid", "SYNTH_SID_VAL"),
+                ("#otp", "SYNTH_OTP_VAL"),
+                ("#totp", "SYNTH_TOTP_VAL"),
+                ("#bearer", "SYNTH_BEARER_VAL"),
+                ("#private_key", "SYNTH_PRIVKEY_VAL"),
+                ("#session_token", "SYNTH_SESS_TOK"),
+                ("#session_key", "SYNTH_SESS_KEY"),
+                ("#card_number", "SYNTH_CARD_NUM"),
+                ("#card_holder", "SYNTH_CARD_HOLDER"),
+                ("#card_expiry", "SYNTH_CARD_EXP"),
+                ("#credit_card", "SYNTH_CREDIT_CARD"),
+                ("#debit_card", "SYNTH_DEBIT_CARD"),
+                ("#payment_card", "SYNTH_PAY_CARD"),
+            ]:
+                await page.locator(selector).fill(secret)
+
             await page.get_by_role("link", name="Next").click()
             recording = await recorder.stop()
             await browser.close()
@@ -292,24 +352,80 @@ def test_sec_009_recorder_and_compiler_scrub_shared_sensitive_data():
             thread.join()
 
     serialized = repr(recording)
-    for secret in ("SYNTH_SESSION", "SYNTH_CODE", "STRIP_ME", "SYNTH_CVC_999", "SYNTH_PIN_7391", "SYNTH_OTP_654321"):
+    for secret in (
+        "SYNTH_SESSION", "SYNTH_CODE", "STRIP_ME", "SYNTH_CVC_999", "SYNTH_PIN_7391",
+        "SYNTH_OTP_654321", "SYNTH_AUTH_CODE", "SYNTH_VERIF_CODE", "SYNTH_SEC_CODE",
+        "SYNTH_ONETIME_CODE", "SYNTH_2FA_CODE", "SYNTH_CVV_CODE", "SYNTH_SID_VAL",
+        "SYNTH_OTP_VAL", "SYNTH_TOTP_VAL", "SYNTH_BEARER_VAL", "SYNTH_PRIVKEY_VAL",
+        "SYNTH_SESS_TOK", "SYNTH_SESS_KEY", "SYNTH_CARD_NUM", "SYNTH_CARD_HOLDER",
+        "SYNTH_CARD_EXP", "SYNTH_CREDIT_CARD", "SYNTH_DEBIT_CARD", "SYNTH_PAY_CARD",
+    ):
         assert secret not in serialized
-    assert "state=active" in serialized
-    assert "Acme" in serialized
-    assert "12345" in serialized
+    for allowed in (
+        "state=active", "country_code=US", "zip_code=12345",
+        "Acme", "Country code", "CUST-42", "#customer_code",
+        "PROD-99", "product-code", "12345", "#zip_code",
+        "2026-12-27", "Session date", "Acme Card", "Business card",
+        "Ada Lovelace", "Author",
+    ):
+        assert allowed in serialized
 
-    # Compiler must also defensively scrub unredacted recordings before building any prompt.
+    # Verify recorder.py Python-side URL and selector scrubbing directly for both lists.
+    rec = Recorder({"https://example.test"})
+    for label in ("Country code", "#customer_code", "product-code", "#zip_code", "Session date", "Business card", "Author"):
+        assert rec._clean_selectors([{"kind": "label", "value": label}]) == [{"kind": "label", "value": label}]
+    for bad_sel in (
+        "#cvc_code", "#pin_code", "sid", "otp", "totp", "bearer", "private_key",
+        "auth_code", "verification_code", "security_code", "one-time-code", "2fa_code",
+        "cvv_code", "session_id", "session_token", "session_key", "card_number",
+        "card_holder", "card_expiry", "card_cvv", "credit_card", "debit_card",
+        "payment_card", "Authorization",
+    ):
+        assert rec._clean_selectors([{"kind": "label", "value": bad_sel}]) == []
+    rec._append(
+        "navigate",
+        "https://example.test/form?session_id=SYNTH_SESSION&code=SYNTH_CODE&country_code=US&zip_code=12345",
+    )
+    assert rec._events[-1]["url"] == "https://example.test/form?country_code=US&zip_code=12345"
+
+    # Compiler must also defensively scrub sensitive data while preserving benign business fields.
     unredacted = {
         "version": "1",
         "id": "leak-1",
         "events": [
-            {"kind": "navigate", "url": "https://user:pw@example.test/form?session_id=SYNTH_SESSION&code=SYNTH_CODE&token=STRIP_ME&state=active", "timestamp": 1},
+            {
+                "kind": "navigate",
+                "url": "https://user:pw@example.test/form?session_id=SYNTH_SESSION&code=SYNTH_CODE&token=STRIP_ME&country_code=US&zip_code=12345&state=active",
+                "timestamp": 1,
+            },
             {"kind": "fill", "url": "https://example.test/form", "timestamp": 2,
              "selectors": [{"kind": "css", "value": "#cvc_code"}], "value": "SYNTH_CVC_999"},
             {"kind": "fill", "url": "https://example.test/form", "timestamp": 3,
              "selectors": [{"kind": "css", "value": "#pin_code"}], "value": "SYNTH_PIN_7391"},
             {"kind": "fill", "url": "https://example.test/form", "timestamp": 4,
-             "selectors": [{"kind": "css", "value": "#zipcode"}], "value": "12345"},
+             "selectors": [{"kind": "label", "value": "sid"}], "value": "SYNTH_SID_VAL"},
+            {"kind": "fill", "url": "https://example.test/form", "timestamp": 5,
+             "selectors": [{"kind": "label", "value": "otp"}], "value": "SYNTH_OTP_VAL"},
+            {"kind": "fill", "url": "https://example.test/form", "timestamp": 6,
+             "selectors": [{"kind": "label", "value": "totp"}], "value": "SYNTH_TOTP_VAL"},
+            {"kind": "fill", "url": "https://example.test/form", "timestamp": 7,
+             "selectors": [{"kind": "label", "value": "bearer"}], "value": "SYNTH_BEARER_VAL"},
+            {"kind": "fill", "url": "https://example.test/form", "timestamp": 8,
+             "selectors": [{"kind": "label", "value": "private_key"}], "value": "SYNTH_PRIVKEY_VAL"},
+            {"kind": "fill", "url": "https://example.test/form", "timestamp": 9,
+             "selectors": [{"kind": "label", "value": "Country code"}], "value": "US"},
+            {"kind": "fill", "url": "https://example.test/form", "timestamp": 10,
+             "selectors": [{"kind": "css", "value": "#customer_code"}], "value": "CUST-42"},
+            {"kind": "fill", "url": "https://example.test/form", "timestamp": 11,
+             "selectors": [{"kind": "label", "value": "product-code"}], "value": "PROD-99"},
+            {"kind": "fill", "url": "https://example.test/form", "timestamp": 12,
+             "selectors": [{"kind": "css", "value": "#zip_code"}], "value": "12345"},
+            {"kind": "fill", "url": "https://example.test/form", "timestamp": 13,
+             "selectors": [{"kind": "label", "value": "Session date"}], "value": "2026-12-27"},
+            {"kind": "fill", "url": "https://example.test/form", "timestamp": 14,
+             "selectors": [{"kind": "label", "value": "Business card"}], "value": "Acme Card"},
+            {"kind": "fill", "url": "https://example.test/form", "timestamp": 15,
+             "selectors": [{"kind": "label", "value": "Author"}], "value": "Ada Lovelace"},
         ],
     }
     provider = _FixtureProvider({
@@ -326,30 +442,53 @@ def test_sec_009_recorder_and_compiler_scrub_shared_sensitive_data():
     })
     asyncio.run(compile_recording(unredacted, provider))
     prompt = provider.calls[0]
-    for secret in ("SYNTH_SESSION", "SYNTH_CODE", "STRIP_ME", "SYNTH_CVC_999", "SYNTH_PIN_7391", "user:pw"):
+    for secret in (
+        "SYNTH_SESSION", "SYNTH_CODE", "STRIP_ME", "SYNTH_CVC_999", "SYNTH_PIN_7391",
+        "SYNTH_SID_VAL", "SYNTH_OTP_VAL", "SYNTH_TOTP_VAL", "SYNTH_BEARER_VAL",
+        "SYNTH_PRIVKEY_VAL", "user:pw",
+    ):
         assert secret not in prompt
-    assert "state=active" in prompt
-    assert "12345" in prompt
+    for allowed in (
+        "state=active", "country_code=US", "zip_code=12345",
+        "Country code", "#customer_code", "CUST-42", "product-code", "PROD-99",
+        "#zip_code", "12345", "Session date", "2026-12-27",
+        "Business card", "Acme Card", "Author", "Ada Lovelace",
+    ):
+        assert allowed in prompt
 
 
-def test_sec_013_rejects_catastrophic_backtracking_patterns():
-    started = time.monotonic()
-    for bad_pattern in ("(a+)+$", "(a|a)+$", "([a-z]+)*", "(a|ab)+$", ".*.*a", r"(?P<x>a)\1"):
+def test_sec_013_re2_linear_time_patterns_and_rejection():
+    # Unsupported non-regular constructs (backreferences, lookarounds) and syntax/length errors are rejected.
+    for bad_pattern in (r"(?P<x>a)\1", r"(a)\1", r"(?=a)a", r"(?!a)b", r"(?<=a)b", r"(?<!a)b", r"[", "a" * 513):
         with pytest.raises(ValidationError):
             Parameter(type="string", required=True, pattern=bad_pattern)
+
+    # RE2 evaluates ambiguous/nested quantifiers in linear time without backtracking.
+    redos_param = Parameter(type="string", required=True, pattern=r"^(a+)+$")
+    started = time.monotonic()
+    assert redos_param.validate_value("a" * 100_000, "v") == "a" * 100_000
+    with pytest.raises(ValueError, match="pattern"):
+        redos_param.validate_value("a" * 99_999 + "!", "v")
     assert time.monotonic() - started < 0.5
 
-    # Safe patterns remain valid and validate inputs.
-    for good_pattern, valid, invalid in [
-        (r"^[A-Za-z0-9_-]+$", "user_1-A", "bad!"),
-        (r"^\d{4}-\d{2}-\d{2}$", "2026-12-27", "2026/12/27"),
-        (r"^(foo|bar)$", "foo", "baz"),
-        (r"^[\w+.-]+@[\w.-]+\.[a-zA-Z]{2,}$", "ada@example.test", "bad"),
+    # Ordinary and corpus patterns compile and match/reject expected inputs.
+    for good_pattern, valid_samples, invalid_samples in [
+        (r"^[^@\s]+@[^@\s]+\.[^@\s]+$", ["ada@example.test", "a.b@sub.domain.org"], ["bad", "a@b", "a b@c.com", "a@b@c.com"]),
+        (r"^[^@]+@[^@]+$", ["ada@example", "a b@c.com"], ["bad", "a@b@c", "@b", "a@"]),
+        (r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$", ["ada+1@example.test"], ["ada@example.1", "ada@example", "ada @example.test"]),
+        (r"^\d+(\.\d+)?$", ["42", "3.14", "0.5"], ["3.", ".5", "abc", "-1", "١٢٣"]),
+        (r"^\S+(\s\S+)*$", ["single", "two words", "one\ttwo three"], ["", " leading", "trailing ", "a  b"]),
+        (r"^[A-Za-z0-9_-]+$", ["user_1-A"], ["bad!"]),
+        (r"^\d{4}-\d{2}-\d{2}$", ["2026-12-27"], ["2026/12/27"]),
+        (r"^(foo|bar)$", ["foo", "bar"], ["baz"]),
+        (r"^[\w+.-]+@[\w.-]+\.[a-zA-Z]{2,}$", ["ada@example.test"], ["bad"]),
     ]:
         param = Parameter(type="string", required=True, pattern=good_pattern)
-        assert param.validate_value(valid, "v") == valid
-        with pytest.raises(ValueError):
-            param.validate_value(invalid, "v")
+        for valid in valid_samples:
+            assert param.validate_value(valid, "v") == valid
+        for invalid in invalid_samples:
+            with pytest.raises(ValueError):
+                param.validate_value(invalid, "v")
 
 
 def test_sec_014_pi_provider_handles_large_prompts_via_stdin(tmp_path: Path):

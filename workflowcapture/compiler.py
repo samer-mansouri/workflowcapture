@@ -13,7 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from .schema import INTERACTIVE_ACTION_KINDS, SENSITIVE_KEY_RE, Workflow
+from .schema import INTERACTIVE_ACTION_KINDS, SENSITIVE_KEY_RE, SENSITIVE_QUERY_KEY_RE, Workflow
 
 
 class Provider(Protocol):
@@ -382,7 +382,7 @@ def _scrub_url(url: str) -> str:
         query = urlencode([
             (key, val)
             for key, val in parse_qsl(parts.query, keep_blank_values=True)
-            if not SENSITIVE_KEY_RE.search(key) and not _SENSITIVE_VALUE_RE.search(val)
+            if not SENSITIVE_QUERY_KEY_RE.search(key) and not _SENSITIVE_VALUE_RE.search(val)
         ])
         return urlunsplit((parts.scheme, netloc, parts.path, query, ""))
     if parts.scheme in {"javascript", "data", "vbscript"}:
