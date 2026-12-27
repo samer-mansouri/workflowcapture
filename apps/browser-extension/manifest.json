@@ -6,6 +6,5 @@
   "permissions": ["storage", "tabs", "downloads", "scripting"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "action": { "default_popup": "popup.html" },
-  "background": { "service_worker": "dist/background.js", "type": "module" },
-  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["dist/content.js"], "run_at": "document_start" }]
+  "background": { "service_worker": "dist/background.js", "type": "module" }
 }

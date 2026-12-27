@@ -2,7 +2,7 @@ export type Selector = { kind: 'role' | 'label' | 'text' | 'css'; value: string;
 export type Event = { kind: 'navigate' | 'click' | 'fill' | 'select'; url: string; timestamp: number; selectors?: Selector[]; value?: string; context?: Record<string, string> };
 export type Recording = { version: '1'; id: string; events: Event[] };
 
-const SENSITIVE = /(?:pass(?:word|wd)?|secret|token|csrf|xsrf|auth(?:orization)?|credential|api[_-]?key|credit|card|cvv|cvc|ssn)/i;
+const SENSITIVE = /(?:pass(?:word|wd)?|secret|token|csrf|xsrf|auth(?:orization)?|credential|api[_-]?key|credit|card|cvv|cvc|ssn|cc-(?:number|csc|exp|type|name)|one-time-code)/i;
 const MAX_SELECTOR_LENGTH = 500;
 
 function cleanText(value: string | null | undefined): string | null {
@@ -60,18 +60,29 @@ export function sensitive(element: Element | HTMLInputElement | HTMLTextAreaElem
   if (type === 'password' || type === 'hidden' || Boolean(input.hidden) || Boolean(input.closest?.('[hidden]'))) {
     return true;
   }
-  const id = input.id || '';
+  const id = input.id || input.getAttribute?.('id') || '';
+  const name = input.name || input.getAttribute?.('name') || '';
+  const autocomplete = input.autocomplete || input.getAttribute?.('autocomplete') || '';
   const docLabel = id && typeof document !== 'undefined'
-    ? document.querySelector(`label[for="${cssEscape(id)}"]`)?.textContent || ''
+    ? document.querySelector?.(`label[for="${cssEscape(id)}"]`)?.textContent || ''
     : '';
-  const wrappedLabels = input.labels ? Array.from(input.labels, label => label.textContent || '').join(' ') : '';
+  const labelledByIds = (input.getAttribute?.('aria-labelledby') || '').trim().split(/\s+/).filter(Boolean);
+  const ariaLabelledByText = typeof document !== 'undefined'
+    ? labelledByIds
+        .map(refId => document.getElementById?.(refId)?.textContent || document.querySelector?.(`#${cssEscape(refId)}`)?.textContent || '')
+        .join(' ')
+    : '';
+  const wrappedLabels = input.labels
+    ? Array.from(input.labels, label => label.textContent || '').join(' ')
+    : input.closest?.('label')?.textContent || '';
   const descriptors = [
-    input.name || '',
+    name,
     id,
-    input.autocomplete || '',
+    autocomplete,
     input.placeholder || input.getAttribute?.('placeholder') || '',
     input.getAttribute?.('aria-label') || '',
     docLabel,
+    ariaLabelledByText,
     wrappedLabels,
   ].join(' ');
   return SENSITIVE.test(descriptors);

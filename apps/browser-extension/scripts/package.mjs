@@ -9,10 +9,12 @@ await mkdir(output, { recursive: true });
 const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
 manifest.action.default_popup = 'popup.html';
 manifest.background.service_worker = 'background.js';
-manifest.content_scripts = manifest.content_scripts.map(script => ({
-  ...script,
-  js: script.js.map(path => path.replace(/^dist\//, '')),
-}));
+if (Array.isArray(manifest.content_scripts)) {
+  manifest.content_scripts = manifest.content_scripts.map(script => ({
+    ...script,
+    js: script.js.map(path => path.replace(/^dist\//, '')),
+  }));
+}
 await writeFile(join(output, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
 const popup = await readFile(join(root, 'popup.html'), 'utf8');

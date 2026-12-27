@@ -9,7 +9,7 @@ const rootPath = fileURLToPath(root);
 const manifest = JSON.parse(await readFile(new URL('manifest.json', root), 'utf8'));
 assert.equal(manifest.background.service_worker, 'background.js');
 assert.equal(manifest.action.default_popup, 'popup.html');
-assert.deepEqual(manifest.content_scripts[0].js, ['content.js']);
+assert.equal(manifest.content_scripts, undefined);
 for (const file of ['manifest.json', 'background.js', 'content.js', 'popup.js', 'core.js', 'popup.html']) {
   await access(join(rootPath, file));
 }
