@@ -1,0 +1,23 @@
+{
+  "workflow_id": "kanboard_find_task",
+  "category": "find_task",
+  "risk": "read",
+  "compile_status": "failed",
+  "compile_error": "provider output could not be compiled: action 'click_task_link' selector(s) [{'kind': 'role', 'value': '${name}', 'role': 'link'}, {'kind': 'text', 'value': '${name}'}, {'kind': 'css', 'value': 'span.table-list-title > a'}] not recorded in cited capture event [5]; copy exact recorded selectors verbatim from [{'kind': 'role', 'value': 'HeldOut Lookup Task 00', 'role': 'link'}, {'kind': 'text', 'value': 'HeldOut Lookup Task 00'}, {'kind': 'css', 'value': 'span.table-list-title > a'}] (including any icon glyphs in role.value) or use recorded text/css",
+  "passed_runs": 0,
+  "total_runs": 3,
+  "success_rate": 0.0,
+  "invalid_input_check": {
+    "applicable": false,
+    "rejected_before_browser_activity": null
+  },
+  "unapproved_write_check": {
+    "applicable": false,
+    "refused_before_browser_activity": null
+  },
+  "rejected_by_application_check": {
+    "applicable": false,
+    "passed": null
+  },
+  "runs": []
+}

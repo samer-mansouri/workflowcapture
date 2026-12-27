@@ -1,0 +1,151 @@
+{
+  "workflow_id": "kanboard_edit_task",
+  "category": "edit_task",
+  "risk": "write",
+  "compile_status": "succeeded",
+  "compile_error": null,
+  "passed_runs": 0,
+  "total_runs": 3,
+  "success_rate": 0.0,
+  "invalid_input_check": {
+    "status": "failed",
+    "error": "missing required input: task_name",
+    "rejected_before_browser_activity": true,
+    "duration_seconds": 0.0
+  },
+  "unapproved_write_check": {
+    "applicable": true,
+    "status": "failed",
+    "error": "write workflow requires approval",
+    "refused_before_browser_activity": true,
+    "duration_seconds": 0.0
+  },
+  "rejected_by_application_check": {
+    "applicable": true,
+    "inputs": {
+      "task_name": "HeldOut Edit Seed Refused",
+      "description": "Should not be saved",
+      "original_estimate": "not-a-number"
+    },
+    "status": "uncertain",
+    "error": "write dispatched but not confirmed",
+    "final_url": "http://127.0.0.1:18683/task/5",
+    "jsonrpc_unchanged": true,
+    "did_not_report_success": true,
+    "passed": true,
+    "duration_seconds": 0.364
+  },
+  "runs": [
+    {
+      "run": 1,
+      "inputs": {
+        "task_name": "HeldOut Edit Seed 01",
+        "description": "Updated alpha task notes",
+        "original_estimate": "5"
+      },
+      "executor_status": "uncertain",
+      "executor_error": "write dispatched but not confirmed",
+      "outputs": {},
+      "events_count": 13,
+      "final_url": "http://127.0.0.1:18683/task/2",
+      "expected_url": null,
+      "url_matches_target": true,
+      "duration_seconds": 0.348,
+      "passed": false,
+      "target_key": "HeldOut Edit Seed 01",
+      "expected": {
+        "title": "HeldOut Edit Seed 01",
+        "description": "Updated alpha task notes",
+        "time_estimated": "5"
+      },
+      "before": {
+        "title": "HeldOut Edit Seed 01",
+        "description": "Baseline edit description 01",
+        "time_estimated": "1"
+      },
+      "after": {
+        "title": "HeldOut Edit Seed 01",
+        "description": "Updated alpha task notes",
+        "time_estimated": "5"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
+    },
+    {
+      "run": 2,
+      "inputs": {
+        "task_name": "HeldOut Edit Seed 02",
+        "description": "Updated beta task notes",
+        "original_estimate": "8"
+      },
+      "executor_status": "uncertain",
+      "executor_error": "write dispatched but not confirmed",
+      "outputs": {},
+      "events_count": 13,
+      "final_url": "http://127.0.0.1:18683/task/3",
+      "expected_url": null,
+      "url_matches_target": true,
+      "duration_seconds": 0.345,
+      "passed": false,
+      "target_key": "HeldOut Edit Seed 02",
+      "expected": {
+        "title": "HeldOut Edit Seed 02",
+        "description": "Updated beta task notes",
+        "time_estimated": "8"
+      },
+      "before": {
+        "title": "HeldOut Edit Seed 02",
+        "description": "Baseline edit description 02",
+        "time_estimated": "1"
+      },
+      "after": {
+        "title": "HeldOut Edit Seed 02",
+        "description": "Updated beta task notes",
+        "time_estimated": "8"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
+    },
+    {
+      "run": 3,
+      "inputs": {
+        "task_name": "HeldOut Edit Seed 03",
+        "description": "Updated gamma task notes",
+        "original_estimate": "10"
+      },
+      "executor_status": "uncertain",
+      "executor_error": "write dispatched but not confirmed",
+      "outputs": {},
+      "events_count": 13,
+      "final_url": "http://127.0.0.1:18683/task/4",
+      "expected_url": null,
+      "url_matches_target": true,
+      "duration_seconds": 0.354,
+      "passed": false,
+      "target_key": "HeldOut Edit Seed 03",
+      "expected": {
+        "title": "HeldOut Edit Seed 03",
+        "description": "Updated gamma task notes",
+        "time_estimated": "10"
+      },
+      "before": {
+        "title": "HeldOut Edit Seed 03",
+        "description": "Baseline edit description 03",
+        "time_estimated": "1"
+      },
+      "after": {
+        "title": "HeldOut Edit Seed 03",
+        "description": "Updated gamma task notes",
+        "time_estimated": "10"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
+    }
+  ]
+}

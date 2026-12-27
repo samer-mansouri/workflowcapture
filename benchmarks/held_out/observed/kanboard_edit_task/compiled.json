@@ -1,0 +1,259 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "duration_seconds": 8.917,
+  "usage": {
+    "prompt_tokens": 2764,
+    "completion_tokens": 1263,
+    "total_tokens": 4027,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2764,
+      "completion_tokens": 1263,
+      "total_tokens": 4027,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "edit_task_description_and_estimate",
+    "name": "Edit Task Description and Original Estimate",
+    "objective": "Edit the description and original estimate fields of a specific task.",
+    "parameters": {
+      "task_name": {
+        "type": "string",
+        "required": true
+      },
+      "description": {
+        "type": "string",
+        "required": true
+      },
+      "original_estimate": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "go_to_list",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18683/list/1",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "open_task",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "${task_name}",
+            "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "${task_name}"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "click_edit_task",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Edit the task",
+            "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "Edit the task"
+          },
+          {
+            "kind": "css",
+            "value": "ul:nth-of-type(2) > li:nth-of-type(1) > a.js-modal-large"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "fill_description",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Description"
+          },
+          {
+            "kind": "css",
+            "value": "textarea[name=\"description\"]"
+          }
+        ],
+        "value": "${description}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 6"
+        ]
+      },
+      {
+        "id": "fill_estimate",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Original estimate"
+          },
+          {
+            "kind": "css",
+            "value": "#form-time_estimated"
+          }
+        ],
+        "value": "${original_estimate}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 7"
+        ]
+      },
+      {
+        "id": "save_edits",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Save",
+            "role": "button"
+          },
+          {
+            "kind": "text",
+            "value": "Save"
+          },
+          {
+            "kind": "css",
+            "value": "div.task-form-bottom:nth-of-type(4) > div[data-params=\"{\\\"submitLabel\\\":\\\"Save\\\",\\\"orLabel\\\":\\\"or\\\",\\\"cancelLabel\\\":\\\"cancel\\\",\\\"color\\\":\\\"blue\\\",\\\"tabindex\\\":null,\\\"disabled\\\":false}\"] > div.form-actions > button.btn.btn-blue"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 8"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [],
+    "evidence": [
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: click",
+      "capture event 4: navigate",
+      "capture event 5: click",
+      "capture event 6: fill",
+      "capture event 7: fill",
+      "capture event 8: click",
+      "capture event 9: navigate"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "A navigate action to the list page was observed as the first UI navigation.",
+      "action_id": "go_to_list",
+      "evidence": [
+        "event 2"
+      ]
+    },
+    {
+      "explanation": "A click on the task link is required to open the desired task. Parametrize the selector with ${task_name}.",
+      "action_id": "open_task",
+      "evidence": [
+        "event 3"
+      ]
+    },
+    {
+      "explanation": "A click to open the edit form for the task was observed and is a read-only transition.",
+      "action_id": "click_edit_task",
+      "evidence": [
+        "event 5"
+      ]
+    },
+    {
+      "explanation": "A fill action to edit the task description was recorded. This is a side-effecting (writes data) action, so side_effect: true.",
+      "action_id": "fill_description",
+      "evidence": [
+        "event 6"
+      ]
+    },
+    {
+      "explanation": "A fill action to edit the original estimate field was recorded and similarly will change data, so side_effect: true.",
+      "action_id": "fill_estimate",
+      "evidence": [
+        "event 7"
+      ]
+    },
+    {
+      "explanation": "The Save button was clicked to submit the changes. This is a write action and carries side_effect: true.",
+      "action_id": "save_edits",
+      "evidence": [
+        "event 8"
+      ]
+    },
+    {
+      "explanation": "All fill or click actions that may change task data are classified as side_effect: true, marking risk as 'write' and requiring review.",
+      "evidence": [
+        "event 6",
+        "event 7",
+        "event 8"
+      ]
+    },
+    {
+      "explanation": "No specific outputs are defined, as no read_text actions were observed after the save."
+    }
+  ],
+  "warnings": [
+    "No read or output actions were recorded after saving the task; no outputs emitted.",
+    "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL."
+  ],
+  "error": null
+}
