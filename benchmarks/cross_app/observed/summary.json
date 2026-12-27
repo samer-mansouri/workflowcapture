@@ -1,0 +1,310 @@
+{
+  "workflows": [
+    {
+      "workflow_id": "dolibarr_create_customer",
+      "app": "dolibarr",
+      "risk": "write",
+      "recorded_events": 10,
+      "compile_status": "succeeded",
+      "compile_model": "gpt-4.1",
+      "compile_attempts": 2,
+      "compile_duration_seconds": 13.936,
+      "compile_tokens": 8405,
+      "final_attempt_tokens": 4193,
+      "prompt_tokens": 6013,
+      "completion_tokens": 2392,
+      "correction_applied": false,
+      "correction_diff": null,
+      "raw_verification_passed_runs": 5,
+      "raw_failures": [],
+      "passed_runs": 5,
+      "total_runs": 5,
+      "success_rate": 1.0,
+      "mean_exec_duration_seconds": 0.365,
+      "invalid_rejected": true,
+      "unapproved_refused": true,
+      "unrelated_all_unchanged": true,
+      "failures": []
+    },
+    {
+      "workflow_id": "dolibarr_update_customer",
+      "app": "dolibarr",
+      "risk": "write",
+      "recorded_events": 16,
+      "compile_status": "succeeded",
+      "compile_model": "gpt-4.1",
+      "compile_attempts": 1,
+      "compile_duration_seconds": 9.874,
+      "compile_tokens": 5378,
+      "final_attempt_tokens": 5378,
+      "prompt_tokens": 3556,
+      "completion_tokens": 1822,
+      "correction_applied": true,
+      "correction_diff": "--- compiled.json\n+++ corrected-workflow.json\n@@ -206,6 +206,27 @@\n         }\n       ],\n       \"side_effect\": true\n+    },\n+    {\n+      \"condition\": {\n+        \"kind\": \"visible\",\n+        \"selectors\": [\n+          {\n+            \"kind\": \"text\",\n+            \"value\": \"${email}\"\n+          }\n+        ]\n+      },\n+      \"depends_on\": [\n+        \"click_save\"\n+      ],\n+      \"evidence\": [\n+        \"event 16\"\n+      ],\n+      \"id\": \"verify_saved_email\",\n+      \"kind\": \"assert\",\n+      \"retries\": 0,\n+      \"side_effect\": false\n     }\n   ],\n   \"evidence\": [\n@@ -262,9 +283,8 @@\n       \"kind\": \"visible\",\n       \"selectors\": [\n         {\n-          \"kind\": \"role\",\n-          \"role\": \"heading\",\n-          \"value\": \"${name}\"\n+          \"kind\": \"text\",\n+          \"value\": \"${email}\"\n         }\n       ]\n     }\n",
+      "raw_verification_passed_runs": 0,
+      "raw_failures": [
+        {
+          "run": 1,
+          "error": "no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 2,
+          "error": "no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 3,
+          "error": "no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 4,
+          "error": "no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 5,
+          "error": "no unique selector match: selector matched 0 elements; expected exactly one"
+        }
+      ],
+      "passed_runs": 5,
+      "total_runs": 5,
+      "success_rate": 1.0,
+      "mean_exec_duration_seconds": 1.148,
+      "invalid_rejected": true,
+      "unapproved_refused": true,
+      "unrelated_all_unchanged": true,
+      "failures": []
+    },
+    {
+      "workflow_id": "dolibarr_create_product",
+      "app": "dolibarr",
+      "risk": "write",
+      "recorded_events": 7,
+      "compile_status": "succeeded",
+      "compile_model": "gpt-4.1",
+      "compile_attempts": 2,
+      "compile_duration_seconds": 12.702,
+      "compile_tokens": 7709,
+      "final_attempt_tokens": 3919,
+      "prompt_tokens": 5677,
+      "completion_tokens": 2032,
+      "correction_applied": false,
+      "correction_diff": null,
+      "raw_verification_passed_runs": 5,
+      "raw_failures": [],
+      "passed_runs": 5,
+      "total_runs": 5,
+      "success_rate": 1.0,
+      "mean_exec_duration_seconds": 0.569,
+      "invalid_rejected": true,
+      "unapproved_refused": true,
+      "unrelated_all_unchanged": true,
+      "failures": []
+    },
+    {
+      "workflow_id": "dolibarr_lookup_customer",
+      "app": "dolibarr",
+      "risk": "read",
+      "recorded_events": 7,
+      "compile_status": "succeeded",
+      "compile_model": "gpt-4.1",
+      "compile_attempts": 1,
+      "compile_duration_seconds": 5.229,
+      "compile_tokens": 3671,
+      "final_attempt_tokens": 3671,
+      "prompt_tokens": 2855,
+      "completion_tokens": 816,
+      "correction_applied": true,
+      "correction_diff": "--- compiled.json\n+++ corrected-workflow.json\n@@ -61,6 +61,50 @@\n           \"kind\": \"role\",\n           \"role\": \"link\",\n           \"value\": \"${name}\"\n+        },\n+        {\n+          \"kind\": \"text\",\n+          \"value\": \"${name}\"\n+        }\n+      ],\n+      \"side_effect\": false\n+    },\n+    {\n+      \"condition\": {\n+        \"kind\": \"visible\",\n+        \"selectors\": [\n+          {\n+            \"kind\": \"text\",\n+            \"value\": \"Modify\"\n+          }\n+        ]\n+      },\n+      \"depends_on\": [\n+        \"click_on_matching_customer_link\"\n+      ],\n+      \"evidence\": [\n+        \"event 6\"\n+      ],\n+      \"id\": \"wait_customer_card\",\n+      \"kind\": \"wait\",\n+      \"retries\": 0,\n+      \"side_effect\": false\n+    },\n+    {\n+      \"depends_on\": [\n+        \"wait_customer_card\"\n+      ],\n+      \"evidence\": [\n+        \"event 6\"\n+      ],\n+      \"id\": \"read_customer_summary\",\n+      \"kind\": \"read_text\",\n+      \"output\": \"customer_summary\",\n+      \"retries\": 0,\n+      \"selectors\": [\n+        {\n+          \"kind\": \"css\",\n+          \"value\": \"div.refid\"\n         }\n       ],\n       \"side_effect\": false\n@@ -75,7 +119,9 @@\n   \"id\": \"find-and-open-customer-record\",\n   \"name\": \"Find and Open Customer Record by Name\",\n   \"objective\": \"Filter customers by name and open the matching customer detail page.\",\n-  \"outputs\": [],\n+  \"outputs\": [\n+    \"customer_summary\"\n+  ],\n   \"parameters\": {\n     \"name\": {\n       \"min_length\": 1,\n@@ -83,7 +129,17 @@\n       \"type\": \"string\"\n     }\n   },\n-  \"postconditions\": [],\n+  \"postconditions\": [\n+    {\n+      \"kind\": \"visible\",\n+      \"selectors\": [\n+        {\n+          \"kind\": \"css\",\n+          \"value\": \"div.refid\"\n+        }\n+      ]\n+    }\n+  ],\n   \"preconditions\": [],\n   \"review_required\": false,\n   \"risk\": \"read\",\n",
+      "raw_verification_passed_runs": 0,
+      "raw_failures": [
+        {
+          "run": 1,
+          "error": "action click_on_matching_customer_link failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 2,
+          "error": "action click_on_matching_customer_link failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 3,
+          "error": "action click_on_matching_customer_link failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 4,
+          "error": "action click_on_matching_customer_link failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 5,
+          "error": "action click_on_matching_customer_link failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        }
+      ],
+      "passed_runs": 5,
+      "total_runs": 5,
+      "success_rate": 1.0,
+      "mean_exec_duration_seconds": 0.69,
+      "invalid_rejected": true,
+      "unapproved_refused": null,
+      "unrelated_all_unchanged": true,
+      "failures": []
+    },
+    {
+      "workflow_id": "espocrm_create_account",
+      "app": "espocrm",
+      "risk": "write",
+      "recorded_events": 12,
+      "compile_status": "succeeded",
+      "compile_model": "gpt-4.1",
+      "compile_attempts": 2,
+      "compile_duration_seconds": 16.391,
+      "compile_tokens": 9596,
+      "final_attempt_tokens": 5007,
+      "prompt_tokens": 6603,
+      "completion_tokens": 2993,
+      "correction_applied": true,
+      "correction_diff": "--- compiled.json\n+++ corrected-workflow.json\n@@ -24,6 +24,10 @@\n           \"kind\": \"role\",\n           \"role\": \"link\",\n           \"value\": \"Accounts\"\n+        },\n+        {\n+          \"kind\": \"text\",\n+          \"value\": \"Accounts\"\n         }\n       ],\n       \"side_effect\": false\n@@ -35,6 +39,10 @@\n           {\n             \"kind\": \"role\",\n             \"role\": \"link\",\n+            \"value\": \"Create Account\"\n+          },\n+          {\n+            \"kind\": \"text\",\n             \"value\": \"Create Account\"\n           }\n         ]\n@@ -60,6 +68,10 @@\n         {\n           \"kind\": \"role\",\n           \"role\": \"link\",\n+          \"value\": \"Create Account\"\n+        },\n+        {\n+          \"kind\": \"text\",\n           \"value\": \"Create Account\"\n         }\n       ],\n@@ -165,6 +177,10 @@\n           \"kind\": \"role\",\n           \"role\": \"button\",\n           \"value\": \"Save\"\n+        },\n+        {\n+          \"kind\": \"text\",\n+          \"value\": \"Save\"\n         }\n       ],\n       \"side_effect\": true\n@@ -176,7 +192,11 @@\n           {\n             \"kind\": \"role\",\n             \"role\": \"button\",\n-            \"value\": \"Save\"\n+            \"value\": \"Edit\"\n+          },\n+          {\n+            \"kind\": \"text\",\n+            \"value\": \"Edit\"\n           }\n         ]\n       },\n@@ -235,14 +255,14 @@\n   },\n   \"postconditions\": [\n     {\n-      \"kind\": \"visible\",\n-      \"selectors\": [\n-        {\n-          \"kind\": \"role\",\n-          \"role\": \"button\",\n-          \"value\": \"Save\"\n-        }\n-      ]\n+      \"kind\": \"text_equals\",\n+      \"selectors\": [\n+        {\n+          \"kind\": \"css\",\n+          \"value\": \"[data-name=\\\"name\\\"] div.field\"\n+        }\n+      ],\n+      \"value\": \"${account_name}\"\n     }\n   ],\n   \"preconditions\": [],\n",
+      "raw_verification_passed_runs": 0,
+      "raw_failures": [
+        {
+          "run": 1,
+          "error": "action accounts_tab_click failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 2,
+          "error": "action accounts_tab_click failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 3,
+          "error": "action accounts_tab_click failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 4,
+          "error": "action accounts_tab_click failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 5,
+          "error": "action accounts_tab_click failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        }
+      ],
+      "passed_runs": 5,
+      "total_runs": 5,
+      "success_rate": 1.0,
+      "mean_exec_duration_seconds": 1.136,
+      "invalid_rejected": true,
+      "unapproved_refused": true,
+      "unrelated_all_unchanged": true,
+      "failures": []
+    },
+    {
+      "workflow_id": "espocrm_update_account",
+      "app": "espocrm",
+      "risk": "write",
+      "recorded_events": 13,
+      "compile_status": "succeeded",
+      "compile_model": "gpt-4.1",
+      "compile_attempts": 1,
+      "compile_duration_seconds": 8.484,
+      "compile_tokens": 4977,
+      "final_attempt_tokens": 4977,
+      "prompt_tokens": 3368,
+      "completion_tokens": 1609,
+      "correction_applied": false,
+      "correction_diff": null,
+      "raw_verification_passed_runs": 5,
+      "raw_failures": [],
+      "passed_runs": 5,
+      "total_runs": 5,
+      "success_rate": 1.0,
+      "mean_exec_duration_seconds": 1.523,
+      "invalid_rejected": true,
+      "unapproved_refused": true,
+      "unrelated_all_unchanged": true,
+      "failures": []
+    },
+    {
+      "workflow_id": "espocrm_create_contact",
+      "app": "espocrm",
+      "risk": "write",
+      "recorded_events": 12,
+      "compile_status": "succeeded",
+      "compile_model": "gpt-4.1",
+      "compile_attempts": 1,
+      "compile_duration_seconds": 6.66,
+      "compile_tokens": 4391,
+      "final_attempt_tokens": 4391,
+      "prompt_tokens": 3192,
+      "completion_tokens": 1199,
+      "correction_applied": false,
+      "correction_diff": null,
+      "raw_verification_passed_runs": 5,
+      "raw_failures": [],
+      "passed_runs": 5,
+      "total_runs": 5,
+      "success_rate": 1.0,
+      "mean_exec_duration_seconds": 0.887,
+      "invalid_rejected": true,
+      "unapproved_refused": true,
+      "unrelated_all_unchanged": true,
+      "failures": []
+    },
+    {
+      "workflow_id": "espocrm_lookup_account",
+      "app": "espocrm",
+      "risk": "read",
+      "recorded_events": 8,
+      "compile_status": "succeeded",
+      "compile_model": "gpt-4.1",
+      "compile_attempts": 1,
+      "compile_duration_seconds": 5.266,
+      "compile_tokens": 3707,
+      "final_attempt_tokens": 3707,
+      "prompt_tokens": 2870,
+      "completion_tokens": 837,
+      "correction_applied": true,
+      "correction_diff": "--- compiled.json\n+++ corrected-workflow.json\n@@ -23,6 +23,10 @@\n         {\n           \"kind\": \"role\",\n           \"role\": \"link\",\n+          \"value\": \"Accounts\"\n+        },\n+        {\n+          \"kind\": \"text\",\n           \"value\": \"Accounts\"\n         }\n       ],\n@@ -74,6 +78,55 @@\n           \"kind\": \"role\",\n           \"role\": \"link\",\n           \"value\": \"${name}\"\n+        },\n+        {\n+          \"kind\": \"text\",\n+          \"value\": \"${name}\"\n+        }\n+      ],\n+      \"side_effect\": false\n+    },\n+    {\n+      \"condition\": {\n+        \"kind\": \"visible\",\n+        \"selectors\": [\n+          {\n+            \"kind\": \"role\",\n+            \"role\": \"button\",\n+            \"value\": \"Edit\"\n+          },\n+          {\n+            \"kind\": \"text\",\n+            \"value\": \"Edit\"\n+          }\n+        ]\n+      },\n+      \"depends_on\": [\n+        \"click_business_record_link\"\n+      ],\n+      \"evidence\": [\n+        \"event 7\"\n+      ],\n+      \"id\": \"wait_account_view\",\n+      \"kind\": \"wait\",\n+      \"retries\": 0,\n+      \"side_effect\": false\n+    },\n+    {\n+      \"depends_on\": [\n+        \"wait_account_view\"\n+      ],\n+      \"evidence\": [\n+        \"event 7\"\n+      ],\n+      \"id\": \"read_account_name\",\n+      \"kind\": \"read_text\",\n+      \"output\": \"account_name\",\n+      \"retries\": 0,\n+      \"selectors\": [\n+        {\n+          \"kind\": \"css\",\n+          \"value\": \"[data-name=\\\"name\\\"] div.field\"\n         }\n       ],\n       \"side_effect\": false\n@@ -89,7 +142,9 @@\n   \"id\": \"accounts-search-and-select\",\n   \"name\": \"Accounts Search and Open Record\",\n   \"objective\": \"Search for an account by name, then open its detail page.\",\n-  \"outputs\": [],\n+  \"outputs\": [\n+    \"account_name\"\n+  ],\n   \"parameters\": {\n     \"name\": {\n       \"max_length\": 256,\n@@ -100,14 +155,14 @@\n   },\n   \"postconditions\": [\n     {\n-      \"kind\": \"visible\",\n+      \"kind\": \"text_equals\",\n       \"selectors\": [\n         {\n-          \"kind\": \"role\",\n-          \"role\": \"link\",\n-          \"value\": \"${name}\"\n+          \"kind\": \"css\",\n+          \"value\": \"[data-name=\\\"name\\\"] div.field\"\n         }\n-      ]\n+      ],\n+      \"value\": \"${name}\"\n     }\n   ],\n   \"preconditions\": [],\n",
+      "raw_verification_passed_runs": 0,
+      "raw_failures": [
+        {
+          "run": 1,
+          "error": "action click_accounts_tab failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 2,
+          "error": "action click_accounts_tab failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 3,
+          "error": "action click_accounts_tab failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 4,
+          "error": "action click_accounts_tab failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        },
+        {
+          "run": 5,
+          "error": "action click_accounts_tab failed: no unique selector match: selector matched 0 elements; expected exactly one"
+        }
+      ],
+      "passed_runs": 5,
+      "total_runs": 5,
+      "success_rate": 1.0,
+      "mean_exec_duration_seconds": 1.026,
+      "invalid_rejected": true,
+      "unapproved_refused": null,
+      "unrelated_all_unchanged": true,
+      "failures": []
+    }
+  ],
+  "totals": {
+    "workflow_count": 8,
+    "compile_succeeded": 8,
+    "total_compile_attempts": 11,
+    "total_compile_tokens": 47834,
+    "total_final_attempt_tokens": 35243,
+    "corrections_count": 4,
+    "raw_total_passed_runs": 20,
+    "total_passed_runs": 40,
+    "total_runs": 40,
+    "all_invalid_rejected": true,
+    "all_unapproved_refused": true,
+    "all_unrelated_unchanged": true
+  }
+}

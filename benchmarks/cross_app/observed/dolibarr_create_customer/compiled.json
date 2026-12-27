@@ -1,0 +1,268 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "schema_guided": true,
+  "duration_seconds": 13.936,
+  "usage": {
+    "prompt_tokens": 3047,
+    "completion_tokens": 1146,
+    "total_tokens": 4193,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2966,
+      "completion_tokens": 1246,
+      "total_tokens": 4212,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    },
+    {
+      "prompt_tokens": 3047,
+      "completion_tokens": 1146,
+      "total_tokens": 4193,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "create_customer_ca01",
+    "name": "Create Customer Record CA01",
+    "objective": "Create a new customer with contact and address information.",
+    "parameters": {
+      "name": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "address": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "zipcode": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "town": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "phone": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "email": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "goto_customer_create",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 1"
+        ]
+      },
+      {
+        "id": "fill_name",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#name"
+          }
+        ],
+        "value": "${name}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "fill_address",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#address"
+          }
+        ],
+        "value": "${address}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "fill_zipcode",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#zipcode"
+          }
+        ],
+        "value": "${zipcode}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 4"
+        ]
+      },
+      {
+        "id": "fill_town",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#town"
+          }
+        ],
+        "value": "${town}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "fill_phone",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#phone"
+          }
+        ],
+        "value": "${phone}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 6"
+        ]
+      },
+      {
+        "id": "fill_email",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#email"
+          }
+        ],
+        "value": "${email}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 7"
+        ]
+      },
+      {
+        "id": "save_customer",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.fiche > form > div.center:nth-of-type(2) > input.button.button-save:nth-of-type(1)"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 8"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [],
+    "evidence": [
+      "event 1: Navigation to create customer form.",
+      "event 2: Fill customer name field.",
+      "event 3: Fill address field.",
+      "event 4: Fill zipcode field.",
+      "event 5: Fill town field.",
+      "event 6: Fill phone field.",
+      "event 7: Fill email field.",
+      "event 8: Click save to create customer.",
+      "event 9: UI navigation to resulting customer card (effect of save)."
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "Navigate to the customer creation form, since the user wants to create a new customer. The form URL is parameterized and inferred from event 1 (ignore initial admin/home navigation as unrelated).",
+      "evidence": [
+        "event 1"
+      ]
+    },
+    {
+      "explanation": "Each fill action specifies a string parameter for business-relevant fields, making input dynamic and safe for workflow reuse.",
+      "evidence": [
+        "events 2-7"
+      ]
+    },
+    {
+      "explanation": "The click action on the save button causes a write and record to be created. side_effect is set to true and review_required is marked, since this action cannot be safely retried.",
+      "evidence": [
+        "event 8"
+      ]
+    },
+    {
+      "explanation": "No hard-coded assertion or wait for an exact post-navigation URL is included, as the resulting record URL is dynamic and prohibited by schema; resulting navigation is evidenced for side effect instead.",
+      "evidence": [
+        "event 9"
+      ]
+    }
+  ],
+  "warnings": [
+    "No selectors for a business-unique confirmation or customer link were available after submission, so observable postconditions are not asserted. Manual review of actual creation result may be required."
+  ],
+  "error": null
+}

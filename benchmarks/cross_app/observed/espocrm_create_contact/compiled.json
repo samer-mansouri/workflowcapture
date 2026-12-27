@@ -1,0 +1,253 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "schema_guided": true,
+  "duration_seconds": 6.66,
+  "usage": {
+    "prompt_tokens": 3192,
+    "completion_tokens": 1199,
+    "total_tokens": 4391,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 3192,
+      "completion_tokens": 1199,
+      "total_tokens": 4391,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "create_contact_CA01",
+    "name": "Create Contact (DemoContact_CA01)",
+    "objective": "Create a new contact record with user-supplied name, email, phone, and description.",
+    "parameters": {
+      "name": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "email": {
+        "type": "string",
+        "required": true,
+        "min_length": 3
+      },
+      "phone": {
+        "type": "string",
+        "required": true,
+        "min_length": 6
+      },
+      "description": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "navigate_home_page",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18682/",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "click_contacts_tab",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Contacts",
+            "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "Contacts"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "click_create_contact",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Create Contact",
+            "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "Create Contact"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "fill_contact_name",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.field > div.row > div.col-sm-5.col-xs-5:nth-of-type(3) > input.form-control"
+          }
+        ],
+        "value": "${name}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 7"
+        ]
+      },
+      {
+        "id": "fill_contact_email",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.field > div > div.input-group.email-address-block > input.form-control.email-address"
+          }
+        ],
+        "value": "${email}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 8"
+        ]
+      },
+      {
+        "id": "fill_contact_phone",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.input-group.phone-number-block > span.input-group-item.input-group-item-middle:nth-of-type(2) > div.iti.iti--allow-dropdown > input.form-control.phone-number"
+          }
+        ],
+        "value": "${phone}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 9"
+        ]
+      },
+      {
+        "id": "fill_contact_description",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.row:nth-of-type(4) > div.cell.col-sm-12 > div.field > textarea.main-element.form-control"
+          }
+        ],
+        "value": "${description}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 10"
+        ]
+      },
+      {
+        "id": "click_save_contact",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Save",
+            "role": "button"
+          },
+          {
+            "kind": "text",
+            "value": "Save"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 11"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [],
+    "evidence": [
+      "event 2",
+      "event 3",
+      "event 5",
+      "event 7",
+      "event 8",
+      "event 9",
+      "event 10",
+      "event 11"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "Navigation was observed as the explicit starting point (event 2), so an initial navigate action is included."
+    },
+    {
+      "explanation": "Clicking the Contacts tab used a role/text selector combination. Parameterization is not required here because a static label was used."
+    },
+    {
+      "explanation": "Click on 'Create Contact' used business-relevant text, so it's kept as a role/text selector."
+    },
+    {
+      "explanation": "Each fill action for name, email, phone, and description corresponds to a user-supplied value, so required string parameters are introduced for each. Parameter names reflect the business context."
+    },
+    {
+      "explanation": "The Save button click is a side effect that writes new data to the system (contact creation). This is marked as a write operation and flagged as requiring review.",
+      "evidence": [
+        "event 11"
+      ]
+    },
+    {
+      "explanation": "No evidence was available to assert the exact success of the creation flow (no confirmation toast or final UI marker was captured), so no postcondition is defined."
+    }
+  ],
+  "warnings": [
+    "Workflow writes new contact data and should be reviewed before use.",
+    "No confirmation message or redirect to created contact was captured, so postconditions are not defined."
+  ],
+  "error": null
+}

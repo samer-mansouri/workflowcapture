@@ -1,0 +1,435 @@
+# Cross-Application Evaluation (Dolibarr & EspoCRM)
+
+This document reports the live cross-application evaluation implemented in [harness.py](../benchmarks/cross_app/harness.py) with persisted artifacts under [observed/](../benchmarks/cross_app/observed/summary.json) and unit coverage in [test_cross_app_benchmark.py](../tests/test_cross_app_benchmark.py).
+
+## 1. Two Separate Claims
+
+1. **Reuse of the generic engine across applications (Demonstrated):**
+   All eight workflows across live **Dolibarr 22.0.5** (`http://127.0.0.1:18681`, server-rendered PHP multi-page app) and live **EspoCRM** (`http://127.0.0.1:18682`, hash-routed single-page app) ran through the **unmodified** core modules under `workflowcapture/` (`Recorder`, `OpenAICompatibleProvider` + `compile_recording`, `Workflow`, and `execute`). Zero edits were made under `workflowcapture/`. All application-specific URLs, login steps, synthetic seeds, parameter mappings, and REST read-back checks remain isolated in `benchmarks/cross_app/`.
+2. **Transfer of learned knowledge between applications (Not Shown):**
+   This evaluation **does not** demonstrate transfer of learned knowledge between Dolibarr and EspoCRM. Each workflow was recorded, compiled (`retrieval=None`), and executed independently against its own application's DOM, selectors, and routes. No capability graph or vector index entries were transferred from Dolibarr to EspoCRM or vice versa (and `CapabilityRetrieval` in `workflowcapture/retrieval/graphrag.py` scopes queries by `project` and `origin`).
+
+## 2. Evaluation Design
+
+For each of the two live applications, four distinct workflows were defined (three writes and one read):
+
+- **Dolibarr (`http://127.0.0.1:18681`)**:
+  - `dolibarr_create_customer` (`write`): create a third-party customer via `/societe/card.php?action=create&type=c`.
+  - `dolibarr_update_customer` (`write`): filter `/societe/list.php`, open a seeded customer, click `Modify`, update contact fields, and save.
+  - `dolibarr_create_product` (`write`): create a product via `/product/card.php?action=create&type=0`.
+  - `dolibarr_lookup_customer` (`read`): filter `/societe/list.php`, open a seeded customer card, and extract its summary.
+- **EspoCRM (`http://127.0.0.1:18682`)**:
+  - `espocrm_create_account` (`write`): open `Accounts` -> `Create Account`, fill fields, and save.
+  - `espocrm_update_account` (`write`): open `Accounts`, search and open a seeded account, click `Edit`, update fields, and save.
+  - `espocrm_create_contact` (`write`): open `Contacts` -> `Create Contact`, fill fields, and save.
+  - `espocrm_lookup_account` (`read`): open `Accounts`, search and open a seeded account, and read its name field.
+
+Protocol per workflow:
+1. Record a genuine browser demonstration (`CA01` synthetic values) via `workflowcapture.recorder.Recorder`.
+2. Compile with the real OpenAI compiler (`SchemaGuidedOpenAI(OpenAICompatibleProvider, model="gpt-4.1")` via `workflowcapture.compiler.compile_recording`).
+3. Execute deterministically via `workflowcapture.executor.execute` with **5 distinct unseen parameter sets** (`CA02`, disjoint from the `CA01` demonstrations).
+4. Execute **1 invalid input** (missing a required input) without logging in and assert rejection before any browser activity (`page.url == "about:blank"`, `events == []`, REST snapshot unchanged).
+5. For every write workflow, execute **1 unapproved run** (`approved=False`) without logging in and assert refusal before any browser activity (`page.url == "about:blank"`, `events == []`, REST snapshot unchanged). Read workflows execute with `approved=False`.
+6. Independently verify target state and confirm **all unrelated records remained unchanged** via Dolibarr REST (`/api/index.php/thirdparties`, `/api/index.php/products`) and EspoCRM REST (`/api/v1/Account`, `/api/v1/Contact`).
+
+## 3. Observed Results
+
+### Compilation & Execution Summary (`gpt-4.1`, `SchemaGuidedOpenAI`)
+
+| Workflow ID | App | Risk | Recorded Events | Compile Attempts | Compile Duration (s) | Compile Tokens (Total / Final) | Raw Exec Passed | Corrections Applied | Final Exec Passed | Mean Exec Duration (s) | Invalid Rejected | Unapproved Refused | Unrelated Unchanged |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|
+| `dolibarr_create_customer` | Dolibarr | `write` | 10 | 2 | 13.936 | 8,405 / 4,193 | 5 / 5 | 0 | 5 / 5 | 0.365 | yes | yes | yes |
+| `dolibarr_update_customer` | Dolibarr | `write` | 16 | 1 | 9.874 | 5,378 / 5,378 | 0 / 5 | 1 | 5 / 5 | 1.148 | yes | yes | yes |
+| `dolibarr_create_product` | Dolibarr | `write` | 7 | 2 | 12.702 | 7,709 / 3,919 | 5 / 5 | 0 | 5 / 5 | 0.569 | yes | yes | yes |
+| `dolibarr_lookup_customer` | Dolibarr | `read` | 7 | 1 | 5.229 | 3,671 / 3,671 | 0 / 5 | 1 | 5 / 5 | 0.690 | yes | n/a (`read`) | yes |
+| `espocrm_create_account` | EspoCRM | `write` | 12 | 2 | 16.391 | 9,596 / 5,007 | 0 / 5 | 1 | 5 / 5 | 1.136 | yes | yes | yes |
+| `espocrm_update_account` | EspoCRM | `write` | 13 | 1 | 8.484 | 4,977 / 4,977 | 5 / 5 | 0 | 5 / 5 | 1.523 | yes | yes | yes |
+| `espocrm_create_contact` | EspoCRM | `write` | 12 | 1 | 6.660 | 4,391 / 4,391 | 5 / 5 | 0 | 5 / 5 | 0.887 | yes | yes | yes |
+| `espocrm_lookup_account` | EspoCRM | `read` | 8 | 1 | 5.266 | 3,707 / 3,707 | 0 / 5 | 1 | 5 / 5 | 1.026 | yes | n/a (`read`) | yes |
+| **Total** | **Both** | **6W / 2R** | **85** | **11** | **78.517** | **47,834 / 35,243** | **20 / 40 (50%)** | **4** | **40 / 40 (100%)** | **0.918** | **8 / 8** | **6 / 6** | **40 / 40** |
+
+### Unguided OpenAI Compiler Baseline Probes
+
+Before running the 8-workflow matrix with `SchemaGuidedOpenAI`, unguided `OpenAICompatibleProvider` probes on `dolibarr_lookup_customer` surfaced concrete defects in `workflowcapture/compiler.py`:
+
+- Plain `OpenAICompatibleProvider(model="gpt-4o-mini")` **failed** in `21.013s` after exhausting its 1-retry correction budget (`postconditions.0: Input should be a valid dictionary or instance of Condition`, received a plain string).
+- Plain `OpenAICompatibleProvider(model="gpt-4.1")` produced a hardcoded per-record URL in `assign_company_url` (`http://127.0.0.1:18681/societe/card.php?socid=1&save_lastsearch_values=1`, `13.083s`, `3,258` tokens) on one probe, and **failed** in `14s` on a second probe with `ValueError: provider output could not be compiled: decision evidence must be an array`.
+- `SchemaGuidedOpenAI(model="gpt-4o-mini")` **failed** in `23.89s` with `Value error, outputs must not duplicate names`.
+
+## 4. Observed Failures, Engine Defects, and Correction Diffs
+
+### Engine Defects Observed
+
+1. **Compiler (`workflowcapture/compiler.py`) — incomplete `_SYSTEM_PROMPT`:**
+   - `_SYSTEM_PROMPT` omits `Workflow.model_json_schema()`, describes `Decision: explanation and optional action_id and evidence` without stating `evidence` must be a JSON array, and does not specify that `url_equals` checks full-URL equality.
+   - Even with `SchemaGuidedOpenAI`, the compiler sometimes dropped `text` selector alternatives recorded alongside `role` selectors (`dolibarr_lookup_customer`, `espocrm_create_account`, `espocrm_lookup_account`), invented an unverified `role="heading"` selector (`dolibarr_update_customer`), or asserted `Save` remained visible after save (`espocrm_create_account`).
+   - Because `Recorder` only emits `navigate`/`click`/`fill`/`select`, compiled read workflows emitted `outputs: []` without `read_text`.
+2. **Recorder (`workflowcapture/recorder.py`) — SPA fragment stripping, `role` accessible-name mismatch, and shallow CSS paths:**
+   - `Recorder._append` strips URL fragments (`urlunsplit(..., "")`), so EspoCRM hash routes (`#Account`, `#Account/create`, `#Contact/create`) collapse to `http://127.0.0.1:18682/` unless navigation is captured as UI clicks.
+   - `Recorder._INIT_SCRIPT` populates `role` selector `value` from `element.textContent.trim()` instead of ARIA accessible name; on EspoCRM navbar links and Dolibarr tooltip links, `get_by_role("link", name=..., exact=True)` matched `0` elements when the compiler dropped the `text` fallback.
+   - On multi-column EspoCRM forms (observed during pre-evaluation probing on `Opportunity` `closeDate` and `Contact` `firstName`), `css()` omits `[data-name=...]` and caps depth at 4 ancestors, yielding non-unique CSS matches (`count > 1`). Selected workflows avoided those fields.
+3. **Executor (`workflowcapture/executor.py`) — non-waiting `workflow.postconditions`:**
+   - `execute()` checks `Action` `wait`/`assert`/`postcondition` via `_wait_condition(...)` (polling until `timeout_ms`), whereas `workflow.postconditions` at line 274 calls `_condition(...)` once immediately with zero wait. Whenever a workflow ended on a navigation-triggering `click`, `workflow.postconditions` raced the page transition and matched `0` elements.
+
+### Raw Execution Failures (Before Corrections)
+
+- `dolibarr_update_customer` (`0 / 5`): all 11 actions succeeded and REST confirmed the DB update (`changed=True, matches_expected=True`), then failed at `workflow.postconditions` (`no unique selector match: selector matched 0 elements`) due to hallucinated `role="heading"` and immediate postcondition check.
+- `dolibarr_lookup_customer` (`0 / 5`): failed at `click_on_matching_customer_link` (`no unique selector match: selector matched 0 elements`) because the compiler dropped the `text` fallback from `recording.json`.
+- `espocrm_create_account` (`0 / 5`): failed at `accounts_tab_click` (`no unique selector match: selector matched 0 elements`) because the compiler dropped the `text` fallback (`"Accounts"`), and also asserted `Save` button visibility after saving.
+- `espocrm_lookup_account` (`0 / 5`): failed at `click_accounts_tab` (`no unique selector match: selector matched 0 elements`) and asserted `role="link"` on the detail view.
+- Note on shared-environment run timing: an initial `CA02` run of `dolibarr_update_customer` passed 4/5 and flagged `unrelated_records_unchanged=False` on Run 3 solely because a concurrent shared-host worker created a separate third-party record (`SecExtFix Verified Studio 01`, ID `41`) mid-run. Re-running with no concurrent writer passed `5 / 5` with `unrelated_records_unchanged=True`.
+
+### Explicit Correction Diffs (`4 / 8` Workflows)
+
+`compiled.json` was left untouched for every workflow; minimal patches were saved to `corrected-workflow.json` alongside `correction.diff`.
+
+#### `dolibarr_update_customer`
+
+```diff
+--- compiled.json
++++ corrected-workflow.json
+@@ -206,6 +206,27 @@
+         }
+       ],
+       "side_effect": true
++    },
++    {
++      "condition": {
++        "kind": "visible",
++        "selectors": [
++          {
++            "kind": "text",
++            "value": "${email}"
++          }
++        ]
++      },
++      "depends_on": [
++        "click_save"
++      ],
++      "evidence": [
++        "event 16"
++      ],
++      "id": "verify_saved_email",
++      "kind": "assert",
++      "retries": 0,
++      "side_effect": false
+     }
+   ],
+   "evidence": [
+@@ -262,9 +283,8 @@
+       "kind": "visible",
+       "selectors": [
+         {
+-          "kind": "role",
+-          "role": "heading",
+-          "value": "${name}"
++          "kind": "text",
++          "value": "${email}"
+         }
+       ]
+     }
+```
+
+#### `dolibarr_lookup_customer`
+
+```diff
+--- compiled.json
++++ corrected-workflow.json
+@@ -61,6 +61,50 @@
+           "kind": "role",
+           "role": "link",
+           "value": "${name}"
++        },
++        {
++          "kind": "text",
++          "value": "${name}"
++        }
++      ],
++      "side_effect": false
++    },
++    {
++      "condition": {
++        "kind": "visible",
++        "selectors": [
++          {
++            "kind": "text",
++            "value": "Modify"
++          }
++        ]
++      },
++      "depends_on": [
++        "click_on_matching_customer_link"
++      ],
++      "evidence": [
++        "event 6"
++      ],
++      "id": "wait_customer_card",
++      "kind": "wait",
++      "retries": 0,
++      "side_effect": false
++    },
++    {
++      "depends_on": [
++        "wait_customer_card"
++      ],
++      "evidence": [
++        "event 6"
++      ],
++      "id": "read_customer_summary",
++      "kind": "read_text",
++      "output": "customer_summary",
++      "retries": 0,
++      "selectors": [
++        {
++          "kind": "css",
++          "value": "div.refid"
+         }
+       ],
+       "side_effect": false
+@@ -75,7 +119,9 @@
+   "id": "find-and-open-customer-record",
+   "name": "Find and Open Customer Record by Name",
+   "objective": "Filter customers by name and open the matching customer detail page.",
+-  "outputs": [],
++  "outputs": [
++    "customer_summary"
++  ],
+   "parameters": {
+     "name": {
+       "min_length": 1,
+@@ -83,7 +129,17 @@
+       "type": "string"
+     }
+   },
+-  "postconditions": [],
++  "postconditions": [
++    {
++      "kind": "visible",
++      "selectors": [
++        {
++          "kind": "css",
++          "value": "div.refid"
++        }
++      ]
++    }
++  ],
+   "preconditions": [],
+   "review_required": false,
+   "risk": "read",
+```
+
+#### `espocrm_create_account`
+
+```diff
+--- compiled.json
++++ corrected-workflow.json
+@@ -24,6 +24,10 @@
+           "kind": "role",
+           "role": "link",
+           "value": "Accounts"
++        },
++        {
++          "kind": "text",
++          "value": "Accounts"
+         }
+       ],
+       "side_effect": false
+@@ -35,6 +39,10 @@
+           {
+             "kind": "role",
+             "role": "link",
++            "value": "Create Account"
++          },
++          {
++            "kind": "text",
+             "value": "Create Account"
+           }
+         ]
+@@ -60,6 +68,10 @@
+         {
+           "kind": "role",
+           "role": "link",
++          "value": "Create Account"
++        },
++        {
++          "kind": "text",
+           "value": "Create Account"
+         }
+       ],
+@@ -165,6 +177,10 @@
+           "kind": "role",
+           "role": "button",
+           "value": "Save"
++        },
++        {
++          "kind": "text",
++          "value": "Save"
+         }
+       ],
+       "side_effect": true
+@@ -176,7 +192,11 @@
+           {
+             "kind": "role",
+             "role": "button",
+-            "value": "Save"
++            "value": "Edit"
++          },
++          {
++            "kind": "text",
++            "value": "Edit"
+           }
+         ]
+       },
+@@ -235,14 +255,14 @@
+   },
+   "postconditions": [
+     {
+-      "kind": "visible",
++      "kind": "text_equals",
+       "selectors": [
+         {
+-          "kind": "role",
+-          "role": "button",
+-          "value": "Save"
++          "kind": "css",
++          "value": "[data-name=\"name\"] div.field"
+         }
+-      ]
++      ],
++      "value": "${account_name}"
+     }
+   ],
+   "preconditions": [],
+```
+
+#### `espocrm_lookup_account`
+
+```diff
+--- compiled.json
++++ corrected-workflow.json
+@@ -23,6 +23,10 @@
+         {
+           "kind": "role",
+           "role": "link",
++          "value": "Accounts"
++        },
++        {
++          "kind": "text",
+           "value": "Accounts"
+         }
+       ],
+@@ -74,6 +78,55 @@
+           "kind": "role",
+           "role": "link",
+           "value": "${name}"
++        },
++        {
++          "kind": "text",
++          "value": "${name}"
++        }
++      ],
++      "side_effect": false
++    },
++    {
++      "condition": {
++        "kind": "visible",
++        "selectors": [
++          {
++            "kind": "role",
++            "role": "button",
++            "value": "Edit"
++          },
++          {
++            "kind": "text",
++            "value": "Edit"
++          }
++        ]
++      },
++      "depends_on": [
++        "click_business_record_link"
++      ],
++      "evidence": [
++        "event 7"
++      ],
++      "id": "wait_account_view",
++      "kind": "wait",
++      "retries": 0,
++      "side_effect": false
++    },
++    {
++      "depends_on": [
++        "wait_account_view"
++      ],
++      "evidence": [
++        "event 7"
++      ],
++      "id": "read_account_name",
++      "kind": "read_text",
++      "output": "account_name",
++      "retries": 0,
++      "selectors": [
++        {
++          "kind": "css",
++          "value": "[data-name=\"name\"] div.field"
+         }
+       ],
+       "side_effect": false
+@@ -89,7 +142,9 @@
+   "id": "accounts-search-and-select",
+   "name": "Accounts Search and Open Record",
+   "objective": "Search for an account by name, then open its detail page.",
+-  "outputs": [],
++  "outputs": [
++    "account_name"
++  ],
+   "parameters": {
+     "name": {
+       "max_length": 256,
+@@ -100,14 +155,14 @@
+   },
+  "postconditions": [
+     {
+-      "kind": "visible",
++      "kind": "text_equals",
+       "selectors": [
+         {
+-          "kind": "role",
+-          "role": "link",
+-          "value": "${name}"
++          "kind": "css",
++          "value": "[data-name=\"name\"] div.field"
+         }
+-      ]
++      ],
++      "value": "${name}"
+     }
+   ],
+   "preconditions": [],
+```
+
+## 5. Reproducibility
+
+Run deterministic unit tests (no live services or OpenAI key required):
+
+```sh
+python -m pytest -q tests/test_cross_app_benchmark.py
+python -m ruff check .
+```
+
+Run the live cross-application evaluation against running local Dolibarr (`18681`), EspoCRM (`18682`), and OpenAI credentials:
+
+```sh
+priv="$HOME/.local/share/workflowcapture-private"
+common=(
+  --dolibarr-env "$priv/dolibarr.env"
+  --dolibarr-api-key-file "$priv/dolibarr-api-key"
+  --espocrm-env "$priv/espocrm.env"
+  --openai-env "$priv/openai.env"
+  --run-tag CA02
+)
+python -m benchmarks.cross_app.harness "${common[@]}" seed
+python -m benchmarks.cross_app.harness "${common[@]}" record
+python -m benchmarks.cross_app.harness "${common[@]}" compile
+python -m benchmarks.cross_app.harness "${common[@]}" verify
+python -m benchmarks.cross_app.harness "${common[@]}" summarize
+```

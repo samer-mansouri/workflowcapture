@@ -1,0 +1,83 @@
+--- compiled.json
++++ corrected-workflow.json
+@@ -61,6 +61,50 @@
+           "kind": "role",
+           "role": "link",
+           "value": "${name}"
++        },
++        {
++          "kind": "text",
++          "value": "${name}"
++        }
++      ],
++      "side_effect": false
++    },
++    {
++      "condition": {
++        "kind": "visible",
++        "selectors": [
++          {
++            "kind": "text",
++            "value": "Modify"
++          }
++        ]
++      },
++      "depends_on": [
++        "click_on_matching_customer_link"
++      ],
++      "evidence": [
++        "event 6"
++      ],
++      "id": "wait_customer_card",
++      "kind": "wait",
++      "retries": 0,
++      "side_effect": false
++    },
++    {
++      "depends_on": [
++        "wait_customer_card"
++      ],
++      "evidence": [
++        "event 6"
++      ],
++      "id": "read_customer_summary",
++      "kind": "read_text",
++      "output": "customer_summary",
++      "retries": 0,
++      "selectors": [
++        {
++          "kind": "css",
++          "value": "div.refid"
+         }
+       ],
+       "side_effect": false
+@@ -75,7 +119,9 @@
+   "id": "find-and-open-customer-record",
+   "name": "Find and Open Customer Record by Name",
+   "objective": "Filter customers by name and open the matching customer detail page.",
+-  "outputs": [],
++  "outputs": [
++    "customer_summary"
++  ],
+   "parameters": {
+     "name": {
+       "min_length": 1,
+@@ -83,7 +129,17 @@
+       "type": "string"
+     }
+   },
+-  "postconditions": [],
++  "postconditions": [
++    {
++      "kind": "visible",
++      "selectors": [
++        {
++          "kind": "css",
++          "value": "div.refid"
++        }
++      ]
++    }
++  ],
+   "preconditions": [],
+   "review_required": false,
+   "risk": "read",
