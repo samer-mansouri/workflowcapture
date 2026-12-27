@@ -1,16 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { api, apiMessage, clearCredentials, loadCredentials, saveCredentials } from './api'
+import type { Credentials, Execution, Screen, Workflow } from './types'
+import { ExecutionMonitor } from './components/ExecutionMonitor'
+import { ProjectSetup } from './components/ProjectSetup'
+import { Recording } from './components/Recording'
+import { WorkflowDetail } from './components/WorkflowDetail'
+import { WorkflowList } from './components/WorkflowList'
 import './styles.css'
 
-type Parameter = { type: string; required: boolean; default?: unknown }
-type Action = { id: string; kind: string; url?: string; value?: unknown; output?: string; selectors?: { kind: string; value: string; role?: string }[]; [key: string]: unknown }
-type Definition = { version: '1'; id: string; name: string; objective: string; risk: 'read' | 'write'; review_required: boolean; actions: Action[]; parameters?: Record<string, Parameter>; outputs?: string[]; evidence?: string[]; [key: string]: unknown }
-type Workflow = { id: string; version: number; created_at: string; definition: Definition }
-type Execution = { id: string; workflow_id: string; workflow_version: number; status: string; inputs: Record<string, unknown>; outputs: Record<string, unknown>; error?: string | null; created_at: string; finished_at?: string | null }
-type Credentials = { projectId: string; token: string }
-type Screen = 'workflows' | 'record' | 'execution'
+export { WorkflowList } from './components/WorkflowList'
+export { WorkflowDetail } from './components/WorkflowDetail'
+export { ExecutionMonitor } from './components/ExecutionMonitor'
 
 function App() {
-  const [credentials, setCredentials] = useState<Credentials | null>(() => { try { return JSON.parse(localStorage.getItem('workflowcapture.credentials') || 'null') } catch { return null } })
+  const [credentials, setCredentials] = useState<Credentials | null>(() => loadCredentials())
   const [screen, setScreen] = useState<Screen>('workflows')
   const [selected, setSelected] = useState<Workflow | null>(null)
   const [execution, setExecution] = useState<Execution | null>(null)
@@ -20,51 +23,143 @@ function App() {
 
   async function loadWorkflows() {
     if (!credentials) return
-    setLoading(true); setError(null)
-    try { const response = await api('/v1/workflows', credentials); const body = await response.json(); if (!response.ok) throw new Error(message(body, response.status)); setWorkflows(body.items || []) }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load workflows') } finally { setLoading(false) }
+    setLoading(true)
+    setError(null)
+    try {
+      const response = await api('/v1/workflows', credentials)
+      const body = await response.json()
+      if (!response.ok) throw new Error(apiMessage(body, response.status))
+      setWorkflows(body.items || [])
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to load workflows')
+    } finally {
+      setLoading(false)
+    }
   }
-  useEffect(() => { void loadWorkflows() }, [credentials])
-  if (!credentials) return <ProjectSetup onConnect={(next) => { localStorage.setItem('workflowcapture.credentials', JSON.stringify(next)); setCredentials(next) }} />
-  const openWorkflow = (workflow: Workflow) => { setSelected(workflow); setScreen('workflows') }
-  const onExecution = (item: Execution) => { setExecution(item); setScreen('execution') }
-  return <div className="app-shell">
-    <header className="topbar"><div className="brand"><span className="brand-mark">W</span><span>WorkflowCapture</span></div><div className="project-chip"><span className="status-dot" />{credentials.projectId}<button className="text-button" onClick={() => { localStorage.removeItem('workflowcapture.credentials'); setCredentials(null); setSelected(null) }}>Change</button></div></header>
-    <div className="layout"><aside className="sidebar"><div className="eyebrow">Workspace</div><button className={screen === 'workflows' ? 'nav-item active' : 'nav-item'} onClick={() => { setScreen('workflows'); setSelected(null) }}><span>▦</span> Workflows</button><button className={screen === 'record' ? 'nav-item active' : 'nav-item'} onClick={() => { setScreen('record'); setSelected(null) }}><span>●</span> New recording</button>{execution && <button className={screen === 'execution' ? 'nav-item active' : 'nav-item'} onClick={() => setScreen('execution')}><span>◷</span> Execution monitor</button>}<div className="sidebar-footer">Connected to API<br /><code>/v1</code></div></aside>
-      <main className="main">{screen === 'record' ? <Recording credentials={credentials} onSaved={() => { setScreen('workflows'); void loadWorkflows() }} /> : screen === 'execution' && execution ? <ExecutionMonitor credentials={credentials} initial={execution} onBack={() => setScreen('workflows')} /> : selected ? <WorkflowDetail workflow={selected} credentials={credentials} onBack={() => setSelected(null)} onSaved={() => { setSelected(null); void loadWorkflows() }} onExecution={onExecution} /> : <WorkflowList workflows={workflows} loading={loading} error={error} onRetry={loadWorkflows} onSelect={openWorkflow} onRecord={() => setScreen('record')} />}</main>
+
+  useEffect(() => {
+    void loadWorkflows()
+  }, [credentials])
+
+  if (!credentials) {
+    return (
+      <ProjectSetup
+        onConnect={(next) => {
+          saveCredentials(next)
+          setCredentials(next)
+        }}
+      />
+    )
+  }
+
+  const openWorkflow = (workflow: Workflow) => {
+    setSelected(workflow)
+    setScreen('workflows')
+  }
+  const onExecution = (item: Execution) => {
+    setExecution(item)
+    setScreen('execution')
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">W</span>
+          <span>WorkflowCapture</span>
+        </div>
+        <div className="project-chip">
+          <span className="status-dot" />
+          {credentials.projectId}
+          <button
+            className="text-button"
+            onClick={() => {
+              clearCredentials()
+              setCredentials(null)
+              setSelected(null)
+              setExecution(null)
+              setScreen('workflows')
+            }}
+          >
+            Change
+          </button>
+        </div>
+      </header>
+      <div className="layout">
+        <aside className="sidebar">
+          <div className="eyebrow">Workspace</div>
+          <button
+            className={screen === 'workflows' ? 'nav-item active' : 'nav-item'}
+            onClick={() => {
+              setScreen('workflows')
+              setSelected(null)
+            }}
+          >
+            <span>▦</span> Workflows
+          </button>
+          <button
+            className={screen === 'record' ? 'nav-item active' : 'nav-item'}
+            onClick={() => {
+              setScreen('record')
+              setSelected(null)
+            }}
+          >
+            <span>●</span> New recording
+          </button>
+          {execution && (
+            <button
+              className={screen === 'execution' ? 'nav-item active' : 'nav-item'}
+              onClick={() => setScreen('execution')}
+            >
+              <span>◷</span> Execution monitor
+            </button>
+          )}
+          <div className="sidebar-footer">
+            Connected to API
+            <br />
+            <code>/v1</code>
+          </div>
+        </aside>
+        <main className="main">
+          {screen === 'record' ? (
+            <Recording
+              credentials={credentials}
+              onSaved={() => {
+                setScreen('workflows')
+                void loadWorkflows()
+              }}
+            />
+          ) : screen === 'execution' && execution ? (
+            <ExecutionMonitor
+              credentials={credentials}
+              initial={execution}
+              onBack={() => setScreen('workflows')}
+            />
+          ) : selected ? (
+            <WorkflowDetail
+              workflow={selected}
+              credentials={credentials}
+              onBack={() => setSelected(null)}
+              onSaved={() => {
+                setSelected(null)
+                void loadWorkflows()
+              }}
+              onExecution={onExecution}
+            />
+          ) : (
+            <WorkflowList
+              workflows={workflows}
+              loading={loading}
+              error={error}
+              onRetry={loadWorkflows}
+              onSelect={openWorkflow}
+              onRecord={() => setScreen('record')}
+            />
+          )}
+        </main>
+      </div>
     </div>
-  </div>
+  )
 }
 
-function ProjectSetup({ onConnect }: { onConnect: (credentials: Credentials) => void }) {
-  const [projectId, setProjectId] = useState(''); const [token, setToken] = useState(''); const [error, setError] = useState<string | null>(null); const [busy, setBusy] = useState(false)
-  async function submit(event: React.FormEvent) { event.preventDefault(); setBusy(true); setError(null); const next = { projectId: projectId.trim(), token: token.trim() }; try { const response = await api('/v1/workflows', next); const body = await response.json(); if (!response.ok) throw new Error(message(body, response.status)); onConnect(next) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not connect') } finally { setBusy(false) } }
-  return <div className="setup"><div className="setup-card"><div className="brand large"><span className="brand-mark">W</span><span>WorkflowCapture</span></div><p className="muted">Connect to a project to manage its recorded workflows.</p><form onSubmit={submit}><label>Project ID<input required value={projectId} onChange={e => setProjectId(e.target.value)} placeholder="p1" /></label><label>Bearer token<input required type="password" value={token} onChange={e => setToken(e.target.value)} placeholder="API token" /></label>{error && <ErrorBox text={error} />}<button className="primary full" disabled={busy}>{busy ? 'Connecting…' : 'Connect to project'}</button></form><p className="hint">Credentials are stored in this browser and sent to the configured API origin.</p></div></div>
-}
-
-export function WorkflowList({ workflows, loading, error, onRetry, onSelect, onRecord }: { workflows: Workflow[]; loading: boolean; error: string | null; onRetry: () => void; onSelect: (workflow: Workflow) => void; onRecord: () => void }) {
-  const latest = useMemo(() => Array.from(workflows.reduce((map, item) => { const prior = map.get(item.id); if (!prior || item.version > prior.version) map.set(item.id, item); return map }, new Map<string, Workflow>()).values()), [workflows])
-  return <><div className="page-heading"><div><div className="eyebrow">Project workflows</div><h1>Workflows</h1><p className="muted">Persisted workflow definitions and their available versions.</p></div><button className="primary" onClick={onRecord}>＋ New recording</button></div>{error ? <EmptyState title="Couldn’t load workflows" text={error} action={<button className="secondary" onClick={onRetry}>Try again</button>} /> : loading ? <div className="loading">Loading workflows…</div> : latest.length === 0 ? <EmptyState title="No workflows yet" text="Create a validated recording to add the first workflow in this project." action={<button className="primary" onClick={onRecord}>＋ New recording</button>} /> : <div className="workflow-grid">{latest.map(workflow => <button className="workflow-card" key={`${workflow.id}-${workflow.version}`} onClick={() => onSelect(workflow)}><div className="card-top"><span className="workflow-icon">↗</span><span className={workflow.definition.risk === 'write' ? 'badge write' : 'badge'}>{workflow.definition.risk}</span></div><h2>{workflow.definition.name || workflow.id}</h2><p>{workflow.definition.objective}</p><div className="card-meta"><span>v{workflow.version}</span><span>{workflow.definition.actions?.length || 0} actions</span><span>{formatDate(workflow.created_at)}</span></div></button>)}</div>}</>
-}
-
-function WorkflowDetail({ workflow, credentials, onBack, onSaved, onExecution }: { workflow: Workflow; credentials: Credentials; onBack: () => void; onSaved: () => void; onExecution: (execution: Execution) => void }) {
-  const [versions, setVersions] = useState<Workflow[]>([workflow]); const [current, setCurrent] = useState(workflow); const [inputValues, setInputValues] = useState<Record<string, unknown>>(() => Object.fromEntries(Object.entries(workflow.definition.parameters || {}).filter(([, value]) => value.default !== undefined).map(([name, value]) => [name, value.default]))); const [error, setError] = useState<string | null>(null); const [busy, setBusy] = useState(false); const parameters = Object.entries(current.definition.parameters || {})
-  useEffect(() => { let cancelled = false; (async () => { const all = await fetchVersions(credentials, current.id, workflow.version); if (!cancelled && all.length) setVersions(all) })(); return () => { cancelled = true } }, [credentials, current.id, workflow.version])
-  async function run() { setBusy(true); setError(null); try { const response = await api(`/v1/workflows/${encodeURIComponent(current.id)}/versions/${current.version}/executions`, credentials, { method: 'POST', body: JSON.stringify({ inputs: inputValues, approved: current.definition.risk === 'write' }) }); const body = await response.json(); if (!response.ok) throw new Error(message(body, response.status)); onExecution(body) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Execution could not be queued') } finally { setBusy(false) } }
-  async function saveVersion() { setBusy(true); setError(null); try { const response = await api('/v1/recordings', credentials, { method: 'POST', body: JSON.stringify({ workflow: current.definition }) }); const body = await response.json(); if (!response.ok) throw new Error(message(body, response.status)); onSaved() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Workflow version could not be saved') } finally { setBusy(false) } }
-  return <><button className="back" onClick={onBack}>← All workflows</button><div className="detail-heading"><div><div className="eyebrow">Workflow · {current.id}</div><h1>{current.definition.name}</h1><p className="muted">{current.definition.objective}</p></div><div className="button-row"><button className="secondary" onClick={saveVersion} disabled={busy}>Save version</button><button className="primary" onClick={run} disabled={busy}>{busy ? 'Working…' : 'Run workflow'}</button></div></div>{error && <ErrorBox text={error} />}<div className="version-bar"><label>Version<select value={current.version} onChange={e => { const next = versions.find(item => item.version === Number(e.target.value)); if (next) { setCurrent(next); setInputValues(Object.fromEntries(Object.entries(next.definition.parameters || {}).filter(([, value]) => value.default !== undefined).map(([name, value]) => [name, value.default]))) } }}>{[...versions].sort((a, b) => b.version - a.version).map(item => <option key={item.version} value={item.version}>v{item.version} · {formatDate(item.created_at)}</option>)}</select></label><span className={current.definition.risk === 'write' ? 'badge write' : 'badge'}>{current.definition.risk} risk</span></div><div className="detail-columns"><section className="panel"><div className="panel-heading"><h2>Workflow graph <span className="count">{current.definition.actions.length} steps</span></h2><span className="hint">Select a step to edit</span></div><div className="graph">{current.definition.actions.map((action, index) => <div className="graph-step" key={action.id}><span className="step-number">{index + 1}</span><div className="graph-node"><strong>{action.kind}</strong><code>{action.id}</code>{action.url && <span>{action.url}</span>}{action.output && <span>outputs <code>{action.output}</code></span>}</div>{index < current.definition.actions.length - 1 && <div className="connector">↓</div>}</div>)}</div></section><section className="panel"><h2>Definition</h2><dl className="details"><dt>Version</dt><dd>v{current.version}</dd><dt>Created</dt><dd>{formatDate(current.created_at)}</dd><dt>Parameters</dt><dd>{parameters.length ? parameters.map(([name, value]) => <label className="parameter-input" key={name}><span><code>{name}</code>{value.required ? ' · required' : ''}</span><input type={value.type === 'boolean' ? 'checkbox' : value.type === 'integer' || value.type === 'number' ? 'number' : 'text'} checked={value.type === 'boolean' ? Boolean(inputValues[name]) : undefined} value={value.type === 'boolean' ? undefined : String(inputValues[name] ?? '')} onChange={event => { const raw = value.type === 'boolean' ? event.target.checked : event.target.value; const parsed = value.type === 'integer' ? (raw === '' ? '' : Number.parseInt(String(raw), 10)) : value.type === 'number' ? (raw === '' ? '' : Number(raw)) : raw; setInputValues({ ...inputValues, [name]: parsed }) }} /></label>) : <span className="muted">No inputs</span>}</dd><dt>Evidence declared</dt><dd>{current.definition.evidence?.length ? current.definition.evidence.map(item => <span className="evidence" key={item}>{item}</span>) : <span className="muted">No evidence declared</span>}</dd></dl></section></div><ActionEditor definition={current.definition} onChange={definition => setCurrent({ ...current, definition })} /></>
-}
-
-function ActionEditor({ definition, onChange }: { definition: Definition; onChange: (definition: Definition) => void }) { return <section className="panel editor"><div className="panel-heading"><h2>Edit graph steps</h2><span className="hint">Changes are validated by the API when saved as a new version.</span></div>{definition.actions.map((action, index) => <div className="edit-row" key={action.id}><span className="step-number">{index + 1}</span><label>Action ID<input value={action.id} onChange={e => { const actions = definition.actions.map((item, i) => i === index ? { ...item, id: e.target.value } : item); onChange({ ...definition, actions }) }} /></label><label>Kind<select value={action.kind} onChange={e => { const actions = definition.actions.map((item, i) => i === index ? { ...item, kind: e.target.value } : item); onChange({ ...definition, actions }) }}><option>navigate</option><option>click</option><option>fill</option><option>select</option><option>read_text</option><option>extract</option><option>wait</option><option>assert</option><option>assign</option><option>branch</option></select></label></div>)}</section> }
-
-function Recording({ credentials, onSaved }: { credentials: Credentials; onSaved: () => void }) { const [json, setJson] = useState(''); const [error, setError] = useState<string | null>(null); const [busy, setBusy] = useState(false); async function save(event: React.FormEvent) { event.preventDefault(); setError(null); let workflow: unknown; try { workflow = JSON.parse(json) } catch { setError('Enter valid JSON before saving'); return } setBusy(true); try { const response = await api('/v1/recordings', credentials, { method: 'POST', body: JSON.stringify({ workflow }) }); const body = await response.json(); if (!response.ok) throw new Error(message(body, response.status)); onSaved() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Recording could not be saved') } finally { setBusy(false) } } return <><div className="page-heading"><div><div className="eyebrow">Capture workflow</div><h1>New recording</h1><p className="muted">Paste a browser recording compiled into Workflow schema v1. The API validates it before persistence.</p></div></div><form className="record-form" onSubmit={save}><label>Workflow JSON<textarea required value={json} onChange={e => setJson(e.target.value)} spellCheck={false} placeholder="Paste the validated workflow definition" /></label><p className="hint">No workflow is created until the backend accepts the submitted definition.</p>{error && <ErrorBox text={error} />}<div className="form-actions"><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Validate and save'}</button></div></form></> }
-
-function ExecutionMonitor({ credentials, initial, onBack }: { credentials: Credentials; initial: Execution; onBack: () => void }) { const [execution, setExecution] = useState(initial); const [error, setError] = useState<string | null>(null); useEffect(() => { if (['succeeded', 'failed', 'cancelled'].includes(execution.status)) return; const timer = window.setInterval(async () => { try { const response = await api(`/v1/executions/${encodeURIComponent(initial.id)}`, credentials); const body = await response.json(); if (!response.ok) throw new Error(message(body, response.status)); setExecution(body) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not refresh execution') } }, 1500); return () => window.clearInterval(timer) }, [credentials, execution.status, initial.id]); const terminal = ['succeeded', 'failed', 'cancelled'].includes(execution.status); return <><button className="back" onClick={onBack}>← Workflows</button><div className="page-heading"><div><div className="eyebrow">Execution monitor</div><h1>{execution.workflow_id}</h1><p className="muted">Execution {execution.id}</p></div><span className={`status-pill ${execution.status}`}>{execution.status}</span></div>{error && <ErrorBox text={error} />}<section className="panel execution-panel"><div className="progress-track" aria-label="Execution status"><div className={`progress-fill ${terminal ? 'complete' : ''}`} /></div><div className="execution-state"><strong>{terminal ? `Execution ${execution.status}` : 'Execution in progress'}</strong><span className="muted">{terminal ? formatDate(execution.finished_at || execution.created_at) : 'Refreshing from the API…'}</span></div><div className="execution-grid"><div><div className="eyebrow">Inputs</div><pre>{JSON.stringify(execution.inputs, null, 2)}</pre></div><div><div className="eyebrow">Outputs</div>{execution.error ? <div className="error">{execution.error}</div> : <pre>{JSON.stringify(execution.outputs, null, 2)}</pre>}</div></div></section></> }
-
-async function fetchVersions(credentials: Credentials, id: string, maxVersion: number) { const result: Workflow[] = []; for (let version = 1; version <= maxVersion; version += 1) { const response = await api(`/v1/workflows/${encodeURIComponent(id)}/versions/${version}`, credentials); if (response.ok) result.push(await response.json()) } return result }
-function EmptyState({ title, text, action }: { title: string; text: string; action: React.ReactNode }) { return <div className="empty"><div className="empty-icon">◌</div><h2>{title}</h2><p className="muted">{text}</p>{action}</div> }
-function ErrorBox({ text }: { text: string }) { return <div className="error" role="alert">{text}</div> }
-async function api(path: string, credentials: Credentials, init: RequestInit = {}) { return fetch(`${import.meta.env.VITE_API_BASE_URL || ''}${path}`, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${credentials.token}`, 'X-Project-ID': credentials.projectId, ...(init.headers || {}) } }) }
-function message(body: { detail?: { message?: string } | string; message?: string }, status: number) { return (typeof body.detail === 'string' ? body.detail : body.detail?.message || body.message) || `Request failed (${status})` }
-function formatDate(value: string) { const date = new Date(value); return Number.isNaN(date.valueOf()) ? value : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) }
 export default App
