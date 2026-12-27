@@ -1,0 +1,29 @@
+name: workflowcapture-knowledge
+services:
+  neo4j:
+    image: neo4j@sha256:645e051c5911e0b4a7394d28b537dc72533f40facc8b7f985d1eae2466e06ab0
+    environment:
+      NEO4J_AUTH: neo4j/${WC_NEO4J_PASSWORD:?Set WC_NEO4J_PASSWORD}
+      NEO4J_server_memory_heap_initial__size: 192m
+      NEO4J_server_memory_heap_max__size: 256m
+      NEO4J_server_memory_pagecache_size: 64m
+    ports:
+      - "127.0.0.1:17474:7474"
+    volumes:
+      - neo4j:/data
+  qdrant:
+    image: qdrant/qdrant:v1.12.6@sha256:89d9d35757eb57c62973c193c96b5b50ca73bbaff7fa282ef81f7fd155a3747d
+    environment:
+      QDRANT__SERVICE__API_KEY: ${WC_QDRANT_KEY:?Set WC_QDRANT_KEY}
+    ports:
+      - "127.0.0.1:17333:6333"
+    volumes:
+      - qdrant:/qdrant/storage
+volumes:
+  neo4j:
+  qdrant:
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${WC_KNOWLEDGE_SUBNET:-10.253.251.0/28}
