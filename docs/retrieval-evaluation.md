@@ -5,22 +5,22 @@
 This evaluation compares vector-only retrieval (`QdrantCapabilities.search`) against graph-enhanced retrieval (`CapabilityRetrieval.application_evidence`, which adds bounded Neo4j `:REQUIRES` traversal up to `traversal_depth=2`) at the **same result limit (`limit=4`)** across capabilities ingested exclusively from **real applications**:
 
 - **Dolibarr (`http://127.0.0.1:18681`)**: 4 workflows (33 capabilities)
-  - `dolibarr_benchmark_observed` (`e1dd5c05-c6f2-43bc-8fb0-c0f4f9f7486f`, *Update a company contact record*, 12 actions) — from [live-workflow.json](file:///home/samer/.local/share/workflowcapture-private/worktrees/graphrag/benchmarks/dolibarr/observed/live-workflow.json)
+  - `dolibarr_benchmark_observed` (`e1dd5c05-c6f2-43bc-8fb0-c0f4f9f7486f`, *Update a company contact record*, 12 actions) — from [live-workflow.json](../benchmarks/dolibarr/observed/live-workflow.json)
   - `doli_create_thirdparty` (`create_partner_record`, *Create Partner Record*, 9 actions) — recorded live with `Recorder` and compiled with `OpenAICompatibleProvider` (`gpt-4o`)
   - `doli_create_contact` (`create_contact_card`, *Create Contact Card*, 7 actions) — recorded live with `Recorder` and compiled with `OpenAICompatibleProvider` (`gpt-4o`)
   - `doli_create_product` (`create_product_workflow`, *Create Product Workflow*, 5 actions) — recorded live with `Recorder` and compiled with `OpenAICompatibleProvider` (`gpt-4o`)
 - **EspoCRM (`http://127.0.0.1:18682`)**: 5 workflows (43 capabilities total; 36 scoped to `http://127.0.0.1:18682` and 7 with empty origin)
-  - `espocrm_benchmark_executed` (`espocrm-account-update`, *Update a synthetic EspoCRM account*, 11 actions) — executed live via [espocrm_benchmark.py](file:///home/samer/.local/share/workflowcapture-private/worktrees/graphrag/benchmarks/espocrm/espocrm_benchmark.py)
+  - `espocrm_benchmark_executed` (`espocrm-account-update`, *Update a synthetic EspoCRM account*, 11 actions) — executed live via [espocrm_benchmark.py](../benchmarks/espocrm/espocrm_benchmark.py)
   - `espo_create_account` (`account_creation_workflow`, *Create New Account*, 8 actions) — recorded live with `Recorder` and compiled with `OpenAICompatibleProvider` (`gpt-4o`)
   - `espo_update_account_ui` (`automate_account_update`, *Automate Account Update*, 8 actions) — recorded live with `Recorder` and compiled with `OpenAICompatibleProvider` (`gpt-4o`)
   - `espo_create_contact` (`create_contact_workflow`, *Create New Contact*, 8 actions) — recorded live with `Recorder` and compiled with `OpenAICompatibleProvider` (`gpt-4o`)
   - `espo_create_lead` (`b31974db_377c_4b85_bbe2_2bf013436099`, *create_lead_workflow*, 8 actions) — recorded live with `Recorder` and compiled with `OpenAICompatibleProvider` (`gpt-4o`)
 
-Total ingested corpus in project namespace `graph-real-corpus`: **9 workflows**, **76 capabilities**, and **72 `:REQUIRES` edges** created strictly through normal `CapabilityRetrieval.learn` ingestion (no manual graph edges written by the evaluation script). All synthetic-application fixtures (`synthetic-ops.example.test`) were removed from [evaluate_live.py](file:///home/samer/.local/share/workflowcapture-private/worktrees/graphrag/infrastructure/retrieval/evaluate_live.py).
+Total ingested corpus in project namespace `graph-real-corpus`: **9 workflows**, **76 capabilities**, and **72 `:REQUIRES` edges** created strictly through normal `CapabilityRetrieval.learn` ingestion (no manual graph edges written by the evaluation script). All synthetic-application fixtures (`synthetic-ops.example.test`) were removed from [evaluate_live.py](../infrastructure/retrieval/evaluate_live.py).
 
 ## Frozen Query Plan
 
-The 12 natural user queries (6 for Dolibarr, 6 for EspoCRM) and their expected capability keys were fixed in [real_queries.json](file:///home/samer/.local/share/workflowcapture-private/worktrees/graphrag/infrastructure/retrieval/real_queries.json) **before** executing any retrieval run and were not modified afterwards.
+The 12 natural user queries (6 for Dolibarr, 6 for EspoCRM) and their expected capability keys were fixed in [real_queries.json](../infrastructure/retrieval/real_queries.json) **before** executing any retrieval run and were not modified afterwards.
 
 - **Query plan SHA-256**: `802718d46cc246fe139cd16a651cf8798d9c10583fa1899617d6cf3006e75b0a`
 - **Embedding model**: OpenAI `text-embedding-3-small` (`dimensions=256`, 25 batches, 1,346 total tokens)
