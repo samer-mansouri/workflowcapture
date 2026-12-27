@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
@@ -13,6 +14,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from workflowcapture.schema import Workflow
 
 from .store import Store
+
+
+def _configured_store() -> Store:
+    url = os.getenv("WORKFLOWCAPTURE_DATABASE_URL")
+    if url and not url.startswith("sqlite:///"):
+        from .postgres import PostgresStore
+
+        return PostgresStore(url)  # type: ignore[return-value]
+    return Store(url)
 
 
 class WorkflowCreate(BaseModel):
@@ -28,8 +38,40 @@ class ExecutionCreate(BaseModel):
 
 
 def create_app(store: Store | None = None) -> FastAPI:
-    api = FastAPI(title="WorkflowCapture API", version="1.0.0", description="Project scoped workflow recording and execution foundation.")
-    db = store or Store()
+    db = store or _configured_store()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        playwright = None
+        task = None
+        stop = None
+        if os.getenv("WORKFLOWCAPTURE_WORKER_ENABLED", "").lower() in {"1", "true", "yes"}:
+            from playwright.async_api import async_playwright
+            from .jobs import JobWorker, StoreJobRepository
+
+            playwright = await async_playwright().start()
+
+            async def browser_factory():
+                return await playwright.chromium.launch()
+
+            worker = JobWorker(
+                StoreJobRepository(db),
+                browser_factory,
+                approved=os.getenv("WORKFLOWCAPTURE_EXECUTION_APPROVED", "").lower() in {"1", "true", "yes"},
+            )
+            stop = asyncio.Event()
+            task = asyncio.create_task(worker.consume(stop))
+        try:
+            yield
+        finally:
+            if stop is not None:
+                stop.set()
+            if task is not None:
+                await task
+            if playwright is not None:
+                await playwright.stop()
+
+    api = FastAPI(title="WorkflowCapture API", version="1.0.0", description="Project scoped workflow recording and execution foundation.", lifespan=lifespan)
 
     def project(x_project_id: str | None = Header(None, alias="X-Project-ID"), authorization: str | None = Header(None)) -> tuple[str, str]:
         if not authorization or not authorization.startswith("Bearer ") or not x_project_id:
@@ -86,7 +128,7 @@ def create_app(store: Store | None = None) -> FastAPI:
             raise HTTPException(status_code=422, detail={"code": "input_invalid", "message": str(exc)}) from exc
         if definition.risk == "write" and not payload.approved:
             raise HTTPException(status_code=409, detail={"code": "approval_required", "message": "write workflow requires approval"})
-        job = db.execution(project_id, workflow_id, version, payload.inputs, payload.timeout_seconds)
+        job = db.execution(project_id, workflow_id, version, payload.inputs, payload.timeout_seconds, payload.approved)
         db.audit(project_id, actor, "execution.queued", "execution", job["id"], {"workflow_version": version})
         return job
 
