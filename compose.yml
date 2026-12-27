@@ -85,8 +85,18 @@ services:
     environment:
       WORKFLOWCAPTURE_DATABASE_URL: postgresql://${POSTGRES_USER:-workflowcapture}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-workflowcapture}
       WORKFLOWCAPTURE_WORKER_ENABLED: "false"
-      WORKFLOWCAPTURE_NEO4J_URL: http://neo4j:7474
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      WORKFLOWCAPTURE_OPENAI_BASE_URL: ${WORKFLOWCAPTURE_OPENAI_BASE_URL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      WORKFLOWCAPTURE_COMPILER_MODEL: ${WORKFLOWCAPTURE_COMPILER_MODEL:-gpt-4o}
+      WORKFLOWCAPTURE_COMPILER_TIMEOUT: ${WORKFLOWCAPTURE_COMPILER_TIMEOUT:-60}
+      WORKFLOWCAPTURE_EMBEDDING_MODEL: ${WORKFLOWCAPTURE_EMBEDDING_MODEL:-text-embedding-3-small}
+      WORKFLOWCAPTURE_EMBEDDING_DIMENSIONS: ${WORKFLOWCAPTURE_EMBEDDING_DIMENSIONS:-256}
       WORKFLOWCAPTURE_QDRANT_URL: http://qdrant:6333
+      WC_QDRANT_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY}
+      WORKFLOWCAPTURE_NEO4J_URL: http://neo4j:7474
+      WORKFLOWCAPTURE_NEO4J_USER: ${WORKFLOWCAPTURE_NEO4J_USER:-neo4j}
+      WC_NEO4J_PASSWORD: ${NEO4J_PASSWORD:?Set NEO4J_PASSWORD}
     ports:
       - "127.0.0.1:${API_PORT:-18000}:8000"
     depends_on:
@@ -115,6 +125,8 @@ services:
     user: "10001:10001"
     environment:
       WORKFLOWCAPTURE_DATABASE_URL: postgresql://${POSTGRES_USER:-workflowcapture}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-workflowcapture}
+      WORKFLOWCAPTURE_WORKER_HEARTBEAT_PATH: ${WORKFLOWCAPTURE_WORKER_HEARTBEAT_PATH:-/tmp/worker-heartbeat}
+      WORKFLOWCAPTURE_CHROMIUM_ARGS: ${WORKFLOWCAPTURE_CHROMIUM_ARGS:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -123,7 +135,7 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import os, time; st = os.stat('/tmp/worker-heartbeat'); assert time.time() - st.st_mtime < 30"]
+      test: ["CMD", "python", "-c", "import os, time; st = os.stat(os.environ.get('WORKFLOWCAPTURE_WORKER_HEARTBEAT_PATH', '/tmp/worker-heartbeat')); assert time.time() - st.st_mtime < 30"]
       interval: 10s
       timeout: 5s
       retries: 6
