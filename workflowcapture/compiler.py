@@ -264,7 +264,7 @@ async def compile_recording(
             warnings = list(warnings)
             _ensure_compilation_metadata(workflow, decisions, capture)
             _ground_and_restore_workflow(workflow, capture, warnings)
-            _validate_compiled_risk(workflow, capture)
+            _validate_compiled_risk(workflow, capture, warnings)
             _warn_on_unextracted_read_record_page(workflow, capture, warnings)
             return Compilation(workflow, decisions, warnings, usage)
         except Exception as exc:
@@ -568,7 +568,42 @@ def _capture_implies_write(capture: Mapping[str, Any]) -> bool:
     return False
 
 
-def _validate_compiled_risk(workflow: Workflow, capture: Mapping[str, Any]) -> None:
+_ANCHOR_CSS_RE = re.compile(r"(?:^|[\s>+~])a(?:[.#\[:][^\s>+~]*)?$")
+
+
+def _is_link_like(selectors: Any) -> bool:
+    if _is_clean_link(selectors):
+        return True
+    for sel in selectors if isinstance(selectors, list) else []:
+        kind = sel.get("kind") if isinstance(sel, Mapping) else getattr(sel, "kind", None)
+        value = sel.get("value") if isinstance(sel, Mapping) else getattr(sel, "value", None)
+        if kind == "css" and isinstance(value, str) and _ANCHOR_CSS_RE.search(value):
+            return True
+    return False
+
+
+def _can_raise_risk(workflow: Workflow, capture: Mapping[str, Any]) -> bool:
+    """Allow raising risk to write only if no doubtful button-like click was claimed or recorded as a read."""
+    steps = [(ev.get("kind"), ev.get("selectors")) for ev in capture.get("events", []) if isinstance(ev, Mapping)]
+    steps += [(action.kind, action.selectors) for action in workflow.actions]
+    for kind, selectors in steps:
+        if kind not in INTERACTIVE_ACTION_KINDS:
+            continue
+        joined = " ".join(_selector_texts(selectors))
+        if not joined or _INJECTION_HINT_RE.search(joined):
+            return False
+        if kind != "click":
+            continue
+        if _DESTRUCTIVE_KEYWORDS_RE.search(joined):
+            return False
+        if _is_link_like(selectors):
+            continue
+        if _WRITE_KEYWORDS_RE.search(joined) or not _READ_ONLY_CONTROL_RE.search(joined):
+            return False
+    return True
+
+
+def _validate_compiled_risk(workflow: Workflow, capture: Mapping[str, Any], warnings: list[str]) -> None:
     implied_write = _capture_implies_write(capture)
     for action in workflow.actions:
         if action.kind not in INTERACTIVE_ACTION_KINDS:
@@ -593,6 +628,13 @@ def _validate_compiled_risk(workflow: Workflow, capture: Mapping[str, Any]) -> N
         if action.kind == "click" and not _READ_ONLY_CONTROL_RE.search(joined) and not is_link:
             implied_write = True
     if implied_write and (workflow.risk != "write" or not workflow.review_required):
+        if _can_raise_risk(workflow, capture):
+            workflow.review_required = True  # Set first: a write workflow without review is invalid.
+            workflow.risk = "write"
+            warnings.append(
+                "Raised risk to write and required review: the recording contains links or fields that cannot be proven read-only."
+            )
+            return
         raise ValueError(
             "compiled workflow cannot lower risk below what the capture implies; set risk='write' and review_required=True"
         )

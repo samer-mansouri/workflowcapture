@@ -122,7 +122,7 @@ async def capture(args: argparse.Namespace) -> dict[str, Any]:
         page = await context.new_page()
         page.set_default_timeout(args.timeout_ms)
         await _login(page, base, config)
-        recorder = Recorder({base})
+        recorder = Recorder({base}, allow_private_origins=True)
         await recorder.start(context)
         await page.goto(base + "/societe/list.php")
         await page.locator('input[name="search_nom"]').fill("Alder Ridge Labs")
@@ -257,7 +257,7 @@ async def verify(args: argparse.Namespace) -> dict[str, Any]:
         if not args.invalid:
             await _login(page, base, config)
         started = time.monotonic()
-        result = await execute(workflow, {} if args.invalid else inputs, page, allowed_origins={base}, approved=args.approved,
+        result = await execute(workflow, {} if args.invalid else inputs, page, allowed_origins={base}, allow_private_origins=True, approved=args.approved,
                                evidence_dir=args.evidence_dir)
         stayed_blank = page.url == "about:blank"
         await context.close()

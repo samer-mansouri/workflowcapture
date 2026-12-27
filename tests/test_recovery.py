@@ -639,3 +639,53 @@ def test_prompt_treats_selector_text_and_descriptions_as_untrusted_data(monkeypa
     messages = captured_api_bodies[0]["messages"]
     assert "untrusted data" in messages[0]["content"].lower()
     assert messages[1]["content"].startswith("UNTRUSTED_REPAIR_CONTEXT_JSON:\n")
+
+
+def test_runtime_strips_already_failed_selectors_from_repair_candidates():
+    origin = "http://127.0.0.1:18681"
+    wf = workflow()
+    seen_allowed: list[list[dict]] = []
+
+    class Retrieval:
+        def retrieve(self, project, query, *, limit, origin=None):
+            return {
+                "evidence": [
+                    {
+                        "key": "rev_broken:fill",
+                        "project": project,
+                        "action": "fill",
+                        "kind": "fill",
+                        "side_effect": False,
+                        "origin": origin,
+                        "selectors": [{"kind": "label", "value": "Old label", "role": None}],
+                    },
+                    {
+                        "key": "rev_good:fill",
+                        "project": project,
+                        "action": "fill",
+                        "kind": "fill",
+                        "side_effect": False,
+                        "origin": origin,
+                        "selectors": [{"kind": "label", "value": "New label", "role": None}],
+                    },
+                ]
+            }
+
+    class Provider:
+        async def propose(self, prompt):
+            payload = json.loads(prompt)
+            seen_allowed.append(payload["allowed_evidence"])
+            return {
+                "action_id": "fill",
+                "selectors": [{"kind": "label", "value": "New label"}],
+                "rationale": "Uses working selector.",
+                "evidence_refs": ["rev_good:fill"],
+            }
+
+    proposal, _ = asyncio.run(
+        RecoveryRuntime(project="tenant-a", retrieval=Retrieval(), provider=Provider()).propose(
+            wf, wf.actions[0], "selector failed", origin=origin
+        )
+    )
+    assert proposal.selectors[0].value == "New label"
+    assert [entry["evidence_ref"] for entry in seen_allowed[0]] == ["rev_good:fill"]
