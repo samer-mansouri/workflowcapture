@@ -1,0 +1,189 @@
+services:
+  postgres:
+    image: postgres:16.4-alpine@sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c
+    user: "70:70"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-workflowcapture}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-workflowcapture}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-15432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER:-workflowcapture}\" -d \"$${POSTGRES_DB:-workflowcapture}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    mem_limit: 384m
+    cpus: 0.50
+    restart: unless-stopped
+
+  neo4j:
+    image: neo4j:5@sha256:645e051c5911e0b4a7394d28b537dc72533f40facc8b7f985d1eae2466e06ab0
+    user: "7474:7474"
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?Set NEO4J_PASSWORD}
+      NEO4J_server_memory_heap_initial__size: 192m
+      NEO4J_server_memory_heap_max__size: 256m
+      NEO4J_server_memory_pagecache_size: 64m
+    ports:
+      - "127.0.0.1:${NEO4J_HTTP_PORT:-27474}:7474"
+      - "127.0.0.1:${NEO4J_BOLT_PORT:-27687}:7687"
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7474/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+    mem_limit: 512m
+    cpus: 0.75
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.6-unprivileged@sha256:b1a8dda0efdfe1443d3ab1847ade77c128af1d6f324af3de8bf6fbd3bd2d3ea2
+    user: "1000:1000"
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY}
+    ports:
+      - "127.0.0.1:${QDRANT_HTTP_PORT:-27333}:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf \"GET /readyz HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    mem_limit: 256m
+    cpus: 0.50
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    command: ["python", "infrastructure/deploy/migrate.py"]
+    user: "10001:10001"
+    environment:
+      WORKFLOWCAPTURE_DATABASE_URL: postgresql://${POSTGRES_USER:-workflowcapture}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-workflowcapture}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m
+    cpus: 0.50
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    user: "10001:10001"
+    environment:
+      WORKFLOWCAPTURE_DATABASE_URL: postgresql://${POSTGRES_USER:-workflowcapture}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-workflowcapture}
+      WORKFLOWCAPTURE_WORKER_ENABLED: "false"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      WORKFLOWCAPTURE_OPENAI_BASE_URL: ${WORKFLOWCAPTURE_OPENAI_BASE_URL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      WORKFLOWCAPTURE_COMPILER_MODEL: ${WORKFLOWCAPTURE_COMPILER_MODEL:-gpt-4.1}
+      WORKFLOWCAPTURE_COMPILER_TIMEOUT: ${WORKFLOWCAPTURE_COMPILER_TIMEOUT:-60}
+      WORKFLOWCAPTURE_EMBEDDING_MODEL: ${WORKFLOWCAPTURE_EMBEDDING_MODEL:-text-embedding-3-small}
+      WORKFLOWCAPTURE_EMBEDDING_DIMENSIONS: ${WORKFLOWCAPTURE_EMBEDDING_DIMENSIONS:-256}
+      WORKFLOWCAPTURE_QDRANT_URL: http://qdrant:6333
+      WC_QDRANT_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY}
+      WORKFLOWCAPTURE_NEO4J_URL: http://neo4j:7474
+      WORKFLOWCAPTURE_NEO4J_USER: ${WORKFLOWCAPTURE_NEO4J_USER:-neo4j}
+      WC_NEO4J_PASSWORD: ${NEO4J_PASSWORD:?Set NEO4J_PASSWORD}
+    ports:
+      - "127.0.0.1:${API_PORT:-18000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      neo4j:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    mem_limit: 512m
+    cpus: 0.75
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    user: "10001:10001"
+    environment:
+      WORKFLOWCAPTURE_DATABASE_URL: postgresql://${POSTGRES_USER:-workflowcapture}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-workflowcapture}
+      WORKFLOWCAPTURE_WORKER_HEARTBEAT_PATH: ${WORKFLOWCAPTURE_WORKER_HEARTBEAT_PATH:-/tmp/worker-heartbeat}
+      WORKFLOWCAPTURE_CHROMIUM_ARGS: ${WORKFLOWCAPTURE_CHROMIUM_ARGS:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      WORKFLOWCAPTURE_OPENAI_BASE_URL: ${WORKFLOWCAPTURE_OPENAI_BASE_URL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      WORKFLOWCAPTURE_REPAIR_MODEL: ${WORKFLOWCAPTURE_REPAIR_MODEL:-gpt-4.1}
+      WORKFLOWCAPTURE_EMBEDDING_MODEL: ${WORKFLOWCAPTURE_EMBEDDING_MODEL:-text-embedding-3-small}
+      WORKFLOWCAPTURE_EMBEDDING_DIMENSIONS: ${WORKFLOWCAPTURE_EMBEDDING_DIMENSIONS:-256}
+      WORKFLOWCAPTURE_QDRANT_URL: http://qdrant:6333
+      WC_QDRANT_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY}
+      WORKFLOWCAPTURE_NEO4J_URL: http://neo4j:7474
+      WORKFLOWCAPTURE_NEO4J_USER: ${WORKFLOWCAPTURE_NEO4J_USER:-neo4j}
+      WC_NEO4J_PASSWORD: ${NEO4J_PASSWORD:?Set NEO4J_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, time; st = os.stat(os.environ.get('WORKFLOWCAPTURE_WORKER_HEARTBEAT_PATH', '/tmp/worker-heartbeat')); assert time.time() - st.st_mtime < 30"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    mem_limit: 1024m
+    cpus: 1.00
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+    user: "101:101"
+    ports:
+      - "127.0.0.1:${WEB_PORT:-18080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/nginx-health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    mem_limit: 128m
+    cpus: 0.25
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  neo4j_data:
+  qdrant_data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${WC_DEPLOY_SUBNET:-10.253.249.0/28}

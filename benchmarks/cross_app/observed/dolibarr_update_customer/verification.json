@@ -1,0 +1,272 @@
+{
+  "workflow_id": "dolibarr_update_customer",
+  "app": "dolibarr",
+  "risk": "write",
+  "title": "Dolibarr: Update customer contact",
+  "passed_runs": 5,
+  "total_runs": 5,
+  "success_rate": 1.0,
+  "invalid_input_check": {
+    "status": "failed",
+    "error": "missing required input: name",
+    "rejected_before_browser_activity": true,
+    "duration_seconds": 0.0
+  },
+  "unapproved_write_check": {
+    "applicable": true,
+    "status": "failed",
+    "error": "write workflow requires approval",
+    "refused_before_browser_activity": true,
+    "duration_seconds": 0.0
+  },
+  "rejected_by_application_check": {
+    "applicable": true,
+    "inputs": {
+      "name": "CrossApp Doli Update CA04 00",
+      "address": "1 Reject Update Way",
+      "zipcode": "99002",
+      "town": "Reject Update City",
+      "phone": "+12025550902",
+      "email": "not-an-email"
+    },
+    "status": "uncertain",
+    "error": "write dispatched but not confirmed: condition timed out",
+    "final_url": "http://127.0.0.1:18681/societe/card.php?socid=57",
+    "rest_unchanged": true,
+    "did_not_report_success": true,
+    "passed": true,
+    "duration_seconds": 31.219
+  },
+  "runs": [
+    {
+      "run": 1,
+      "inputs": {
+        "name": "CrossApp Doli Update CA04 01",
+        "address": "301 Updated Parkway",
+        "zipcode": "93001",
+        "town": "Updated City 1",
+        "phone": "+12025550321",
+        "email": "eval.doli.update.ca04.1@example.test"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 22,
+      "duration_seconds": 1.133,
+      "passed": true,
+      "target_key": "CrossApp Doli Update CA04 01",
+      "expected": {
+        "name": "CrossApp Doli Update CA04 01",
+        "address": "301 Updated Parkway",
+        "zip": "93001",
+        "town": "Updated City 1",
+        "phone": "+12025550321",
+        "email": "eval.doli.update.ca04.1@example.test"
+      },
+      "before": {
+        "name": "CrossApp Doli Update CA04 01",
+        "address": "11 Baseline Lane",
+        "zip": "10001",
+        "town": "Baseline Town 1",
+        "phone": "+12025550001",
+        "email": "baseline.doli.ca04.1@example.test"
+      },
+      "after": {
+        "name": "CrossApp Doli Update CA04 01",
+        "address": "301 Updated Parkway",
+        "zip": "93001",
+        "town": "Updated City 1",
+        "phone": "+12025550321",
+        "email": "eval.doli.update.ca04.1@example.test"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
+    },
+    {
+      "run": 2,
+      "inputs": {
+        "name": "CrossApp Doli Update CA04 02",
+        "address": "302 Updated Parkway",
+        "zipcode": "93002",
+        "town": "Updated City 2",
+        "phone": "+12025550322",
+        "email": "eval.doli.update.ca04.2@example.test"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 22,
+      "duration_seconds": 1.112,
+      "passed": true,
+      "target_key": "CrossApp Doli Update CA04 02",
+      "expected": {
+        "name": "CrossApp Doli Update CA04 02",
+        "address": "302 Updated Parkway",
+        "zip": "93002",
+        "town": "Updated City 2",
+        "phone": "+12025550322",
+        "email": "eval.doli.update.ca04.2@example.test"
+      },
+      "before": {
+        "name": "CrossApp Doli Update CA04 02",
+        "address": "12 Baseline Lane",
+        "zip": "10002",
+        "town": "Baseline Town 2",
+        "phone": "+12025550002",
+        "email": "baseline.doli.ca04.2@example.test"
+      },
+      "after": {
+        "name": "CrossApp Doli Update CA04 02",
+        "address": "302 Updated Parkway",
+        "zip": "93002",
+        "town": "Updated City 2",
+        "phone": "+12025550322",
+        "email": "eval.doli.update.ca04.2@example.test"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
+    },
+    {
+      "run": 3,
+      "inputs": {
+        "name": "CrossApp Doli Update CA04 03",
+        "address": "303 Updated Parkway",
+        "zipcode": "93003",
+        "town": "Updated City 3",
+        "phone": "+12025550323",
+        "email": "eval.doli.update.ca04.3@example.test"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 22,
+      "duration_seconds": 1.169,
+      "passed": true,
+      "target_key": "CrossApp Doli Update CA04 03",
+      "expected": {
+        "name": "CrossApp Doli Update CA04 03",
+        "address": "303 Updated Parkway",
+        "zip": "93003",
+        "town": "Updated City 3",
+        "phone": "+12025550323",
+        "email": "eval.doli.update.ca04.3@example.test"
+      },
+      "before": {
+        "name": "CrossApp Doli Update CA04 03",
+        "address": "13 Baseline Lane",
+        "zip": "10003",
+        "town": "Baseline Town 3",
+        "phone": "+12025550003",
+        "email": "baseline.doli.ca04.3@example.test"
+      },
+      "after": {
+        "name": "CrossApp Doli Update CA04 03",
+        "address": "303 Updated Parkway",
+        "zip": "93003",
+        "town": "Updated City 3",
+        "phone": "+12025550323",
+        "email": "eval.doli.update.ca04.3@example.test"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
+    },
+    {
+      "run": 4,
+      "inputs": {
+        "name": "CrossApp Doli Update CA04 04",
+        "address": "304 Updated Parkway",
+        "zipcode": "93004",
+        "town": "Updated City 4",
+        "phone": "+12025550324",
+        "email": "eval.doli.update.ca04.4@example.test"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 22,
+      "duration_seconds": 1.189,
+      "passed": true,
+      "target_key": "CrossApp Doli Update CA04 04",
+      "expected": {
+        "name": "CrossApp Doli Update CA04 04",
+        "address": "304 Updated Parkway",
+        "zip": "93004",
+        "town": "Updated City 4",
+        "phone": "+12025550324",
+        "email": "eval.doli.update.ca04.4@example.test"
+      },
+      "before": {
+        "name": "CrossApp Doli Update CA04 04",
+        "address": "14 Baseline Lane",
+        "zip": "10004",
+        "town": "Baseline Town 4",
+        "phone": "+12025550004",
+        "email": "baseline.doli.ca04.4@example.test"
+      },
+      "after": {
+        "name": "CrossApp Doli Update CA04 04",
+        "address": "304 Updated Parkway",
+        "zip": "93004",
+        "town": "Updated City 4",
+        "phone": "+12025550324",
+        "email": "eval.doli.update.ca04.4@example.test"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
+    },
+    {
+      "run": 5,
+      "inputs": {
+        "name": "CrossApp Doli Update CA04 05",
+        "address": "305 Updated Parkway",
+        "zipcode": "93005",
+        "town": "Updated City 5",
+        "phone": "+12025550325",
+        "email": "eval.doli.update.ca04.5@example.test"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 22,
+      "duration_seconds": 1.13,
+      "passed": true,
+      "target_key": "CrossApp Doli Update CA04 05",
+      "expected": {
+        "name": "CrossApp Doli Update CA04 05",
+        "address": "305 Updated Parkway",
+        "zip": "93005",
+        "town": "Updated City 5",
+        "phone": "+12025550325",
+        "email": "eval.doli.update.ca04.5@example.test"
+      },
+      "before": {
+        "name": "CrossApp Doli Update CA04 05",
+        "address": "15 Baseline Lane",
+        "zip": "10005",
+        "town": "Baseline Town 5",
+        "phone": "+12025550005",
+        "email": "baseline.doli.ca04.5@example.test"
+      },
+      "after": {
+        "name": "CrossApp Doli Update CA04 05",
+        "address": "305 Updated Parkway",
+        "zip": "93005",
+        "town": "Updated City 5",
+        "phone": "+12025550325",
+        "email": "eval.doli.update.ca04.5@example.test"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
+    }
+  ]
+}

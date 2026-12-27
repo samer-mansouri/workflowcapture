@@ -1,0 +1,202 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "duration_seconds": 5.289,
+  "usage": {
+    "prompt_tokens": 2492,
+    "completion_tokens": 822,
+    "total_tokens": 3314,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2492,
+      "completion_tokens": 822,
+      "total_tokens": 3314,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "create_product_dolibarr",
+    "name": "Create Product in Dolibarr",
+    "objective": "Create a new product in Dolibarr using reference, label, and price.",
+    "parameters": {
+      "ref": {
+        "type": "string",
+        "required": true
+      },
+      "label": {
+        "type": "string",
+        "required": true
+      },
+      "price": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "navigate_product_create",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "fill_ref",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#ref"
+          }
+        ],
+        "value": "${ref}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "fill_label",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#label"
+          }
+        ],
+        "value": "${label}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 4"
+        ]
+      },
+      {
+        "id": "fill_price",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "input[name=\"price\"]"
+          }
+        ],
+        "value": "${price}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "click_create",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Create",
+            "role": "button"
+          },
+          {
+            "kind": "css",
+            "value": "input[name=\"add\"]"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 6"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [
+      {
+        "kind": "url_template",
+        "value": "http://127.0.0.1:18681/product/card.php?id=*&productid=*"
+      }
+    ],
+    "evidence": [
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: fill",
+      "capture event 4: fill",
+      "capture event 5: fill",
+      "capture event 6: click",
+      "capture event 7: navigate"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "The workflow starts by navigating directly to the Dolibarr product creation page, as evidenced by event 2.",
+      "action_id": "navigate_product_create",
+      "evidence": [
+        "event 2"
+      ]
+    },
+    {
+      "explanation": "The reference field is filled with a user-supplied parameter, using the selector from event 3.",
+      "action_id": "fill_ref",
+      "evidence": [
+        "event 3"
+      ]
+    },
+    {
+      "explanation": "The label field is filled with a user-supplied parameter, using the selector from event 4.",
+      "action_id": "fill_label",
+      "evidence": [
+        "event 4"
+      ]
+    },
+    {
+      "explanation": "The price field is filled with a user-supplied parameter, using the selector from event 5.",
+      "action_id": "fill_price",
+      "evidence": [
+        "event 5"
+      ]
+    },
+    {
+      "explanation": "The 'Create' button is clicked to submit the form, an action with potential side-effects, as recorded in event 6.",
+      "action_id": "click_create",
+      "evidence": [
+        "event 6"
+      ]
+    }
+  ],
+  "warnings": [
+    "No outputs were recorded on the product page after creation; workflow has no outputs. If a field needs to be read, record that explicitly."
+  ],
+  "error": null
+}
