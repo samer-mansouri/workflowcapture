@@ -320,8 +320,81 @@ async def test_grounding_drops_unobserved_postcondition_with_warning():
         "warnings": [],
     }
     result = await compile_recording(capture, FixtureProvider(payload))
-    assert result.workflow.postconditions == []
+    assert [(c.kind, c.value) for c in result.workflow.postconditions] == [
+        ("url_template", "https://example.test/view/*")
+    ]
     assert any("postcondition" in w.lower() for w in result.warnings)
+
+
+@run_async
+async def test_compiler_derives_url_template_and_warns_when_indistinguishable():
+    # 1. Hash-routed write derives url_template and drops model-invented url_template.
+    hash_capture = {
+        "version": "1",
+        "id": "cap-hash",
+        "events": [
+            {"kind": "navigate", "url": "https://example.test/#Account/create", "timestamp": 1},
+            {"kind": "fill", "url": "https://example.test/#Account/create", "timestamp": 2,
+             "selectors": [{"kind": "label", "value": "Name"}], "value": "Acme"},
+            {"kind": "click", "url": "https://example.test/#Account/create", "timestamp": 3,
+             "selectors": [{"kind": "role", "role": "button", "value": "Save"}]},
+            {"kind": "navigate", "url": "https://example.test/#Account/view/6b312429a9573fa69", "timestamp": 4,
+             "context": {"navigation_source": "ui"}},
+        ],
+    }
+    hash_payload = {
+        "workflow": {
+            "version": "1", "id": "create_acct", "name": "Create", "objective": "Create account",
+            "parameters": {"name": {"type": "string", "required": True}},
+            "outputs": [], "preconditions": [],
+            "postconditions": [{"kind": "url_template", "value": "https://example.test/#Wrong/*"}],
+            "evidence": ["event 1"], "risk": "write", "review_required": True,
+            "actions": [
+                {"id": "go", "kind": "navigate", "url": "https://example.test/#Account/create", "evidence": ["event 1"]},
+                {"id": "fill_name", "kind": "fill", "selectors": [{"kind": "label", "value": "Name"}],
+                 "value": "${name}", "side_effect": False, "evidence": ["event 2"]},
+                {"id": "save", "kind": "click", "selectors": [{"kind": "role", "role": "button", "value": "Save"}],
+                 "side_effect": True, "evidence": ["event 3"]},
+            ],
+        },
+        "decisions": [{"action_id": "save", "explanation": "Submit form.", "evidence": ["event 3"]}],
+        "warnings": [],
+    }
+    res = await compile_recording(hash_capture, FixtureProvider(hash_payload))
+    assert [(c.kind, c.value) for c in res.workflow.postconditions] == [
+        ("url_template", "https://example.test/#Account/view/*")
+    ]
+    assert any("model-supplied url_template" in w.lower() for w in res.warnings)
+
+    # 2. Inline edit with same URL before and after save emits warning and derives nothing.
+    inline_capture = {
+        "version": "1",
+        "id": "cap-inline",
+        "events": [
+            {"kind": "navigate", "url": "https://example.test/#Account/view/6b3122cfe692b69bb", "timestamp": 1},
+            {"kind": "click", "url": "https://example.test/#Account/view/6b3122cfe692b69bb", "timestamp": 2,
+             "selectors": [{"kind": "role", "role": "button", "value": "Save"}]},
+            {"kind": "navigate", "url": "https://example.test/#Account/view/6b3122cfe692b69bb", "timestamp": 3,
+             "context": {"navigation_source": "ui"}},
+        ],
+    }
+    inline_payload = {
+        "workflow": {
+            "version": "1", "id": "inline_edit", "name": "Inline", "objective": "Inline save",
+            "parameters": {}, "outputs": [], "preconditions": [], "postconditions": [],
+            "evidence": ["event 1"], "risk": "write", "review_required": True,
+            "actions": [
+                {"id": "go", "kind": "navigate", "url": "https://example.test/#Account/view/6b3122cfe692b69bb", "evidence": ["event 1"]},
+                {"id": "save", "kind": "click", "selectors": [{"kind": "role", "role": "button", "value": "Save"}],
+                 "side_effect": True, "evidence": ["event 2"]},
+            ],
+        },
+        "decisions": [{"action_id": "save", "explanation": "Save inline.", "evidence": ["event 2"]}],
+        "warnings": [],
+    }
+    inline_res = await compile_recording(inline_capture, FixtureProvider(inline_payload))
+    assert inline_res.workflow.postconditions == []
+    assert any("cannot be told apart from the form url" in w.lower() for w in inline_res.warnings)
 
 
 @run_async

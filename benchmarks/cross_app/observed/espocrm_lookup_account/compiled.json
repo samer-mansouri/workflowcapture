@@ -1,13 +1,13 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "duration_seconds": 9.794,
+  "duration_seconds": 10.294,
   "usage": {
-    "prompt_tokens": 2577,
-    "completion_tokens": 880,
-    "total_tokens": 3457,
+    "prompt_tokens": 2584,
+    "completion_tokens": 870,
+    "total_tokens": 3454,
     "prompt_tokens_details": {
-      "cached_tokens": 2304,
+      "cached_tokens": 0,
       "audio_tokens": 0
     },
     "completion_tokens_details": {
@@ -19,9 +19,9 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 2543,
-      "completion_tokens": 820,
-      "total_tokens": 3363,
+      "prompt_tokens": 2550,
+      "completion_tokens": 888,
+      "total_tokens": 3438,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
@@ -34,11 +34,11 @@
       }
     },
     {
-      "prompt_tokens": 2577,
-      "completion_tokens": 880,
-      "total_tokens": 3457,
+      "prompt_tokens": 2584,
+      "completion_tokens": 870,
+      "total_tokens": 3454,
       "prompt_tokens_details": {
-        "cached_tokens": 2304,
+        "cached_tokens": 0,
         "audio_tokens": 0
       },
       "completion_tokens_details": {
@@ -51,9 +51,9 @@
   ],
   "workflow": {
     "version": "1",
-    "id": "view_account_record",
-    "name": "View Account Record",
-    "objective": "Navigate to the Accounts section, search for an account by name, and open the account's detail page.",
+    "id": "find_account_espo_id",
+    "name": "Find Account by Name in Espo",
+    "objective": "Navigate to the Accounts list in Espo, search for an account by name, and open its record page.",
     "parameters": {
       "name": {
         "type": "string",
@@ -165,52 +165,43 @@
   },
   "decisions": [
     {
-      "explanation": "The workflow starts with a navigation to the home page as seen in event 2.",
+      "explanation": "The initial action is to navigate directly to the Espo instance root as observed in the recording.",
       "action_id": "navigate_home",
       "evidence": [
         "event 2"
       ]
     },
     {
-      "explanation": "The user clicks the 'Accounts' tab; selector values are copied verbatim from the event.",
+      "explanation": "The user clicks the 'Accounts' tab to access the Accounts list, using the exact recorded text and css selectors.",
       "action_id": "click_accounts_tab",
       "evidence": [
         "event 3"
       ]
     },
     {
-      "explanation": "The user fills the search input for account name. A parameter 'name' is inferred and parameterized.",
+      "explanation": "The workflow fills in the account search filter input with a parameterized name, as the value entered by the user is variable and should be supplied as a parameter.",
       "action_id": "fill_account_search",
       "evidence": [
         "event 5"
       ]
     },
     {
-      "explanation": "The search button is clicked to submit the filter. This is treated as a read-only/filter action here.",
+      "explanation": "The user clicks the search button to submit the filter; this is a safe, read-only search action.",
       "action_id": "click_search_button",
       "evidence": [
         "event 6"
       ]
     },
     {
-      "explanation": "The account link is clicked, parameterized for dynamic record selection matching the filled name. Only recorded selectors are used.",
+      "explanation": "The user clicks on the account link matching the search; selectors are parameterized for the account name as this is likely variable. This link is navigational and read-only.",
       "action_id": "click_account_link",
       "evidence": [
         "event 7"
       ]
-    },
-    {
-      "explanation": "The capture ends on a record view page, but no field was read or output recorded, so outputs is left empty.",
-      "evidence": [
-        "event 8"
-      ]
-    },
-    {
-      "explanation": "Due to the presence of a search and open action, but no clearly write actions, 'write' risk and review_required: true are set per diagnostic."
     }
   ],
   "warnings": [
-    "The workflow ends after opening a record page, but no output values were read from the page, so outputs is left empty."
+    "No field read or explicit outputs were recorded on the record page; workflow outputs set to []. If you want to extract account details, record a field read."
   ],
   "error": null
 }

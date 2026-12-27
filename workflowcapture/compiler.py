@@ -21,6 +21,7 @@ from .schema import (
     Condition,
     Selector,
     Workflow,
+    derive_url_template,
     sanitize_fragment,
 )
 
@@ -960,6 +961,11 @@ def _ground_and_restore_workflow(
 
     grounded_postconditions: list[Condition] = []
     for cond in workflow.postconditions:
+        if cond.kind == "url_template":
+            warnings.append(
+                "Dropped model-supplied url_template postcondition; URL postconditions are derived deterministically from the recording."
+            )
+            continue
         if cond.kind not in {"visible", "text_equals"} or not cond.selectors:
             grounded_postconditions.append(cond)
             continue
@@ -979,6 +985,89 @@ def _ground_and_restore_workflow(
         cond.selectors = restored_post
         grounded_postconditions.append(cond)
     workflow.postconditions = grounded_postconditions
+    _derive_write_url_postcondition(workflow, events, param_literals, warnings)
+
+
+def _find_action_event_index(
+    action: Any,
+    events: list[Any],
+    param_literals: dict[str, set[str]],
+    workflow_params: Mapping[str, Any],
+) -> int | None:
+    cited = _cited_event_indices(action, len(events))
+    if cited:
+        return max(cited)
+    if not action.selectors:
+        return None
+    pool = [
+        (idx, ev, sels)
+        for idx, ev in enumerate(events, 1)
+        if isinstance(ev, Mapping) and ev.get("kind") == action.kind and (sels := _event_selectors(ev))
+    ]
+    _restored, matched = _find_matching_selectors(
+        action.selectors, list(reversed(pool)), param_literals, workflow_params
+    )
+    return matched[0][0] if matched else None
+
+
+def _derive_write_url_postcondition(
+    workflow: Workflow,
+    events: list[Any],
+    param_literals: dict[str, set[str]],
+    warnings: list[str],
+) -> None:
+    """Deterministically derive a url_template postcondition from post-write UI navigation."""
+    last_write = next((action for action in reversed(workflow.actions) if action.side_effect), None)
+    if last_write is None:
+        return
+    write_idx = _find_action_event_index(last_write, events, param_literals, workflow.parameters)
+    if write_idx is None:
+        warnings.append(
+            "Could not derive URL postcondition: recorded event for the final write action could not be located."
+        )
+        return
+    form_ev = events[write_idx - 1]
+    form_url = form_ev.get("url") if isinstance(form_ev, Mapping) else None
+    if not isinstance(form_url, str) or not form_url:
+        warnings.append(
+            "Could not derive URL postcondition: form URL for the final write action is missing."
+        )
+        return
+
+    ui_nav_urls: list[str] = []
+    for ev in events[write_idx:]:
+        if not isinstance(ev, Mapping):
+            continue
+        if ev.get("kind") != "navigate":
+            break
+        ctx = ev.get("context")
+        nav_source = ctx.get("navigation_source") if isinstance(ctx, Mapping) else None
+        if nav_source == "ui" and isinstance(ev.get("url"), str) and ev["url"]:
+            ui_nav_urls.append(ev["url"])
+
+    if not ui_nav_urls:
+        warnings.append(
+            "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL (no post-write UI navigation recorded)."
+        )
+        return
+
+    recorded_inputs = {
+        ev["value"]
+        for ev in events
+        if isinstance(ev, Mapping)
+        and ev.get("kind") in {"fill", "select"}
+        and isinstance(ev.get("value"), str)
+        and ev["value"]
+        and ev["value"] != "[REDACTED]"
+    }
+    template = derive_url_template(ui_nav_urls[-1], form_url, recorded_inputs)
+    if template is None:
+        warnings.append(
+            "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL."
+        )
+        return
+
+    workflow.postconditions.append(Condition(kind="url_template", value=template))
 
 
 def _ends_on_record_page(capture: Mapping[str, Any]) -> bool:

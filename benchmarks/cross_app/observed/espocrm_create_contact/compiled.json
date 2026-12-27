@@ -1,11 +1,11 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "duration_seconds": 8.065,
+  "duration_seconds": 6.774,
   "usage": {
-    "prompt_tokens": 2804,
-    "completion_tokens": 1511,
-    "total_tokens": 4315,
+    "prompt_tokens": 2808,
+    "completion_tokens": 1339,
+    "total_tokens": 4147,
     "prompt_tokens_details": {
       "cached_tokens": 0,
       "audio_tokens": 0
@@ -19,9 +19,9 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 2804,
-      "completion_tokens": 1511,
-      "total_tokens": 4315,
+      "prompt_tokens": 2808,
+      "completion_tokens": 1339,
+      "total_tokens": 4147,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
@@ -36,11 +36,11 @@
   ],
   "workflow": {
     "version": "1",
-    "id": "create_contact_workflow",
-    "name": "Create Contact",
-    "objective": "Create a new contact in the system with the specified name, email address, phone, and description.",
+    "id": "create_contact_contactmanager",
+    "name": "Create Contact in ContactManager",
+    "objective": "Create a new contact in the ContactManager application with the specified last name, email, phone number, and description.",
     "parameters": {
-      "lastName": {
+      "last_name": {
         "type": "string",
         "required": true
       },
@@ -83,9 +83,7 @@
             "value": "li[data-name=\"Contact\"] > a.nav-link"
           }
         ],
-        "depends_on": [
-          "navigate_home"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -110,9 +108,7 @@
             "value": "a[data-name=\"create\"]"
           }
         ],
-        "depends_on": [
-          "click_contacts"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -128,12 +124,10 @@
             "value": "input[data-name=\"lastName\"]"
           }
         ],
-        "value": "${lastName}",
-        "depends_on": [
-          "click_create_contact"
-        ],
+        "value": "${last_name}",
+        "depends_on": [],
         "retries": 0,
-        "side_effect": true,
+        "side_effect": false,
         "evidence": [
           "event 7"
         ]
@@ -148,11 +142,9 @@
           }
         ],
         "value": "${email}",
-        "depends_on": [
-          "fill_last_name"
-        ],
+        "depends_on": [],
         "retries": 0,
-        "side_effect": true,
+        "side_effect": false,
         "evidence": [
           "event 8"
         ]
@@ -167,11 +159,9 @@
           }
         ],
         "value": "${phone}",
-        "depends_on": [
-          "fill_email"
-        ],
+        "depends_on": [],
         "retries": 0,
-        "side_effect": true,
+        "side_effect": false,
         "evidence": [
           "event 9"
         ]
@@ -186,17 +176,15 @@
           }
         ],
         "value": "${description}",
-        "depends_on": [
-          "fill_phone"
-        ],
+        "depends_on": [],
         "retries": 0,
-        "side_effect": true,
+        "side_effect": false,
         "evidence": [
           "event 10"
         ]
       },
       {
-        "id": "click_save",
+        "id": "click_save_contact",
         "kind": "click",
         "selectors": [
           {
@@ -213,9 +201,7 @@
             "value": "button[data-action=\"save\"]"
           }
         ],
-        "depends_on": [
-          "fill_description"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": true,
         "evidence": [
@@ -224,7 +210,12 @@
       }
     ],
     "preconditions": [],
-    "postconditions": [],
+    "postconditions": [
+      {
+        "kind": "url_template",
+        "value": "http://127.0.0.1:18682/#Contact/view/*"
+      }
+    ],
     "evidence": [
       "capture event 1: navigate",
       "capture event 2: navigate",
@@ -244,70 +235,64 @@
   },
   "decisions": [
     {
-      "explanation": "Use the initial navigation to the home page ('/') as the starting point.",
+      "explanation": "The first meaningful navigation to the target application's home page is captured. This is necessary to start the workflow.",
       "action_id": "navigate_home",
       "evidence": [
         "event 2"
       ]
     },
     {
-      "explanation": "The click on 'Contacts' is a navigation-type action that just changes pages and does not make changes; it is safe to treat as read-only.",
+      "explanation": "Clicking 'Contacts' navigates to the Contacts section. This acts as a read-only action since it is just navigation.",
       "action_id": "click_contacts",
       "evidence": [
         "event 3"
       ]
     },
     {
-      "explanation": "Clicking '+ Create Contact' navigates to the create contact form and does not perform a mutation by itself.",
+      "explanation": "Clicking the '+ Create Contact' link opens the interface to create a new contact. This is also a read-only navigation action.",
       "action_id": "click_create_contact",
       "evidence": [
         "event 5"
       ]
     },
     {
-      "explanation": "Entering the last name is a form fill and changes form state; treat as side-effect true.",
+      "explanation": "Filling the last name field with a required parameter value. The value is parameterized for user input.",
       "action_id": "fill_last_name",
       "evidence": [
         "event 7"
       ]
     },
     {
-      "explanation": "Filling the email address in the contact creation form is state-changing, so side_effect is true.",
+      "explanation": "Filling the email address field using a required parameter value, matching the captured selector.",
       "action_id": "fill_email",
       "evidence": [
         "event 8"
       ]
     },
     {
-      "explanation": "Inputting the phone number on the contact creation form is a mutating form fill.",
+      "explanation": "Filling the phone number field using a required parameter value with the appropriate selector.",
       "action_id": "fill_phone",
       "evidence": [
         "event 9"
       ]
     },
     {
-      "explanation": "Filling the description field in the contact creation modal is a state mutation.",
+      "explanation": "Filling the description textarea with the parameterized description value.",
       "action_id": "fill_description",
       "evidence": [
         "event 10"
       ]
     },
     {
-      "explanation": "Clicking the 'Save' button is the final, clearly mutating action that triggers creation of a new contact. It must be classified as a side effect.",
-      "action_id": "click_save",
+      "explanation": "Clicking the 'Save' button triggers the creation of the record. This is a mutating action, side_effect is true, risk is write, and no retries should be attempted.",
+      "action_id": "click_save_contact",
       "evidence": [
         "event 11"
       ]
-    },
-    {
-      "explanation": "As this workflow involves clear mutations (record creation), the risk is 'write' and review_required is true."
-    },
-    {
-      "explanation": "No output was recorded on the view page following creation, so outputs is set to an empty list."
     }
   ],
   "warnings": [
-    "No read_text actions or outputs were recorded after contact creation, so no outputs are defined."
+    "No outputs are defined as the recording does not include any data extraction from the created contact page."
   ],
   "error": null
 }
