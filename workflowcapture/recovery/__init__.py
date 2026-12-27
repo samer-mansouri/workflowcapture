@@ -16,6 +16,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..schema import Action, Selector, Workflow
 
+_GENERIC_ACTION_ID_RE = re.compile(
+    r"(?:a|act|action|step|event|click|fill|select|read|extract|navigate|wait)?[_-]?\d*", re.IGNORECASE,
+)
+
 _COMPATIBLE_REPAIR_KINDS: dict[str, set[str]] = {
     "click": {"click"},
     "fill": {"fill"},
@@ -72,7 +76,15 @@ class RecoveryRuntime:
         raw_evidence = result.get("evidence") if isinstance(result, Mapping) else None
         if not isinstance(raw_evidence, list):
             raise ValueError("recovery retrieval returned no persisted graph evidence")
-        evidence = [dict(item) for item in raw_evidence if isinstance(item, Mapping)]
+        load_history = getattr(self.retrieval, "action_history", None)
+        history = await asyncio.to_thread(
+            load_history, self.project, workflow.id, action.id, origin=expected_origin,
+        ) if load_history is not None else []
+        evidence, seen_keys = [], set()
+        for item in [*history, *raw_evidence]:
+            if isinstance(item, Mapping) and item.get("key") not in seen_keys:
+                seen_keys.add(item.get("key"))
+                evidence.append(dict(item))
         if not evidence:
             raise ValueError("recovery retrieval returned no relevant persisted graph evidence")
         if any(item.get("project") != self.project for item in evidence):
@@ -81,12 +93,15 @@ class RecoveryRuntime:
             item
             for item in evidence
             if _is_safe_repair_evidence(item, action_kind=action.kind, origin=expected_origin)
+            and _is_same_step(item, workflow_id=workflow.id, action_id=action.id)
         ]
         failed_keys = {_selector_key(sel) for sel in (action.selectors or [])}
         safe_evidence = _strip_failed_selectors(safe_evidence, failed_keys)
         allowed_evidence = _allowed_evidence_entries(safe_evidence)
         if not allowed_evidence:
-            raise ValueError("repair requires safe, same-origin, compatible non-side-effect persisted selector evidence")
+            raise ValueError(
+                "repair requires safe, same-origin, compatible non-side-effect persisted selector evidence for the same step"
+            )
         prompt_evidence = [
             _prompt_evidence_entry(item)
             for item in safe_evidence
@@ -251,6 +266,17 @@ def _is_safe_repair_evidence(item: Mapping[str, Any], *, action_kind: str, origi
     if _normalize_origin(item.get("origin")) != origin:
         return False
     return True
+
+
+def _is_same_step(item: Mapping[str, Any], *, workflow_id: str, action_id: str) -> bool:
+    """Accept only evidence for the failed step, never another control that merely shares the page.
+
+    A matching name from another workflow counts only when it is descriptive: automatic names
+    such as ``step_3`` say nothing about what the control does.
+    """
+    if item.get("action") != action_id:
+        return False
+    return item.get("workflow_id") == workflow_id or not _GENERIC_ACTION_ID_RE.fullmatch(action_id)
 
 
 def _sanitize_untrusted_text(value: Any, *, limit: int) -> str:

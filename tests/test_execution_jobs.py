@@ -430,3 +430,29 @@ def test_worker_persists_uncertain_when_write_has_no_postcondition(tmp_path):
         server.shutdown()
         thread.join()
         store._conn.close()
+
+
+def test_idle_worker_keeps_checking_for_runs_abandoned_after_it_started(monkeypatch):
+    import workflowcapture.api.jobs as jobs
+
+    monkeypatch.setattr(jobs, "_RECOVERY_INTERVAL_SECONDS", 0.01)
+
+    class Repository:
+        checks = 0
+
+        def recover_running(self, _worker_id):
+            self.checks += 1
+            return 0
+
+        def claim_next(self, _worker_id):
+            return None
+
+    async def run():
+        repository, stop = Repository(), asyncio.Event()
+        task = asyncio.create_task(JobWorker(repository, None).consume(stop))
+        await asyncio.sleep(0.7)
+        stop.set()
+        await task
+        return repository.checks
+
+    assert asyncio.run(run()) >= 2
