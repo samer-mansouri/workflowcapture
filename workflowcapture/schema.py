@@ -6,14 +6,8 @@ import math
 import re
 from typing import Annotated, Any, Literal
 
+import re2
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-
-try:
-    import re._constants as _re_const  # type: ignore[import-not-found]
-    import re._parser as _re_parser  # type: ignore[import-not-found]
-except ImportError:
-    import sre_constants as _re_const
-    import sre_parse as _re_parser
 
 Scalar = str | int | float | bool
 
@@ -23,251 +17,48 @@ MAX_PATTERN_LENGTH = 512
 INTERACTIVE_ACTION_KINDS = frozenset({"click", "fill", "select"})
 
 # Shared sensitive field/query-key definition for recorder and compiler scrubbing.
+# Scoped to authentication and payment meanings so benign business fields such as
+# "Country code", "#customer_code", "product-code", "#zip_code", "Session date",
+# "Business card", and "Author" remain recordable.
 SENSITIVE_KEY_PATTERN = (
-    r"(?:pass(?:word|wd)?|secret|token|csrf|xsrf|auth(?:orization)?|"
-    r"api[_-]?key|private[_-]?key|credit|card|cvv|cvc|ssn|totp|"
-    r"bearer|session|credential|pincode|otpcode|cc[_-]?(?:csc|cvv|cvc|num(?:ber)?|exp)|"
-    r"(?<![A-Za-z0-9])(?:pin|otp|sid|code)(?![A-Za-z0-9]))"
+    r"(?:pass(?:word|wd)?|secret|token|csrf|xsrf|"
+    r"(?<![A-Za-z0-9])o?auth(?:n|z|enticat(?:e|ion)|oriz(?:e|ation)|[_-]?(?:code|token|key|secret|header))?(?![A-Za-z0-9])|"
+    r"api[_-]?key|private[_-]?key|cvv|cvc|ssn|totp|bearer|credential|pincode|otpcode|"
+    r"cc[_-]?(?:csc|cvv|cvc|num(?:ber)?|exp)|"
+    r"(?<![A-Za-z0-9])session[_ -]?(?:id|token|key)(?![A-Za-z0-9])|"
+    r"(?<![A-Za-z0-9])(?:card[_ -]?(?:num(?:ber)?|no|holder|exp(?:ir(?:y|ation))?|cvv|cvc|csc)|"
+    r"(?:credit|debit|payment)[_ -]?card)(?![A-Za-z0-9])|"
+    r"(?<![A-Za-z0-9])(?:auth(?:orization)?|verification|security|one[_ -]?time|onetime|otp|2fa|cvc|cvv|pin)[_ -]?code(?![A-Za-z0-9])|"
+    r"(?<![A-Za-z0-9])(?:pin|otp|sid)(?![A-Za-z0-9]))"
 )
 SENSITIVE_KEY_RE = re.compile(SENSITIVE_KEY_PATTERN, re.IGNORECASE)
+# Bare "code" is only scrubbed when it is an exact URL query parameter name.
+SENSITIVE_QUERY_KEY_RE = re.compile(r"^(?:code)$|" + SENSITIVE_KEY_PATTERN, re.IGNORECASE)
 
 EvidenceItem = Annotated[str, Field(min_length=1, max_length=MAX_EVIDENCE_LENGTH)]
 IdentifierItem = Annotated[str, Field(min_length=1, max_length=256)]
 ActionIdRef = Annotated[str, Field(min_length=1, max_length=128)]
 
-_REPEAT_OPS = tuple(
-    op for op in (
-        _re_const.MAX_REPEAT,
-        _re_const.MIN_REPEAT,
-        getattr(_re_const, "POSSESSIVE_REPEAT", None),
-    )
-    if op is not None
-)
-_GROUPREF_OPS = tuple(
-    op for op in (
-        _re_const.GROUPREF,
-        _re_const.GROUPREF_EXISTS,
-        getattr(_re_const, "GROUPREF_IGNORE", None),
-    )
-    if op is not None
-)
-_MAX_FINITE_REPEAT = 1000
-_MAX_AST_DEPTH = 16
-_MAX_BRANCHES = 32
+_RE2_OPTIONS = re2.Options()
+_RE2_OPTIONS.log_errors = False
 
 
-class _CharDomain:
-    """Approximate character domain of a regex element for overlap checks."""
+def _compile_parameter_pattern(pattern: str) -> Any:
+    """Compile a parameter regex using RE2 for guaranteed linear-time matching.
 
-    def __init__(self, *, any_char: bool = False, ranges: list[tuple[int, int]] | None = None) -> None:
-        self.any_char = any_char
-        self.ranges = ranges or []
-
-    def overlaps(self, other: "_CharDomain") -> bool:
-        if self.any_char or other.any_char:
-            return True
-        for lo_a, hi_a in self.ranges:
-            for lo_b, hi_b in other.ranges:
-                if lo_a <= hi_b and lo_b <= hi_a:
-                    return True
-        return False
-
-    @classmethod
-    def union(cls, items: list["_CharDomain"]) -> "_CharDomain":
-        if any(item.any_char for item in items):
-            return cls(any_char=True)
-        ranges: list[tuple[int, int]] = []
-        for item in items:
-            ranges.extend(item.ranges)
-        return cls(ranges=ranges)
-
-
-def _category_domain(category: Any) -> _CharDomain:
-    if category == _re_const.CATEGORY_DIGIT:
-        return _CharDomain(ranges=[(48, 57)])
-    if category == _re_const.CATEGORY_SPACE:
-        return _CharDomain(ranges=[(9, 13), (32, 32)])
-    if category == _re_const.CATEGORY_WORD:
-        return _CharDomain(ranges=[(48, 57), (65, 90), (95, 95), (97, 122)])
-    return _CharDomain(any_char=True)
-
-
-def _in_domain(items: list[tuple[Any, Any]]) -> _CharDomain:
-    if items and items[0][0] == _re_const.NEGATE:
-        return _CharDomain(any_char=True)
-    parts: list[_CharDomain] = []
-    for op, av in items:
-        if op == _re_const.LITERAL:
-            parts.append(_CharDomain(ranges=[(av, av)]))
-        elif op == _re_const.RANGE:
-            parts.append(_CharDomain(ranges=[(av[0], av[1])]))
-        elif op == _re_const.CATEGORY:
-            parts.append(_category_domain(av))
-        else:
-            return _CharDomain(any_char=True)
-    return _CharDomain.union(parts)
-
-
-def _element_domain(op: Any, av: Any) -> _CharDomain | None:
-    if op == _re_const.AT:
-        return None
-    if op == _re_const.LITERAL:
-        return _CharDomain(ranges=[(av, av)])
-    if op in (_re_const.ANY, _re_const.NOT_LITERAL):
-        return _CharDomain(any_char=True)
-    if op == _re_const.IN:
-        return _in_domain(av)
-    if op == _re_const.CATEGORY:
-        return _category_domain(av)
-    if op in _REPEAT_OPS:
-        return _subpattern_domain(av[2])
-    if op == _re_const.SUBPATTERN:
-        return _subpattern_domain(av[-1])
-    if op == _re_const.BRANCH:
-        parts = [_subpattern_domain(branch) for branch in av[1]]
-        non_empty = [part for part in parts if part is not None]
-        return _CharDomain.union(non_empty) if non_empty else None
-    return _CharDomain(any_char=True)
-
-
-def _subpattern_domain(sub: Any) -> _CharDomain | None:
-    parts: list[_CharDomain] = []
-    for op, av in sub:
-        dom = _element_domain(op, av)
-        if dom is not None:
-            parts.append(dom)
-    return _CharDomain.union(parts) if parts else None
-
-
-def _leading_domain(sub: Any) -> _CharDomain | None:
-    for op, av in sub:
-        if op == _re_const.AT:
-            continue
-        return _element_domain(op, av)
-    return None
-
-
-def _can_match_empty(sub: Any) -> bool:
-    for op, av in sub:
-        if op == _re_const.AT:
-            continue
-        if op in _REPEAT_OPS:
-            if av[0] == 0 or _can_match_empty(av[2]):
-                continue
-            return False
-        if op == _re_const.SUBPATTERN:
-            if _can_match_empty(av[-1]):
-                continue
-            return False
-        if op == _re_const.BRANCH:
-            if any(_can_match_empty(branch) for branch in av[1]):
-                continue
-            return False
-        return False
-    return True
-
-
-def _has_variable_repeat(sub: Any) -> bool:
-    for op, av in sub:
-        if op in _REPEAT_OPS and (av[1] == _re_const.MAXREPEAT or av[0] != av[1]):
-            return True
-        if op == _re_const.SUBPATTERN and _has_variable_repeat(av[-1]):
-            return True
-        if op == _re_const.BRANCH and any(_has_variable_repeat(branch) for branch in av[1]):
-            return True
-    return False
-
-
-def _validate_ast(sub: Any, *, in_loop: bool, depth: int, repeat_product: int) -> None:
-    if depth > _MAX_AST_DEPTH:
-        raise ValueError("parameter pattern nesting is too deep")
-    active_variable: list[_CharDomain] = []
-    for op, av in sub:
-        if op in _GROUPREF_OPS:
-            raise ValueError("backreferences are not allowed in parameter pattern")
-        if op in (_re_const.ASSERT, _re_const.ASSERT_NOT):
-            if in_loop:
-                raise ValueError("lookarounds are not allowed inside repeated parameter patterns")
-            _validate_ast(av[1], in_loop=False, depth=depth + 1, repeat_product=repeat_product)
-            continue
-        if op == _re_const.SUBPATTERN:
-            _validate_ast(av[-1], in_loop=in_loop, depth=depth + 1, repeat_product=repeat_product)
-            dom = _subpattern_domain(av[-1])
-            if _has_variable_repeat(av[-1]) or _can_match_empty(av[-1]):
-                check_dom = dom or _CharDomain(any_char=True)
-                if _has_variable_repeat(av[-1]) and any(prev.overlaps(check_dom) for prev in active_variable):
-                    raise ValueError("overlapping consecutive quantifiers are not allowed in parameter pattern")
-                active_variable.append(check_dom)
-            elif dom is not None and not dom.any_char:
-                active_variable = [d for d in active_variable if d.any_char]
-            continue
-        if op == _re_const.BRANCH:
-            branches = av[1]
-            if len(branches) > _MAX_BRANCHES:
-                raise ValueError("too many branches in parameter pattern")
-            if in_loop:
-                seen_leads: list[_CharDomain] = []
-                for branch in branches:
-                    if _can_match_empty(branch):
-                        raise ValueError("empty or nullable alternation inside repeat is not allowed")
-                    lead = _leading_domain(branch)
-                    if lead is None or any(lead.overlaps(prev) for prev in seen_leads):
-                        raise ValueError("overlapping alternation inside repeat is not allowed")
-                    seen_leads.append(lead)
-            for branch in branches:
-                _validate_ast(branch, in_loop=in_loop, depth=depth + 1, repeat_product=repeat_product)
-            dom = _element_domain(op, av)
-            if dom is not None:
-                if any(_can_match_empty(branch) for branch in branches):
-                    active_variable.append(dom)
-                else:
-                    active_variable = [d for d in active_variable if d.overlaps(dom)]
-            continue
-        if op in _REPEAT_OPS:
-            min_count, max_count, body = av
-            is_unbounded = max_count == _re_const.MAXREPEAT
-            if not is_unbounded and max_count > _MAX_FINITE_REPEAT:
-                raise ValueError("repetition bound in parameter pattern is too large")
-            can_repeat = is_unbounded or max_count > 1
-            is_variable = is_unbounded or min_count != max_count
-            if in_loop and is_variable:
-                raise ValueError("nested quantifiers are not allowed in parameter pattern")
-            next_product = repeat_product
-            if can_repeat and not is_unbounded:
-                next_product = repeat_product * max_count
-                if next_product > _MAX_FINITE_REPEAT:
-                    raise ValueError("nested repetition bound in parameter pattern is too large")
-            if can_repeat and _can_match_empty(body):
-                raise ValueError("repeatable subpattern cannot match empty string")
-            _validate_ast(
-                body,
-                in_loop=in_loop or can_repeat,
-                depth=depth + 1,
-                repeat_product=next_product,
-            )
-            dom = _subpattern_domain(body) or _CharDomain(any_char=True)
-            if is_variable:
-                if any(prev.overlaps(dom) for prev in active_variable):
-                    raise ValueError("overlapping consecutive quantifiers are not allowed in parameter pattern")
-                active_variable.append(dom)
-                if min_count > 0:
-                    # Mandatory repeats still allow preceding overlapping quantifiers to shift boundaries.
-                    pass
-            elif min_count > 0 and not dom.any_char:
-                active_variable = [d for d in active_variable if d.any_char]
-            continue
-        dom = _element_domain(op, av)
-        if dom is not None and not dom.any_char:
-            active_variable = [d for d in active_variable if d.any_char]
-
-
-def _validate_safe_pattern(pattern: str) -> None:
+    RE2 vs Python ``re`` differences:
+    - ``\\d``, ``\\w``, and ``\\s`` (and their negations) match ASCII character classes
+      in RE2 rather than full Unicode categories.
+    - ``^`` and ``$`` anchor the full input string under ``fullmatch``; RE2 uses ``\\z``
+      for end-of-text (rejecting Python's ``\\Z``) and rejects backreferences and
+      lookarounds because they are not regular-language constructs.
+    """
     try:
-        parsed = _re_parser.parse(pattern)
-        re.compile(pattern)
-    except re.error as exc:
-        raise ValueError("invalid parameter pattern") from exc
-    _validate_ast(parsed, in_loop=False, depth=1, repeat_product=1)
+        return re2.compile(pattern, options=_RE2_OPTIONS)
+    except re2.error as exc:
+        raw = exc.args[0] if exc.args else str(exc)
+        detail = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
+        raise ValueError(f"unsupported or invalid parameter pattern: {detail}") from exc
 
 
 class StrictModel(BaseModel):
@@ -304,7 +95,7 @@ class Parameter(StrictModel):
         if self.type != "string" and any(v is not None for v in (self.min_length, self.max_length, self.pattern)):
             raise ValueError("length and pattern constraints require a string parameter")
         if self.pattern is not None:
-            _validate_safe_pattern(self.pattern)
+            _compile_parameter_pattern(self.pattern)
         if self.default is not None:
             self.validate_value(self.default, "default")
         if self.choices is not None:
@@ -327,7 +118,7 @@ class Parameter(StrictModel):
                 raise ValueError(f"{label} is shorter than min_length")
             if self.max_length is not None and len(value) > self.max_length:
                 raise ValueError(f"{label} exceeds max_length")
-            if self.pattern is not None and re.fullmatch(self.pattern, value) is None:
+            if self.pattern is not None and _compile_parameter_pattern(self.pattern).fullmatch(value) is None:
                 raise ValueError(f"{label} does not match pattern")
         if self.choices is not None and value not in self.choices:
             raise ValueError(f"{label} is not an allowed choice")

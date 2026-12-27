@@ -10,9 +10,10 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from .schema import SENSITIVE_KEY_PATTERN, SENSITIVE_KEY_RE
+from .schema import SENSITIVE_KEY_PATTERN, SENSITIVE_KEY_RE, SENSITIVE_QUERY_KEY_RE
 
 _SENSITIVE = SENSITIVE_KEY_RE
+_SENSITIVE_QUERY = SENSITIVE_QUERY_KEY_RE
 _ALLOWED_KINDS = {"navigate", "click", "fill", "select"}
 
 
@@ -125,7 +126,7 @@ class Recorder:
         if parsed.username or parsed.password or not self._is_allowed(url):
             return
         query = urlencode([(key, value) for key, value in parse_qsl(parsed.query, keep_blank_values=True)
-                           if not _SENSITIVE.search(key)])
+                           if not _SENSITIVE_QUERY.search(key)])
         url = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, query, ""))
         event: dict[str, Any] = {
             "kind": kind,
