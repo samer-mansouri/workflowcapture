@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,5 +17,14 @@ await writeFile(join(output, 'manifest.json'), `${JSON.stringify(manifest, null,
 
 const popup = await readFile(join(root, 'popup.html'), 'utf8');
 await writeFile(join(output, 'popup.html'), popup.replace('dist/popup.js', 'popup.js'));
+
+const coreSource = await readFile(join(output, 'core.js'), 'utf8');
+const contentSource = await readFile(join(output, 'content.js'), 'utf8');
+const bundledCore = coreSource.replace(/^export\s+/gm, '');
+const bundledContent = contentSource.replace(/^import\s+[^;]+;\r?\n?/gm, '');
+await writeFile(
+  join(output, 'content.js'),
+  `(() => {\n'use strict';\n${bundledCore}\n${bundledContent}\n})();\n`,
+);
 
 console.log(`Packaged extension in ${output}`);
