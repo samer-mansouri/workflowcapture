@@ -1,11 +1,11 @@
 {
   "version": "1",
-  "id": "709a2643-f30f-480e-bec4-c46a1d7d34ec",
+  "id": "438a1de7-3ee5-4371-affb-f45232735b2f",
   "events": [
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18681/admin/index.php?mainmenu=home&leftmenu=setup&mesg=setupnotcomplete",
-      "timestamp": 1798363659.5873995,
+      "timestamp": 1798382628.0040607,
       "context": {
         "navigation_source": "existing_tab"
       }
@@ -13,7 +13,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
-      "timestamp": 1798363659.6540363,
+      "timestamp": 1798382628.0471234,
       "context": {
         "navigation_source": "native"
       }
@@ -21,19 +21,19 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
-      "timestamp": 1798363659.8297102,
+      "timestamp": 1798382628.1812584,
       "selectors": [
         {
           "kind": "css",
           "value": "#name"
         }
       ],
-      "value": "CrossApp Doli Create CA01 Demo"
+      "value": "CrossApp Doli Create CA03 Demo"
     },
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
-      "timestamp": 1798363659.8378258,
+      "timestamp": 1798382628.188882,
       "selectors": [
         {
           "kind": "css",
@@ -45,7 +45,7 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
-      "timestamp": 1798363659.8453445,
+      "timestamp": 1798382628.1934514,
       "selectors": [
         {
           "kind": "css",
@@ -57,7 +57,7 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
-      "timestamp": 1798363659.8536863,
+      "timestamp": 1798382628.2016518,
       "selectors": [
         {
           "kind": "css",
@@ -69,7 +69,7 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
-      "timestamp": 1798363659.8605468,
+      "timestamp": 1798382628.2071562,
       "selectors": [
         {
           "kind": "css",
@@ -81,30 +81,35 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
-      "timestamp": 1798363659.8942447,
+      "timestamp": 1798382628.2356741,
       "selectors": [
         {
           "kind": "css",
           "value": "#email"
         }
       ],
-      "value": "demo.create.ca01@example.test"
+      "value": "demo.create.ca03@example.test"
     },
     {
       "kind": "click",
       "url": "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
-      "timestamp": 1798363659.8951592,
+      "timestamp": 1798382628.2384243,
       "selectors": [
         {
+          "kind": "role",
+          "value": "Create third party",
+          "role": "button"
+        },
+        {
           "kind": "css",
-          "value": "div.fiche > form > div.center:nth-of-type(2) > input.button.button-save:nth-of-type(1)"
+          "value": "input[name=\"save\"]"
         }
       ]
     },
     {
       "kind": "navigate",
-      "url": "http://127.0.0.1:18681/societe/card.php?id=__ID__&socid=23",
-      "timestamp": 1798363659.9458044,
+      "url": "http://127.0.0.1:18681/societe/card.php?id=__ID__&socid=51",
+      "timestamp": 1798382628.278935,
       "context": {
         "navigation_source": "ui"
       }

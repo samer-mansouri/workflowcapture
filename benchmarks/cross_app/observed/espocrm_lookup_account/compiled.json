@@ -1,14 +1,13 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "schema_guided": true,
-  "duration_seconds": 5.266,
+  "duration_seconds": 9.794,
   "usage": {
-    "prompt_tokens": 2870,
-    "completion_tokens": 837,
-    "total_tokens": 3707,
+    "prompt_tokens": 2577,
+    "completion_tokens": 880,
+    "total_tokens": 3457,
     "prompt_tokens_details": {
-      "cached_tokens": 0,
+      "cached_tokens": 2304,
       "audio_tokens": 0
     },
     "completion_tokens_details": {
@@ -20,11 +19,26 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 2870,
-      "completion_tokens": 837,
-      "total_tokens": 3707,
+      "prompt_tokens": 2543,
+      "completion_tokens": 820,
+      "total_tokens": 3363,
       "prompt_tokens_details": {
         "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    },
+    {
+      "prompt_tokens": 2577,
+      "completion_tokens": 880,
+      "total_tokens": 3457,
+      "prompt_tokens_details": {
+        "cached_tokens": 2304,
         "audio_tokens": 0
       },
       "completion_tokens_details": {
@@ -37,28 +51,26 @@
   ],
   "workflow": {
     "version": "1",
-    "id": "accounts-search-and-select",
-    "name": "Accounts Search and Open Record",
-    "objective": "Search for an account by name, then open its detail page.",
+    "id": "view_account_record",
+    "name": "View Account Record",
+    "objective": "Navigate to the Accounts section, search for an account by name, and open the account's detail page.",
     "parameters": {
       "name": {
         "type": "string",
-        "required": true,
-        "min_length": 1,
-        "max_length": 256
+        "required": true
       }
     },
     "outputs": [],
     "actions": [
       {
-        "id": "nav_root",
+        "id": "navigate_home",
         "kind": "navigate",
         "url": "http://127.0.0.1:18682/",
         "depends_on": [],
         "retries": 0,
         "side_effect": false,
         "evidence": [
-          "event 1"
+          "event 2"
         ]
       },
       {
@@ -66,9 +78,12 @@
         "kind": "click",
         "selectors": [
           {
-            "kind": "role",
-            "value": "Accounts",
-            "role": "link"
+            "kind": "text",
+            "value": "Accounts"
+          },
+          {
+            "kind": "css",
+            "value": "li[data-name=\"Account\"] > a.nav-link"
           }
         ],
         "depends_on": [],
@@ -79,12 +94,12 @@
         ]
       },
       {
-        "id": "fill_search_input",
+        "id": "fill_account_search",
         "kind": "fill",
         "selectors": [
           {
             "kind": "css",
-            "value": "div.row.search-row:nth-of-type(1) > div.form-group.col-lg-7:nth-of-type(1) > div.input-group > input.form-control.text-filter"
+            "value": "input[data-name=\"textFilter\"]"
           }
         ],
         "value": "${name}",
@@ -101,7 +116,7 @@
         "selectors": [
           {
             "kind": "css",
-            "value": "div.form-group.col-lg-7:nth-of-type(1) > div.input-group > div.input-group-btn:nth-of-type(2) > button.btn.btn-default"
+            "value": "button[data-action=\"search\"]"
           }
         ],
         "depends_on": [],
@@ -112,13 +127,17 @@
         ]
       },
       {
-        "id": "click_business_record_link",
+        "id": "click_account_link",
         "kind": "click",
         "selectors": [
           {
             "kind": "role",
             "value": "${name}",
             "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "${name}"
           }
         ],
         "depends_on": [],
@@ -130,63 +149,68 @@
       }
     ],
     "preconditions": [],
-    "postconditions": [
-      {
-        "kind": "visible",
-        "selectors": [
-          {
-            "kind": "role",
-            "value": "${name}",
-            "role": "link"
-          }
-        ]
-      }
-    ],
+    "postconditions": [],
     "evidence": [
-      "event 1",
-      "event 3",
-      "event 5",
-      "event 6",
-      "event 7"
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: click",
+      "capture event 4: navigate",
+      "capture event 5: fill",
+      "capture event 6: click",
+      "capture event 7: click",
+      "capture event 8: navigate"
     ],
-    "risk": "read",
-    "review_required": false
+    "risk": "write",
+    "review_required": true
   },
   "decisions": [
     {
-      "explanation": "An initial navigation to the application's root URL establishes starting context, based on event 1.",
+      "explanation": "The workflow starts with a navigation to the home page as seen in event 2.",
+      "action_id": "navigate_home",
       "evidence": [
-        "event 1"
+        "event 2"
       ]
     },
     {
-      "explanation": "Clicking the 'Accounts' tab is needed to bring the user to the accounts view, according to event 3.",
+      "explanation": "The user clicks the 'Accounts' tab; selector values are copied verbatim from the event.",
+      "action_id": "click_accounts_tab",
       "evidence": [
         "event 3"
       ]
     },
     {
-      "explanation": "The input value filled into the search box is a business-record name. Parameterized as ${name} to generalize the workflow.",
+      "explanation": "The user fills the search input for account name. A parameter 'name' is inferred and parameterized.",
+      "action_id": "fill_account_search",
       "evidence": [
         "event 5"
       ]
     },
     {
-      "explanation": "Clicking the search button triggers the accounts search. Used the relevant search button selector from event 6.",
+      "explanation": "The search button is clicked to submit the filter. This is treated as a read-only/filter action here.",
+      "action_id": "click_search_button",
       "evidence": [
         "event 6"
       ]
     },
     {
-      "explanation": "Clicking the business link with the exact record name opens the record; role selector with business value is parameterized as ${name}.",
+      "explanation": "The account link is clicked, parameterized for dynamic record selection matching the filled name. Only recorded selectors are used.",
+      "action_id": "click_account_link",
       "evidence": [
         "event 7"
       ]
     },
     {
-      "explanation": "Final postcondition requires the business record's name (as link text) to be visible, confirming the detail page was opened."
+      "explanation": "The capture ends on a record view page, but no field was read or output recorded, so outputs is left empty.",
+      "evidence": [
+        "event 8"
+      ]
+    },
+    {
+      "explanation": "Due to the presence of a search and open action, but no clearly write actions, 'write' risk and review_required: true are set per diagnostic."
     }
   ],
-  "warnings": [],
+  "warnings": [
+    "The workflow ends after opening a record page, but no output values were read from the page, so outputs is left empty."
+  ],
   "error": null
 }

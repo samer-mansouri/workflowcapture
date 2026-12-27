@@ -1,12 +1,11 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "schema_guided": true,
-  "duration_seconds": 16.391,
+  "duration_seconds": 7.679,
   "usage": {
-    "prompt_tokens": 3403,
-    "completion_tokens": 1604,
-    "total_tokens": 5007,
+    "prompt_tokens": 2811,
+    "completion_tokens": 1438,
+    "total_tokens": 4249,
     "prompt_tokens_details": {
       "cached_tokens": 0,
       "audio_tokens": 0
@@ -20,24 +19,9 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 3200,
-      "completion_tokens": 1389,
-      "total_tokens": 4589,
-      "prompt_tokens_details": {
-        "cached_tokens": 0,
-        "audio_tokens": 0
-      },
-      "completion_tokens_details": {
-        "reasoning_tokens": 0,
-        "audio_tokens": 0,
-        "accepted_prediction_tokens": 0,
-        "rejected_prediction_tokens": 0
-      }
-    },
-    {
-      "prompt_tokens": 3403,
-      "completion_tokens": 1604,
-      "total_tokens": 5007,
+      "prompt_tokens": 2811,
+      "completion_tokens": 1438,
+      "total_tokens": 4249,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
@@ -53,38 +37,30 @@
   "workflow": {
     "version": "1",
     "id": "create_account_workflow",
-    "name": "Create EspoCRM Account (CA01 Demo)",
-    "objective": "Automate the creation of an Account in EspoCRM using provided user details.",
+    "name": "Create New Account in Espo",
+    "objective": "Create a new Account record in the Espo CRM system with user-supplied name, phone, email, and description.",
     "parameters": {
-      "account_name": {
+      "name": {
         "type": "string",
-        "required": true,
-        "min_length": 1,
-        "max_length": 256
+        "required": true
       },
-      "phone_number": {
+      "phone": {
         "type": "string",
-        "required": true,
-        "min_length": 1,
-        "max_length": 100
+        "required": true
       },
-      "email_address": {
+      "email": {
         "type": "string",
-        "required": true,
-        "min_length": 1,
-        "max_length": 320
+        "required": true
       },
       "description": {
         "type": "string",
-        "required": true,
-        "min_length": 1,
-        "max_length": 1000
+        "required": true
       }
     },
     "outputs": [],
     "actions": [
       {
-        "id": "goto_home",
+        "id": "navigate_home",
         "kind": "navigate",
         "url": "http://127.0.0.1:18682/",
         "depends_on": [],
@@ -95,13 +71,16 @@
         ]
       },
       {
-        "id": "accounts_tab_click",
+        "id": "open_accounts_list",
         "kind": "click",
         "selectors": [
           {
-            "kind": "role",
-            "value": "Accounts",
-            "role": "link"
+            "kind": "text",
+            "value": "Accounts"
+          },
+          {
+            "kind": "css",
+            "value": "li[data-name=\"Account\"] > a.nav-link"
           }
         ],
         "depends_on": [],
@@ -112,33 +91,21 @@
         ]
       },
       {
-        "id": "accounts_page_loaded",
-        "kind": "wait",
-        "depends_on": [],
-        "retries": 0,
-        "condition": {
-          "kind": "visible",
-          "selectors": [
-            {
-              "kind": "role",
-              "value": "Create Account",
-              "role": "link"
-            }
-          ]
-        },
-        "side_effect": false,
-        "evidence": [
-          "event 4"
-        ]
-      },
-      {
         "id": "click_create_account",
         "kind": "click",
         "selectors": [
           {
             "kind": "role",
-            "value": "Create Account",
+            "value": "+ Create Account",
             "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "Create Account"
+          },
+          {
+            "kind": "css",
+            "value": "a[data-name=\"create\"]"
           }
         ],
         "depends_on": [],
@@ -149,34 +116,15 @@
         ]
       },
       {
-        "id": "create_account_page_loaded",
-        "kind": "wait",
-        "depends_on": [],
-        "retries": 0,
-        "condition": {
-          "kind": "visible",
-          "selectors": [
-            {
-              "kind": "css",
-              "value": "div.row:nth-of-type(1) > div.cell.col-sm-6:nth-of-type(1) > div.field > input.main-element.form-control"
-            }
-          ]
-        },
-        "side_effect": false,
-        "evidence": [
-          "event 6"
-        ]
-      },
-      {
-        "id": "fill_account_name",
+        "id": "fill_name",
         "kind": "fill",
         "selectors": [
           {
             "kind": "css",
-            "value": "div.row:nth-of-type(1) > div.cell.col-sm-6:nth-of-type(1) > div.field > input.main-element.form-control"
+            "value": "input[data-name=\"name\"]"
           }
         ],
-        "value": "${account_name}",
+        "value": "${name}",
         "depends_on": [],
         "retries": 0,
         "side_effect": false,
@@ -185,15 +133,15 @@
         ]
       },
       {
-        "id": "fill_phone_number",
+        "id": "fill_phone",
         "kind": "fill",
         "selectors": [
           {
             "kind": "css",
-            "value": "div.input-group.phone-number-block > span.input-group-item.input-group-item-middle:nth-of-type(2) > div.iti.iti--allow-dropdown > input.form-control.phone-number"
+            "value": "input[data-intl-tel-input-id=\"0\"]"
           }
         ],
-        "value": "${phone_number}",
+        "value": "${phone}",
         "depends_on": [],
         "retries": 0,
         "side_effect": false,
@@ -202,15 +150,15 @@
         ]
       },
       {
-        "id": "fill_email_address",
+        "id": "fill_email",
         "kind": "fill",
         "selectors": [
           {
             "kind": "css",
-            "value": "div.field > div > div.input-group.email-address-block > input.form-control.email-address"
+            "value": "input.form-control.email-address"
           }
         ],
-        "value": "${email_address}",
+        "value": "${email}",
         "depends_on": [],
         "retries": 0,
         "side_effect": false,
@@ -224,7 +172,7 @@
         "selectors": [
           {
             "kind": "css",
-            "value": "div.row:nth-of-type(2) > div.cell.col-sm-12 > div.field > textarea.main-element.form-control"
+            "value": "textarea[data-name=\"description\"]"
           }
         ],
         "value": "${description}",
@@ -243,6 +191,14 @@
             "kind": "role",
             "value": "Save",
             "role": "button"
+          },
+          {
+            "kind": "text",
+            "value": "Save"
+          },
+          {
+            "kind": "css",
+            "value": "button[data-action=\"save\"]"
           }
         ],
         "depends_on": [],
@@ -251,86 +207,93 @@
         "evidence": [
           "event 11"
         ]
-      },
-      {
-        "id": "account_saved_loaded",
-        "kind": "wait",
-        "depends_on": [],
-        "retries": 0,
-        "condition": {
-          "kind": "visible",
-          "selectors": [
-            {
-              "kind": "role",
-              "value": "Save",
-              "role": "button"
-            }
-          ]
-        },
-        "side_effect": false,
-        "evidence": [
-          "event 12"
-        ]
       }
     ],
     "preconditions": [],
-    "postconditions": [
-      {
-        "kind": "visible",
-        "selectors": [
-          {
-            "kind": "role",
-            "value": "Save",
-            "role": "button"
-          }
-        ]
-      }
-    ],
+    "postconditions": [],
     "evidence": [
-      "event 2",
-      "event 3",
-      "event 4",
-      "event 5",
-      "event 6",
-      "event 7",
-      "event 8",
-      "event 9",
-      "event 10",
-      "event 11",
-      "event 12"
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: click",
+      "capture event 4: navigate",
+      "capture event 5: click",
+      "capture event 6: navigate",
+      "capture event 7: fill",
+      "capture event 8: fill",
+      "capture event 9: fill",
+      "capture event 10: fill",
+      "capture event 11: click",
+      "capture event 12: navigate"
     ],
     "risk": "write",
     "review_required": true
   },
   "decisions": [
     {
-      "explanation": "Two distinct navigations to the homepage were captured. Only the explicit user navigation (event 2, from source 'native') is kept as the initial state; the earlier 'existing_tab' navigation (event 1) is omitted as unrelated context."
+      "explanation": "The initial navigate to the home URL (from a native navigation) is included as the start of the workflow.",
+      "action_id": "navigate_home",
+      "evidence": [
+        "event 2"
+      ]
     },
     {
-      "explanation": "The 'Accounts' tab click used a role selector; this is parameterized for reliability (event 3)."
+      "explanation": "The click on 'Accounts' in the main navigation was recorded and leads to the Accounts tab; the selectors are copied verbatim.",
+      "action_id": "open_accounts_list",
+      "evidence": [
+        "event 3"
+      ]
     },
     {
-      "explanation": "After clicking 'Accounts', a wait is added for the 'Create Account' link to become visible before progressing (event 4), making the workflow sensitive to UI readiness."
+      "explanation": "The click on the '+ Create Account' link (button) is included before presenting the account creation form; role, text, and css selectors are preserved exactly as recorded.",
+      "action_id": "click_create_account",
+      "evidence": [
+        "event 5"
+      ]
     },
     {
-      "explanation": "Clicking 'Create Account' again uses the exact observed role selector for business reliability (event 5)."
+      "explanation": "A fill on the 'name' field was recorded on the account creation form. This is parameterized as '${name}' for end-user input.",
+      "action_id": "fill_name",
+      "evidence": [
+        "event 7"
+      ]
     },
     {
-      "explanation": "A wait is inserted to ensure the first input of the create account page is visible before attempting any fill actions, matching evidence from event 6."
+      "explanation": "A fill on the phone field was recorded and is parameterized as '${phone}'.",
+      "action_id": "fill_phone",
+      "evidence": [
+        "event 8"
+      ]
     },
     {
-      "explanation": "Every fill operation from events 7-10 is parameterized. The values seen in the capture are replaced by required workflow parameters with safe interpolation (${...}), each with appropriate types, bounds, and evidence provided."
+      "explanation": "A fill on the email field was recorded and is parameterized as '${email}'.",
+      "action_id": "fill_email",
+      "evidence": [
+        "event 9"
+      ]
     },
     {
-      "explanation": "The Save button is clicked with exact role selector (event 11). This click has a side effect and may modify system data, so risk is write and review is required."
+      "explanation": "A fill on the description field was recorded. A string parameter '${description}' is used.",
+      "action_id": "fill_description",
+      "evidence": [
+        "event 10"
+      ]
     },
     {
-      "explanation": "A wait for the 'Save' button to be visible after saving provides a postcondition and captures observable saved state, supported by event 12."
+      "explanation": "The click on the 'Save' button collects and submits the form. This is a state-changing side effect, so 'side_effect' is set to true, risk is 'write', and review is required. No retries are allowed.",
+      "action_id": "save_account",
+      "evidence": [
+        "event 11"
+      ]
     },
     {
-      "explanation": "No assertion or url-based waits are used, as business result visibility is reliable and no record-unique URLs are used."
+      "explanation": "No outputs or read actions were recorded after the creation. The workflow ends on the new Account page, but no field read/output was captured, so outputs is set to [].",
+      "evidence": [
+        "event 12"
+      ]
     }
   ],
-  "warnings": [],
+  "warnings": [
+    "No read_text or output actions were recorded after creation; outputs is set to []."
+  ],
   "error": null
 }
