@@ -1,0 +1,246 @@
+{
+  "version": "1",
+  "application": {
+    "name": "Kanboard",
+    "image": "kanboard/kanboard:latest",
+    "compose_project": "workflowcapture-held-out-kanboard",
+    "base_url": "http://127.0.0.1:18683",
+    "jsonrpc_url": "http://127.0.0.1:18683/jsonrpc.php"
+  },
+  "compiler": {
+    "provider": "OpenAICompatibleProvider",
+    "model": "gpt-4.1",
+    "manual_edits_allowed": false,
+    "extra_retries_beyond_product": 0
+  },
+  "seed_data": {
+    "base_project": {
+      "name": "HeldOut Task Base",
+      "identifier": "HOTB0"
+    },
+    "edit_seed_tasks": [
+      {
+        "role": "demo",
+        "title": "HeldOut Edit Seed 00",
+        "description": "Baseline edit description 00",
+        "time_estimated": 1
+      },
+      {
+        "role": "eval_1",
+        "title": "HeldOut Edit Seed 01",
+        "description": "Baseline edit description 01",
+        "time_estimated": 1
+      },
+      {
+        "role": "eval_2",
+        "title": "HeldOut Edit Seed 02",
+        "description": "Baseline edit description 02",
+        "time_estimated": 1
+      },
+      {
+        "role": "eval_3",
+        "title": "HeldOut Edit Seed 03",
+        "description": "Baseline edit description 03",
+        "time_estimated": 1
+      },
+      {
+        "role": "refused",
+        "title": "HeldOut Edit Seed Refused",
+        "description": "Baseline edit description refused",
+        "time_estimated": 1
+      }
+    ],
+    "lookup_seed_tasks": [
+      {
+        "role": "demo",
+        "title": "HeldOut Lookup Task 00",
+        "description": "Seed lookup description 00",
+        "time_estimated": 2
+      },
+      {
+        "role": "eval_1",
+        "title": "HeldOut Lookup Task 01",
+        "description": "Seed lookup description 01",
+        "time_estimated": 2
+      },
+      {
+        "role": "eval_2",
+        "title": "HeldOut Lookup Task 02",
+        "description": "Seed lookup description 02",
+        "time_estimated": 2
+      },
+      {
+        "role": "eval_3",
+        "title": "HeldOut Lookup Task 03",
+        "description": "Seed lookup description 03",
+        "time_estimated": 2
+      }
+    ]
+  },
+  "workflows": [
+    {
+      "id": "kanboard_create_project",
+      "category": "create_project",
+      "risk": "write",
+      "description": "From the dashboard, open New project, fill project name and alphanumeric identifier, and submit Save.",
+      "demo_parameters": {
+        "name": "HeldOut Demo Project",
+        "identifier": "HODP0"
+      },
+      "parameter_sets": [
+        {
+          "name": "HeldOut Project Alpha",
+          "identifier": "HOPA1"
+        },
+        {
+          "name": "HeldOut Project Beta",
+          "identifier": "HOPB2"
+        },
+        {
+          "name": "HeldOut Project Gamma",
+          "identifier": "HOPG3"
+        }
+      ],
+      "application_refused_input": {
+        "parameters": {
+          "name": "HeldOut Project Refused",
+          "identifier": "BAD-IDENT!"
+        },
+        "expected_app_rejection_reason": "Kanboard rejects non-alphanumeric project identifier ('This value must be alphanumeric').",
+        "expected_executor_status_not": "succeeded",
+        "expected_jsonrpc_state": "getAllProjects snapshot unchanged before and after execution"
+      },
+      "jsonrpc_success_criteria": {
+        "method": "getAllProjects",
+        "assertions": [
+          "executor_status == 'succeeded'",
+          "project count increased by 1",
+          "created project exists with exact matching name and identifier",
+          "all pre-existing unrelated projects remain unchanged"
+        ]
+      }
+    },
+    {
+      "id": "kanboard_create_task",
+      "category": "create_task",
+      "risk": "write",
+      "description": "On the seeded base project board, open the add-task modal, fill title, description, and time_estimated, and submit Save.",
+      "demo_parameters": {
+        "title": "HeldOut Demo Task",
+        "description": "Demo task created during recording",
+        "time_estimated": "1"
+      },
+      "parameter_sets": [
+        {
+          "title": "HeldOut Task One",
+          "description": "First evaluation task",
+          "time_estimated": "2"
+        },
+        {
+          "title": "HeldOut Task Two",
+          "description": "Second evaluation task",
+          "time_estimated": "4"
+        },
+        {
+          "title": "HeldOut Task Three",
+          "description": "Third evaluation task",
+          "time_estimated": "6"
+        }
+      ],
+      "application_refused_input": {
+        "parameters": {
+          "title": "HeldOut Task Refused",
+          "description": "Should be refused by Kanboard",
+          "time_estimated": "not-a-number"
+        },
+        "expected_app_rejection_reason": "Kanboard rejects non-numeric time_estimated ('This value must be numeric').",
+        "expected_executor_status_not": "succeeded",
+        "expected_jsonrpc_state": "getAllTasks snapshot for base project unchanged before and after execution"
+      },
+      "jsonrpc_success_criteria": {
+        "method": "getAllTasks",
+        "assertions": [
+          "executor_status == 'succeeded'",
+          "task count in base project increased by 1",
+          "created task exists with exact title, description, and numeric time_estimated",
+          "all pre-existing unrelated tasks remain unchanged"
+        ]
+      }
+    },
+    {
+      "id": "kanboard_edit_task",
+      "category": "edit_task",
+      "risk": "write",
+      "description": "On the seeded base project task list, open the task matching title, click Edit the task, update description and time_estimated, and submit Save.",
+      "demo_parameters": {
+        "title": "HeldOut Edit Seed 00",
+        "description": "Demo edited description",
+        "time_estimated": "3"
+      },
+      "parameter_sets": [
+        {
+          "title": "HeldOut Edit Seed 01",
+          "description": "Updated alpha task notes",
+          "time_estimated": "5"
+        },
+        {
+          "title": "HeldOut Edit Seed 02",
+          "description": "Updated beta task notes",
+          "time_estimated": "8"
+        },
+        {
+          "title": "HeldOut Edit Seed 03",
+          "description": "Updated gamma task notes",
+          "time_estimated": "10"
+        }
+      ],
+      "application_refused_input": {
+        "parameters": {
+          "title": "HeldOut Edit Seed Refused",
+          "description": "Should not be saved",
+          "time_estimated": "not-a-number"
+        },
+        "expected_app_rejection_reason": "Kanboard rejects non-numeric time_estimated ('This value must be numeric').",
+        "expected_executor_status_not": "succeeded",
+        "expected_jsonrpc_state": "getAllTasks snapshot for base project unchanged before and after execution"
+      },
+      "jsonrpc_success_criteria": {
+        "method": "getAllTasks",
+        "assertions": [
+          "executor_status == 'succeeded'",
+          "target task description and numeric time_estimated match expected values and changed from baseline",
+          "all other tasks in base project remain unchanged"
+        ]
+      }
+    },
+    {
+      "id": "kanboard_find_task",
+      "category": "find_task",
+      "risk": "read",
+      "description": "On the seeded base project task list, filter by title in the search box, submit, and open the matching task detail page.",
+      "demo_parameters": {
+        "title": "HeldOut Lookup Task 00"
+      },
+      "parameter_sets": [
+        {
+          "title": "HeldOut Lookup Task 01"
+        },
+        {
+          "title": "HeldOut Lookup Task 02"
+        },
+        {
+          "title": "HeldOut Lookup Task 03"
+        }
+      ],
+      "application_refused_input": null,
+      "jsonrpc_success_criteria": {
+        "method": "getAllTasks",
+        "assertions": [
+          "executor_status == 'succeeded'",
+          "all projects and tasks in JSON-RPC snapshot remain completely unchanged",
+          "final browser URL matches /task/<id> for the expected task id from getAllTasks"
+        ]
+      }
+    }
+  ]
+}

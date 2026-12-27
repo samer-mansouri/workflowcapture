@@ -1,0 +1,16 @@
+services:
+  kanboard:
+    image: kanboard/kanboard:latest
+    network_mode: bridge
+    ports:
+      - "127.0.0.1:18683:80"
+    volumes:
+      - kanboard_data:/var/www/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  kanboard_data:
