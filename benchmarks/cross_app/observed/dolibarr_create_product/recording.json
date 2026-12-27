@@ -1,0 +1,82 @@
+{
+  "version": "1",
+  "id": "758fd420-35f0-4197-9c0b-f5dbda2c31ee",
+  "events": [
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18681/admin/index.php?mainmenu=home&leftmenu=setup&mesg=setupnotcomplete",
+      "timestamp": 1798398851.8845482,
+      "context": {
+        "navigation_source": "existing_tab"
+      }
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
+      "timestamp": 1798398851.961839,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
+      "timestamp": 1798398852.2356064,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#ref"
+        }
+      ],
+      "value": "CA-CA04-DEMO"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
+      "timestamp": 1798398852.2458706,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#label"
+        }
+      ],
+      "value": "CrossApp Demo Sensor CA04"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
+      "timestamp": 1798398852.2890995,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "input[name=\"price\"]"
+        }
+      ],
+      "value": "19.50"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
+      "timestamp": 1798398852.2910886,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Create",
+          "role": "button"
+        },
+        {
+          "kind": "css",
+          "value": "input[name=\"add\"]"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18681/product/card.php?id=22&productid=22",
+      "timestamp": 1798398852.3440092,
+      "context": {
+        "navigation_source": "ui"
+      }
+    }
+  ]
+}

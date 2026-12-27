@@ -60,3 +60,56 @@ def test_numeric_and_boolean_condition_values():
 
     assert Action(id="set_quantity", kind="assign", value=5, output="quantity").value == 5
     assert Condition(kind="variable_equals", value=False, variable="enabled").value is False
+
+
+def test_url_template_validation_matching_and_derivation():
+    from pydantic import ValidationError
+
+    from workflowcapture.schema import Condition, derive_url_template, match_url_template
+
+    with pytest.raises(ValidationError):
+        Condition(kind="url_template", value="")
+    with pytest.raises(ValidationError):
+        Condition(kind="url_template", value="/relative/only")
+
+    cond = Condition(kind="url_template", value="https://example.test/items?id=*&mode=view#tab/1")
+    assert cond.kind == "url_template"
+
+    # Origin, path, query keys, stable values, and hash route must match; wildcards match any non-empty value.
+    assert match_url_template("https://example.test/items?mode=view&id=99#tab/1", cond.value)
+    assert not match_url_template("https://other.test/items?id=99&mode=view#tab/1", cond.value)
+    assert not match_url_template("https://example.test/other?id=99&mode=view#tab/1", cond.value)
+    assert not match_url_template("https://example.test/items?id=99&mode=edit#tab/1", cond.value)
+    assert not match_url_template("https://example.test/items?id=99#tab/1", cond.value)
+    assert not match_url_template("https://example.test/items?id=99&mode=view&extra=1#tab/1", cond.value)
+    assert not match_url_template("https://example.test/items?id=99&mode=view#tab/2", cond.value)
+
+    # Derive query template (distinguishes form query keys from resulting ID keys).
+    tpl_query = derive_url_template(
+        "http://127.0.0.1:18681/societe/card.php?id=__ID__&socid=51",
+        "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
+    )
+    assert tpl_query == "http://127.0.0.1:18681/societe/card.php?id=*&socid=*"
+    assert not match_url_template("http://127.0.0.1:18681/societe/card.php?action=create&type=c", tpl_query)
+    assert not match_url_template("http://127.0.0.1:18681/societe/card.php", tpl_query)
+    assert match_url_template("http://127.0.0.1:18681/societe/card.php?id=__ID__&socid=88", tpl_query)
+
+    # Derive hash-routed SPA template.
+    tpl_hash = derive_url_template(
+        "http://127.0.0.1:18682/#Account/view/6b312429a9573fa69",
+        "http://127.0.0.1:18682/#Account/create",
+    )
+    assert tpl_hash == "http://127.0.0.1:18682/#Account/view/*"
+    assert not match_url_template("http://127.0.0.1:18682/#Account/create", tpl_hash)
+    assert match_url_template("http://127.0.0.1:18682/#Account/view/abc123def456", tpl_hash)
+
+    # Disambiguate /items/new -> /items/42 with {int}, while rejecting indistinguishable /items/42 -> /items/42.
+    tpl_int = derive_url_template("https://example.test/items/42", "https://example.test/items/new")
+    assert tpl_int == "https://example.test/items/{int}"
+    assert not match_url_template("https://example.test/items/new", tpl_int)
+    assert match_url_template("https://example.test/items/105", tpl_int)
+
+    assert derive_url_template(
+        "http://127.0.0.1:18682/#Account/view/6b3122cfe692b69bb",
+        "http://127.0.0.1:18682/#Account/view/6b3122cfe692b69bb",
+    ) is None

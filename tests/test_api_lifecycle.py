@@ -178,6 +178,8 @@ def test_compile_raw_recording_returns_draft_and_fails_closed_without_fake_fallb
     # 4. Valid provider returns validated draft with parameters & usage, without auto-saving.
     compiled_workflow = _workflow("compiled-demo", risk="write")
     compiled_workflow["actions"][0]["url"] = "https://example.test/form"
+    compiled_workflow["actions"][1]["selectors"] = [{"kind": "label", "value": "Customer"}]
+    compiled_workflow["actions"][1]["evidence"] = ["event 3"]
 
     class ValidProvider:
         model = "gpt-4o-mini"

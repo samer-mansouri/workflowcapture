@@ -11,12 +11,30 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from .schema import Action, Condition, Selector, Workflow
+from .schema import (
+    SENSITIVE_KEY_PATTERN,
+    SENSITIVE_KEY_RE,
+    SENSITIVE_VALUE_RE,
+    Action,
+    Condition,
+    Selector,
+    Workflow,
+    match_url_template,
+)
 
 _DEFAULT_TIMEOUT_MS = 30_000
 _MAX_TIMEOUT_MS = 300_000
+_MAX_ALERT_LENGTH = 200
 _SAFE_RETRIES = {"navigate", "read_text", "extract", "wait", "assert"}
 _REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+_SENSITIVE_ASSIGN_RE = re.compile(
+    rf"({SENSITIVE_KEY_PATTERN})\s*[:=]\s*\S+",
+    re.IGNORECASE,
+)
+_ALERT_SELECTOR = (
+    '[role="alert"], [role="alertdialog"], [aria-live="assertive"], '
+    ".alert-danger, .alert-error, .alert"
+)
 
 
 class ExecutionResult:
@@ -136,10 +154,84 @@ async def _condition(condition: Condition, page: Any, variables: Mapping[str, An
         return variables.get(condition.variable) == value
     if condition.kind == "url_equals":
         return page.url == str(value)
+    if condition.kind == "url_template":
+        return match_url_template(page.url, str(value))
     locator = await _resolve_selector(page, condition.selectors or [], variables, actionable=False)
     if condition.kind == "visible":
         return await locator.is_visible()
     return (await locator.inner_text()).strip() == str(value)
+
+
+def _scrub_alert_text(
+    text: str,
+    workflow: Workflow,
+    variables: Mapping[str, Any],
+) -> str:
+    cleaned = " ".join(text.split())
+    if not cleaned:
+        return ""
+    cleaned = SENSITIVE_VALUE_RE.sub("[REDACTED]", cleaned)
+    cleaned = _SENSITIVE_ASSIGN_RE.sub(r"\1=[REDACTED]", cleaned)
+    for param_name in workflow.parameters:
+        if SENSITIVE_KEY_RE.search(param_name):
+            raw_val = variables.get(param_name)
+            if isinstance(raw_val, str) and raw_val:
+                cleaned = cleaned.replace(raw_val, "[REDACTED]")
+    if len(cleaned) > _MAX_ALERT_LENGTH:
+        return cleaned[: _MAX_ALERT_LENGTH - 3] + "..."
+    return cleaned
+
+
+async def _extract_visible_alert(
+    page: Any,
+    workflow: Workflow,
+    variables: Mapping[str, Any],
+) -> str:
+    """Return length-limited, scrubbed text from visible page alerts using generic semantics."""
+    try:
+        locator = page.locator(_ALERT_SELECTOR)
+        count = await locator.count()
+    except Exception:
+        return ""
+    messages: list[str] = []
+    for idx in range(min(count, 5)):
+        try:
+            item = locator.nth(idx)
+            if not await item.is_visible():
+                continue
+            raw = (await item.inner_text()).strip()
+        except Exception:
+            continue
+        if not raw:
+            continue
+        scrubbed = _scrub_alert_text(raw, workflow, variables)
+        if scrubbed and scrubbed not in messages:
+            messages.append(scrubbed)
+    if not messages:
+        return ""
+    joined = "; ".join(messages)
+    if len(joined) > _MAX_ALERT_LENGTH:
+        return joined[: _MAX_ALERT_LENGTH - 3] + "..."
+    return joined
+
+
+async def _already_true(
+    workflow: Workflow, write: Action, page: Any, variables: Mapping[str, Any]
+) -> set[int]:
+    """Identify conditions that hold before the final write, which therefore cannot confirm it."""
+    later = workflow.actions[workflow.actions.index(write) + 1:]
+    candidates = [write.postcondition, *workflow.postconditions]
+    candidates += [item.condition for item in later if item.kind in {"wait", "assert"}]
+    held: set[int] = set()
+    for condition in candidates:
+        if condition is None:
+            continue
+        try:
+            if await _condition(condition, page, variables):
+                held.add(id(condition))
+        except Exception:
+            continue
+    return held
 
 
 async def _wait_condition(condition: Condition, page: Any, variables: Mapping[str, Any], timeout_ms: int) -> None:
@@ -191,6 +283,21 @@ async def execute(
 
     context = page.context
     await context.route("**/*", route_handler)
+    side_effect_actions = [action for action in workflow.actions if action.side_effect]
+    final_side_effect = side_effect_actions[-1] if side_effect_actions else None
+    dispatched_actions: set[str] = set()
+    post_write_condition_satisfied = False
+    # Conditions that cannot prove the write because they were already true when it was dispatched.
+    # After a resumed write the earlier page state is unknown, so only URL evidence counts.
+    held_before_write: set[int] | None = None
+
+    def confirms_write(condition: Condition | None) -> bool:
+        if condition is None:
+            return False
+        if held_before_write is None:
+            return condition.kind == "url_template"
+        return id(condition) not in held_before_write
+
     try:
         index = 0
         positions = {action.id: number for number, action in enumerate(workflow.actions)}
@@ -206,6 +313,9 @@ async def execute(
                     and (not isinstance(unresolved, (set, frozenset)) or action.id not in unresolved)
                 )
                 if is_completed:
+                    dispatched_actions.add(action.id)
+                    if final_side_effect is not None and action.id == final_side_effect.id and confirms_write(action.postcondition):
+                        post_write_condition_satisfied = True
                     events.append({"action_id": action.id, "kind": action.kind, "status": "replay_blocked", "satisfied": True})
                     index += 1
                     continue
@@ -235,12 +345,15 @@ async def execute(
                 index += 1
                 continue
 
+            if final_side_effect is not None and action.id == final_side_effect.id:
+                held_before_write = await _already_true(workflow, action, page, variables)
+
             attempts = 1 + (action.retries if action.kind in _SAFE_RETRIES and not action.side_effect else 0)
             for attempt in range(attempts):
                 try:
                     event = {"action_id": action.id, "kind": action.kind, "status": "started", "attempt": attempt + 1}
                     events.append(event)
-                    await _dispatch_action(action, page, variables, origins, timeout_ms, replay_ledger)
+                    await _dispatch_action(action, page, variables, origins, timeout_ms, replay_ledger, dispatched_actions)
                     break
                 except Exception as exc:
                     if replay_ledger is not None and action.side_effect:
@@ -250,7 +363,7 @@ async def execute(
                             proposal, graph_evidence = await recovery_runtime.propose(workflow, action, str(exc), origin=_origin(page.url))
                             repaired_action = action.model_copy(update={"selectors": proposal.selectors})
                             events.append({"action_id": action.id, "kind": action.kind, "status": "repaired", "evidence_refs": proposal.evidence_refs, "graph_evidence": graph_evidence})
-                            await _dispatch_action(repaired_action, page, variables, origins, timeout_ms, replay_ledger)
+                            await _dispatch_action(repaired_action, page, variables, origins, timeout_ms, replay_ledger, dispatched_actions)
                             action = repaired_action
                             break
                         except Exception as repair_exc:
@@ -259,6 +372,11 @@ async def execute(
                         raise _ExecutionError(f"action {action.id} failed: {exc}") from exc
             done = {"action_id": action.id, "kind": action.kind, "status": "succeeded"}
             events.append(done)
+            if final_side_effect is not None and final_side_effect.id in dispatched_actions:
+                if action.id == final_side_effect.id and confirms_write(action.postcondition):
+                    post_write_condition_satisfied = True
+                elif action.kind in {"wait", "assert"} and action.id != final_side_effect.id and confirms_write(action.condition):
+                    post_write_condition_satisfied = True
             if on_event:
                 callback_result = on_event(done)
                 if isinstance(callback_result, Awaitable):
@@ -271,11 +389,45 @@ async def execute(
             else:
                 index += 1
 
+        postcondition_timeout_ms = min(_DEFAULT_TIMEOUT_MS, _MAX_TIMEOUT_MS)
         for condition in workflow.postconditions:
-            if not await _condition(condition, page, variables):
-                raise _ExecutionError("postcondition failed")
+            await _wait_condition(condition, page, variables, postcondition_timeout_ms)
+        if any(confirms_write(condition) for condition in workflow.postconditions):
+            post_write_condition_satisfied = True
+
+        final_dispatched = final_side_effect is not None and final_side_effect.id in dispatched_actions
+        if workflow.risk == "write" and final_dispatched and not post_write_condition_satisfied:
+            if replay_ledger is not None:
+                replay_ledger.record(final_side_effect, succeeded=False, uncertain=True)
+            alert = await _extract_visible_alert(page, workflow, variables)
+            reason = "write dispatched but not confirmed"
+            if alert:
+                reason = f"{reason}; page alert: {alert}"
+            events.append({"status": "uncertain", "error": reason})
+            return ExecutionResult(
+                "uncertain",
+                {name: variables.get(name) for name in workflow.outputs if name in variables},
+                events,
+                reason,
+            )
+
         return ExecutionResult("succeeded", {name: variables.get(name) for name in workflow.outputs}, events)
     except Exception as exc:
+        final_dispatched = final_side_effect is not None and final_side_effect.id in dispatched_actions
+        if workflow.risk == "write" and final_dispatched:
+            if replay_ledger is not None:
+                replay_ledger.record(final_side_effect, succeeded=False, uncertain=True)
+            alert = await _extract_visible_alert(page, workflow, variables)
+            reason = f"write dispatched but not confirmed: {exc}"
+            if alert:
+                reason = f"{reason}; page alert: {alert}"
+            events.append({"status": "uncertain", "error": reason})
+            return ExecutionResult(
+                "uncertain",
+                {name: variables.get(name) for name in workflow.outputs if name in variables},
+                events,
+                reason,
+            )
         events.append({"status": "failed", "error": str(exc)})
         return ExecutionResult("failed", {name: variables.get(name) for name in workflow.outputs if name in variables}, events, str(exc))
     finally:
@@ -289,9 +441,10 @@ async def _dispatch_action(
     origins: set[str],
     timeout_ms: int,
     replay_ledger: Any | None,
+    dispatched_actions: set[str] | None = None,
 ) -> None:
     """Execute an action, enforce postcondition and origin allowlist, and update ledger."""
-    await asyncio.wait_for(_run_action(action, page, variables, origins, timeout_ms), timeout_ms / 1000)
+    await asyncio.wait_for(_run_action(action, page, variables, origins, timeout_ms, dispatched_actions), timeout_ms / 1000)
     if action.postcondition:
         await _wait_condition(action.postcondition, page, variables, timeout_ms)
     if _origin(page.url) not in origins and page.url != "about:blank":
@@ -300,11 +453,20 @@ async def _dispatch_action(
         replay_ledger.record(action, succeeded=True)
 
 
-async def _run_action(action: Action, page: Any, variables: dict[str, Any], origins: set[str], timeout_ms: int) -> None:
+async def _run_action(
+    action: Action,
+    page: Any,
+    variables: dict[str, Any],
+    origins: set[str],
+    timeout_ms: int,
+    dispatched_actions: set[str] | None = None,
+) -> None:
     if action.kind == "navigate":
         url = str(_resolve(action.url, variables))
         if _origin(url) not in origins:
             raise _ExecutionError("navigation origin is not allowed")
+        if dispatched_actions is not None:
+            dispatched_actions.add(action.id)
         await page.goto(url, timeout=timeout_ms)
         if _origin(page.url) not in origins:
             raise _ExecutionError("navigation redirected to a disallowed origin")
@@ -320,10 +482,16 @@ async def _run_action(action: Action, page: Any, variables: dict[str, Any], orig
             actionable=action.kind in {"click", "fill", "select"}, timeout_ms=timeout_ms,
         )
         if action.kind == "click":
+            if dispatched_actions is not None:
+                dispatched_actions.add(action.id)
             await locator.click(timeout=timeout_ms)
         elif action.kind == "fill":
+            if dispatched_actions is not None:
+                dispatched_actions.add(action.id)
             await locator.fill(str(_resolve(action.value, variables)), timeout=timeout_ms)
         elif action.kind == "select":
+            if dispatched_actions is not None:
+                dispatched_actions.add(action.id)
             await locator.select_option(str(_resolve(action.value, variables)), timeout=timeout_ms)
         elif action.kind == "read_text":
             variables[action.output] = (await locator.inner_text()).strip()

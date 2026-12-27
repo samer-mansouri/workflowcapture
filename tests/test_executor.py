@@ -56,6 +56,9 @@ def _workflow(base: str) -> Workflow:
         "version": "1", "id": "demo", "name": "demo", "objective": "save a name",
         "parameters": {"name": {"type": "string", "required": True, "min_length": 2}},
         "outputs": ["message"], "risk": "write", "review_required": True,
+        "postconditions": [
+            {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "verified"},
+        ],
         "actions": [
             {"id": "go", "kind": "navigate", "url": base},
             {"id": "fill", "kind": "fill", "selectors": [{"kind": "label", "value": "Name"}], "value": "${name}"},
@@ -129,6 +132,9 @@ def test_side_effect_is_not_retried(loopback):
     base, _server_obj = loopback
     workflow = Workflow.model_validate({
         "version": "1", "id": "once", "name": "once", "objective": "test", "risk": "write", "review_required": True,
+        "postconditions": [
+            {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "verified"},
+        ],
         "actions": [{"id": "go", "kind": "navigate", "url": base},
                     {"id": "click", "kind": "click", "selectors": [{"kind": "css", "value": "#save"}], "side_effect": True, "retries": 0}],
     })
@@ -348,6 +354,9 @@ def test_replay_completed_write_skipped_and_satisfies_depends_on(loopback):
     wf = Workflow.model_validate({
         "version": "1", "id": "replay_completed", "name": "replay_completed", "objective": "test",
         "risk": "write", "review_required": True, "outputs": ["status"],
+        "postconditions": [
+            {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "ready"},
+        ],
         "actions": [
             {"id": "go", "kind": "navigate", "url": base},
             {"id": "save", "kind": "click", "selectors": [{"kind": "css", "value": "#save"}], "side_effect": True},
@@ -367,6 +376,216 @@ def test_replay_completed_write_skipped_and_satisfies_depends_on(loopback):
                 await browser.close()
 
     result = asyncio.run(run())
-    assert result.status == "succeeded"
+    # "ready" is also the text before saving, so a resumed run cannot treat it as confirmation.
+    assert result.status == "uncertain"
     assert result.outputs == {"status": "ready"}
+    assert not any(event.get("action_id") == "save" and event.get("status") == "started" for event in result.events)
     assert any(event.get("action_id") == "save" and event.get("status") == "replay_blocked" and event.get("satisfied") is True for event in result.events)
+
+
+def test_workflow_postconditions_wait_up_to_bounded_timeout(loopback, monkeypatch):
+    import workflowcapture.executor as executor_mod
+
+    base, _ = loopback
+    wf = _workflow(base)
+    wf.postconditions = [
+        {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "verified"}
+    ]
+
+    async def run():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            try:
+                return await execute(wf, {"name": "Ada"}, page, allowed_origins={base}, approved=True)
+            finally:
+                await browser.close()
+
+    # #status transitions from 'saved' to 'verified' after 120ms; postcondition must wait and succeed.
+    ok_res = asyncio.run(run())
+    assert ok_res.status == "succeeded"
+
+    # When postcondition never holds, it must fail after the bounded timeout.
+    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 250)
+    wf_fail = _workflow(base)
+    wf_fail.postconditions = [
+        {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "never_arrives"}
+    ]
+
+    async def run_fail():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            try:
+                return await execute(wf_fail, {"name": "Ada"}, page, allowed_origins={base}, approved=True)
+            finally:
+                await browser.close()
+
+    fail_res = asyncio.run(run_fail())
+    assert fail_res.status == "uncertain"
+    assert "write dispatched but not confirmed" in (fail_res.error or "")
+    assert "timed out" in (fail_res.error or "")
+
+    # Read workflow postcondition timeout still returns 'failed'.
+    wf_read_fail = Workflow.model_validate({
+        "version": "1", "id": "read_fail", "name": "read_fail", "objective": "test",
+        "risk": "read", "review_required": False,
+        "postconditions": [{"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "never_arrives"}],
+        "actions": [{"id": "go", "kind": "navigate", "url": base}],
+    })
+
+    async def run_read_fail():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            try:
+                return await execute(wf_read_fail, {}, page, allowed_origins={base})
+            finally:
+                await browser.close()
+
+    read_fail_res = asyncio.run(run_read_fail())
+    assert read_fail_res.status == "failed"
+    assert "timed out" in (read_fail_res.error or "")
+
+
+def test_write_without_postcondition_or_rejected_by_page_returns_uncertain_with_scrubbed_alert(monkeypatch):
+    import workflowcapture.executor as executor_mod
+
+    class _AlertHandler(BaseHTTPRequestHandler):
+        save_calls = 0
+
+        def do_GET(self):  # noqa: N802
+            if self.path.startswith("/created/"):
+                body = b"<!doctype html><html><body><div>Created</div></body></html>"
+            else:
+                body = b"""<!doctype html><html><body>
+                <label for="email">Email</label><input id="email">
+                <label for="pwd">Password</label><input id="pwd">
+                <button id="save" type="button">Save</button>
+                <div id="alert-box" role="alert" style="display:none"></div>
+                <script>
+                save.onclick = () => {
+                  const v = document.getElementById('email').value;
+                  const p = document.getElementById('pwd').value;
+                  if (v === 'reject') {
+                    const box = document.getElementById('alert-box');
+                    box.style.display = 'block';
+                    box.textContent = 'Email rejected; token=secret123 Bearer tok_abc ' + p + ' ' + 'x'.repeat(300);
+                  } else if (v === 'ok') {
+                    setTimeout(() => { history.pushState({}, '', '/created/99?mode=view'); }, 80);
+                  }
+                };
+                </script></body></html>"""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _AlertHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 300)
+
+    try:
+        # 1. Write workflow with NO postcondition must return 'uncertain' with 'write dispatched but not confirmed'.
+        wf_no_post = Workflow.model_validate({
+            "version": "1", "id": "no_post", "name": "no_post", "objective": "write",
+            "risk": "write", "review_required": True,
+            "actions": [
+                {"id": "go", "kind": "navigate", "url": base + "/form"},
+                {"id": "save", "kind": "click", "selectors": [{"kind": "css", "value": "#save"}], "side_effect": True},
+            ],
+        })
+
+        # 2. Write workflow with url_template succeeds when redirected, and returns 'uncertain' + scrubbed alert when staying on form.
+        wf_tpl = Workflow.model_validate({
+            "version": "1", "id": "with_tpl", "name": "with_tpl", "objective": "write",
+            "parameters": {
+                "email": {"type": "string", "required": True},
+                "password": {"type": "string", "required": True},
+            },
+            "risk": "write", "review_required": True,
+            "postconditions": [{"kind": "url_template", "value": f"{base}/created/{{int}}?mode=view"}],
+            "actions": [
+                {"id": "go", "kind": "navigate", "url": base + "/form"},
+                {"id": "fill_email", "kind": "fill", "selectors": [{"kind": "label", "value": "Email"}], "value": "${email}", "side_effect": False},
+                {"id": "fill_pwd", "kind": "fill", "selectors": [{"kind": "label", "value": "Password"}], "value": "${password}", "side_effect": False},
+                {"id": "save", "kind": "click", "selectors": [{"kind": "css", "value": "#save"}], "side_effect": True},
+            ],
+        })
+
+        async def run_all():
+            async with async_playwright() as playwright:
+                browser = await playwright.chromium.launch()
+                try:
+                    p1 = await browser.new_page()
+                    no_post_res = await execute(wf_no_post, {}, p1, allowed_origins={base}, approved=True)
+
+                    # A check that already held on the form proves nothing about the write.
+                    for already_true in (
+                        {"postconditions": [{"kind": "visible", "selectors": [{"kind": "css", "value": "#save"}]}]},
+                        {"actions": [
+                            *wf_no_post.model_dump(exclude_none=True)["actions"],
+                            {"id": "check", "kind": "assert",
+                             "condition": {"kind": "visible", "selectors": [{"kind": "css", "value": "#save"}]}},
+                        ]},
+                    ):
+                        weak = Workflow.model_validate({**wf_no_post.model_dump(exclude_none=True), **already_true})
+                        weak_page = await browser.new_page()
+                        weak_res = await execute(weak, {}, weak_page, allowed_origins={base}, approved=True)
+                        assert weak_res.status == "uncertain", already_true
+                        assert "write dispatched but not confirmed" in (weak_res.error or "")
+
+                    p2 = await browser.new_page()
+                    ok_res = await execute(wf_tpl, {"email": "ok", "password": "MySecretPassword99"}, p2, allowed_origins={base}, approved=True)
+
+                    p3 = await browser.new_page()
+                    ledger = ReplayLedger()
+                    rej_res = await execute(
+                        wf_tpl,
+                        {"email": "reject", "password": "MySecretPassword99"},
+                        p3,
+                        allowed_origins={base},
+                        approved=True,
+                        replay_ledger=ledger,
+                    )
+                    # Attempting replay must not repeat the write.
+                    p4 = await browser.new_page()
+                    replay_res = await execute(
+                        wf_tpl,
+                        {"email": "reject", "password": "MySecretPassword99"},
+                        p4,
+                        allowed_origins={base},
+                        approved=True,
+                        replay_ledger=ledger,
+                    )
+                    return no_post_res, ok_res, rej_res, replay_res
+                finally:
+                    await browser.close()
+
+        no_post_res, ok_res, rej_res, replay_res = asyncio.run(run_all())
+        assert no_post_res.status == "uncertain"
+        assert "write dispatched but not confirmed" in (no_post_res.error or "")
+
+        assert ok_res.status == "succeeded", ok_res.error
+
+        assert rej_res.status == "uncertain"
+        assert "write dispatched but not confirmed" in (rej_res.error or "")
+        assert "Email rejected" in (rej_res.error or "")
+        assert "secret123" not in (rej_res.error or "")
+        assert "tok_abc" not in (rej_res.error or "")
+        assert "MySecretPassword99" not in (rej_res.error or "")
+        alert_part = (rej_res.error or "").split("page alert: ", 1)[1]
+        assert len(alert_part) <= 200
+        assert len([e for e in rej_res.events if e.get("action_id") == "save" and e.get("status") == "started"]) == 1
+
+        assert replay_res.status == "uncertain"
+        assert not any(e.get("action_id") == "save" and e.get("status") == "started" for e in replay_res.events)
+    finally:
+        server.shutdown()
+        thread.join()
