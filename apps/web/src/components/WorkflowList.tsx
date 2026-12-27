@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { formatDate } from '../api'
+import { formatDate, type ErrorCategory } from '../api'
 import type { Workflow } from '../types'
 import { EmptyState } from './EmptyState'
 
@@ -7,12 +7,23 @@ type WorkflowListProps = {
   workflows: Workflow[]
   loading: boolean
   error: string | null
+  errorCategory?: ErrorCategory
   onRetry: () => void
+  onUnauthorized?: () => void
   onSelect: (workflow: Workflow) => void
   onRecord: () => void
 }
 
-export function WorkflowList({ workflows, loading, error, onRetry, onSelect, onRecord }: WorkflowListProps) {
+export function WorkflowList({
+  workflows,
+  loading,
+  error,
+  errorCategory,
+  onRetry,
+  onUnauthorized,
+  onSelect,
+  onRecord,
+}: WorkflowListProps) {
   const latest = useMemo(
     () =>
       Array.from(
@@ -35,28 +46,37 @@ export function WorkflowList({ workflows, loading, error, onRetry, onSelect, onR
           <h1>Workflows</h1>
           <p className="muted">Persisted workflow definitions and their available versions.</p>
         </div>
-        <button className="primary" onClick={onRecord}>
+        <button type="button" className="primary" onClick={onRecord}>
           ＋ New recording
         </button>
       </div>
       {error ? (
         <EmptyState
-          title="Couldn’t load workflows"
+          title={errorCategory === 'unauthorized' ? 'Authentication required' : 'Couldn’t load workflows'}
           text={error}
           action={
-            <button className="secondary" onClick={onRetry}>
-              Try again
-            </button>
+            <div className="button-row centered">
+              <button type="button" className="secondary" onClick={onRetry}>
+                Try again
+              </button>
+              {errorCategory === 'unauthorized' && onUnauthorized && (
+                <button type="button" className="primary" onClick={onUnauthorized}>
+                  Update credentials
+                </button>
+              )}
+            </div>
           }
         />
       ) : loading ? (
-        <div className="loading">Loading workflows…</div>
+        <div className="loading" role="status" aria-live="polite">
+          Loading workflows…
+        </div>
       ) : latest.length === 0 ? (
         <EmptyState
           title="No workflows yet"
           text="Create a validated recording to add the first workflow in this project."
           action={
-            <button className="primary" onClick={onRecord}>
+            <button type="button" className="primary" onClick={onRecord}>
               ＋ New recording
             </button>
           }
@@ -65,12 +85,15 @@ export function WorkflowList({ workflows, loading, error, onRetry, onSelect, onR
         <div className="workflow-grid">
           {latest.map((workflow) => (
             <button
+              type="button"
               className="workflow-card"
               key={`${workflow.id}-${workflow.version}`}
               onClick={() => onSelect(workflow)}
             >
               <div className="card-top">
-                <span className="workflow-icon">↗</span>
+                <span className="workflow-icon" aria-hidden="true">
+                  ↗
+                </span>
                 <span className={workflow.definition.risk === 'write' ? 'badge write' : 'badge'}>
                   {workflow.definition.risk}
                 </span>
