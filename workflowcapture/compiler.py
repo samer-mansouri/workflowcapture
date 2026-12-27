@@ -8,7 +8,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Protocol
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .schema import Workflow
 
@@ -25,21 +25,24 @@ class Compilation:
     usage: dict[str, Any] | None = None
 
 
-class FixtureProvider:
-    """Deterministic provider for tests and offline development."""
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
-    def __init__(self, response: Any):
-        self.response = response
-        self.calls: list[str] = []
 
-    async def complete(self, prompt: str) -> Any:
-        self.calls.append(prompt)
-        response = self.response
-        if callable(response):
-            response = response(prompt)
-        if isinstance(response, Exception):
-            raise response
-        return response
+def _safe_provider_error_code(error_body: bytes) -> str | None:
+    """Return only the API's short, non-sensitive error code field."""
+    try:
+        parsed = json.loads(error_body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    error = parsed.get("error") if isinstance(parsed, Mapping) else None
+    code = error.get("code") if isinstance(error, Mapping) else None
+    if isinstance(code, str) and 1 <= len(code) <= 80 and all(
+        character.isalnum() or character in "_.-" for character in code
+    ):
+        return code
+    return None
 
 
 class OpenAICompatibleProvider:
@@ -52,16 +55,21 @@ class OpenAICompatibleProvider:
         api_key: str | None = None,
         model: str = "gpt-4o-mini",
         timeout: float = 60.0,
+        max_completion_tokens: int = 4096,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key if api_key is not None else os.environ.get("OPENAI_API_KEY", "")
         self.model = model
         self.timeout = timeout
+        if not 1 <= max_completion_tokens <= 16_384:
+            raise ValueError("max_completion_tokens must be between 1 and 16384")
+        self.max_completion_tokens = max_completion_tokens
+        self.usage_records: list[dict[str, Any]] = []
 
     async def complete(self, prompt: str) -> Any:
         body = json.dumps({
             "model": self.model,
-            "temperature": 0,
+            "max_completion_tokens": self.max_completion_tokens,
             "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": _SYSTEM_PROMPT},
@@ -77,14 +85,30 @@ class OpenAICompatibleProvider:
 
         def call() -> Any:
             try:
-                with urlopen(request, timeout=self.timeout) as result:
+                with build_opener(_NoRedirect()).open(request, timeout=self.timeout) as result:
                     return json.loads(result.read().decode("utf-8"))
-            except (HTTPError, URLError) as exc:
-                raise RuntimeError(f"provider request failed: {exc}") from exc
+            except HTTPError as exc:
+                code = _safe_provider_error_code(exc.read())
+                detail = f" with code {code}" if code else ""
+                raise RuntimeError(
+                    f"provider request failed with HTTP {exc.code}{detail}"
+                ) from None
+            except URLError:
+                raise RuntimeError("provider connection failed") from None
 
         response = await asyncio.to_thread(call)
         try:
-            return response["choices"][0]["message"]["content"]
+            choice = response["choices"][0]
+            usage = response.get("usage")
+            if isinstance(usage, Mapping):
+                self.usage_records.append(dict(usage))
+            message = choice["message"]
+            if choice.get("finish_reason") != "stop" or message.get("refusal"):
+                raise ValueError("provider did not complete a workflow response")
+            payload = json.loads(message["content"])
+            if isinstance(payload, dict) and isinstance(usage, Mapping):
+                payload["_usage"] = dict(usage)
+            return payload
         except (KeyError, IndexError, TypeError) as exc:
             raise ValueError("provider response has no assistant content") from exc
 
@@ -294,4 +318,4 @@ Condition: kind (visible, text_equals, url_equals, variable_equals), optional se
 value, variable. Prefer exact text only when known. Decision: explanation and optional
 action_id and evidence."""
 
-__all__ = ["Compilation", "FixtureProvider", "OpenAICompatibleProvider", "PiProvider", "compile_recording"]
+__all__ = ["Compilation", "OpenAICompatibleProvider", "PiProvider", "compile_recording"]
