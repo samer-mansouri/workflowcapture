@@ -20,7 +20,10 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802
         type(self).hits += 1
-        body = b'<button id="save" onclick="fetch(\'/saved\', {method:\'POST\'})">Save</button>'
+        body = (
+            b'<div id="status">ready</div>'
+            b'<button id="save" onclick="fetch(\'/saved\', {method:\'POST\'}).then(() => { document.getElementById(\'status\').textContent = \'saved\'; })">Save</button>'
+        )
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.send_header("Content-Length", str(len(body)))
@@ -47,6 +50,9 @@ def _workflow(base: str) -> dict:
     return {
         "version": "1", "id": "job", "name": "job", "objective": "click",
         "risk": "write", "review_required": True,
+        "postconditions": [
+            {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "saved"},
+        ],
         "actions": [
             {"id": "go", "kind": "navigate", "url": base},
             {"id": "save", "kind": "click", "selectors": [{"kind": "css", "value": "#save"}], "side_effect": True},
@@ -193,6 +199,7 @@ def test_worker_invokes_injectable_recovery_hook_on_failure(tmp_path):
                 "id": "click_missing",
                 "kind": "click",
                 "selectors": [{"kind": "css", "value": "#does-not-exist"}],
+                "side_effect": False,
                 "timeout_ms": 200,
             },
         ],
@@ -383,6 +390,42 @@ def test_worker_wires_per_project_recovery_runtime_record_outcome_and_exceptions
         assert recorded_outcomes[0]["status"] == "succeeded"
         assert recorded_outcomes[0]["workflow_id"] == "recover-in-flight"
         assert "rev1:click_save" in recorded_outcomes[0]["evidence"]
+    finally:
+        server.shutdown()
+        thread.join()
+        store._conn.close()
+
+
+def test_worker_persists_uncertain_when_write_has_no_postcondition(tmp_path):
+    server, thread, base = _server()
+    store = Store(f"sqlite:///{tmp_path / 'jobs.db'}")
+    store.add_project("p", "project", "test-api-key-jobs-4", allowed_origins=[base], allow_private_origins=True)
+    unconfirmed_wf = {
+        "version": "1", "id": "unconfirmed", "name": "unconfirmed", "objective": "click without postcondition",
+        "risk": "write", "review_required": True,
+        "actions": [
+            {"id": "go", "kind": "navigate", "url": base},
+            {"id": "save", "kind": "click", "selectors": [{"kind": "css", "value": "#save"}], "side_effect": True},
+        ],
+    }
+    store.create_workflow("p", "unconfirmed", unconfirmed_wf)
+    job = store.execution("p", "unconfirmed", 1, {}, 30, approved=True)
+    repository = StoreJobRepository(store)
+
+    async def run():
+        async with async_playwright() as playwright:
+            async def browser():
+                return await playwright.chromium.launch()
+            worker = JobWorker(repository, browser)
+            return await worker.run_once()
+
+    try:
+        result = asyncio.run(run())
+        assert result is not None and result.status == "uncertain"
+        assert "write dispatched but not confirmed" in (result.error or "")
+        persisted = store.get_execution("p", job["id"])
+        assert persisted["status"] == "uncertain"
+        assert "write dispatched but not confirmed" in (persisted["error"] or "")
     finally:
         server.shutdown()
         thread.join()

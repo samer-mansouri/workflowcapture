@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import re
+import json
 import time
 import uuid
 from collections.abc import Mapping
@@ -11,12 +11,16 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from .origins import extract_url_origin, validate_allowed_origins
-
-
-_SENSITIVE = re.compile(
-    r"(?:pass(?:word|wd)?|secret|token|csrf|xsrf|auth(?:orization)?|api[_-]?key|credit|card|cvv|ssn)",
-    re.IGNORECASE,
+from .schema import (
+    SENSITIVE_KEY_PATTERN,
+    SENSITIVE_KEY_RE,
+    SENSITIVE_QUERY_KEY_RE,
+    SENSITIVE_VALUE_RE,
+    sanitize_fragment,
 )
+
+_SENSITIVE = SENSITIVE_KEY_RE
+_SENSITIVE_QUERY = SENSITIVE_QUERY_KEY_RE
 _ALLOWED_KINDS = {"navigate", "click", "fill", "select"}
 
 
@@ -126,9 +130,13 @@ class Recorder:
         parsed = urlsplit(url)
         if parsed.username or parsed.password or not self._is_allowed(url):
             return
-        query = urlencode([(key, value) for key, value in parse_qsl(parsed.query, keep_blank_values=True)
-                           if not _SENSITIVE.search(key)])
-        url = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, query, ""))
+        query = urlencode([
+            (key, val)
+            for key, val in parse_qsl(parsed.query, keep_blank_values=True)
+            if not _SENSITIVE_QUERY.search(key) and not SENSITIVE_VALUE_RE.search(val)
+        ])
+        fragment = sanitize_fragment(parsed.fragment)
+        url = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, query, fragment))
         event: dict[str, Any] = {
             "kind": kind,
             "url": url,
@@ -142,7 +150,11 @@ class Recorder:
             event["context"] = context
         if kind == "fill" and self._events:
             previous = self._events[-1]
-            if previous["kind"] == "fill" and previous.get("selectors") == selectors:
+            if (
+                previous["kind"] == "fill"
+                and previous.get("url") == url
+                and previous.get("selectors") == selectors
+            ):
                 self._events[-1] = event
                 return
         self._events.append(event)
@@ -183,35 +195,215 @@ class Recorder:
 _INIT_SCRIPT = r"""
 (() => {
   if (window.__workflowcapture_install) return;
-  const sensitive = /(?:pass(?:word|wd)?|secret|token|csrf|xsrf|auth(?:orization)?|api[_-]?key|credit|card|cvv|ssn)/i;
+  const sensitive = new RegExp(__SENSITIVE_KEY_PATTERN__, 'i');
+  const puaRe = /[\uE000-\uF8FF]|[\uDB80-\uDBFF][\uDC00-\uDFFF]/;
   const cssEscape = (window.CSS && CSS.escape) || (value => String(value).replace(/[^a-zA-Z0-9_-]/g, '\\$&'));
+  const attrEscape = value => String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const collapse = value => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
   const clean = value => typeof value === 'string' && value.length && value.length <= 500 && !sensitive.test(value) ? value : null;
+  const isUnique = sel => {
+    if (!sel || typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false;
+    try {
+      return document.querySelectorAll(sel).length === 1;
+    } catch {
+      return false;
+    }
+  };
+  const cleanAttrSelector = el => {
+    const tag = el.localName;
+    if (!tag) return null;
+    if (el.id && clean(el.id)) {
+      const idSel = '#' + cssEscape(el.id);
+      if (isUnique(idSel)) return idSel;
+    }
+    const nameAttr = el.getAttribute('name');
+    if (nameAttr && clean(nameAttr)) {
+      const nameSel = `${tag}[name="${attrEscape(nameAttr)}"]`;
+      if (isUnique(nameSel)) return nameSel;
+    }
+    for (const attr of Array.from(el.attributes || [])) {
+      if (!attr.name.startsWith('data-') || sensitive.test(attr.name)) continue;
+      const val = clean(attr.value);
+      if (!val || val.length > 120) continue;
+      const dataSel = `${tag}[${attr.name}="${attrEscape(val)}"]`;
+      if (isUnique(dataSel)) return dataSel;
+    }
+    return null;
+  };
   const css = element => {
     if (!(element instanceof Element)) return null;
-    if (element.id && clean(element.id)) return '#' + cssEscape(element.id);
+    if (typeof element.getRootNode === 'function' && element.getRootNode() !== document) return null;
+    const direct = cleanAttrSelector(element);
+    if (direct) return direct;
     const parts = [];
     let current = element;
-    while (current && current.nodeType === 1 && parts.length < 4) {
-      let part = current.localName;
-      if (!part) break;
-      const classes = [...current.classList].filter(x => clean(x)).slice(0, 2);
-      if (classes.length) part += '.' + classes.map(cssEscape).join('.');
+    while (current && current.nodeType === 1 && parts.length < 20) {
+      const local = current.localName;
+      if (!local) break;
+      if (current !== element) {
+        const anchor = cleanAttrSelector(current);
+        if (anchor) {
+          const anchored = [anchor, ...parts].join(' > ');
+          if (isUnique(anchored)) return anchored;
+        }
+      }
+      let part = local;
+      const nameAttr = current.getAttribute('name');
+      if (nameAttr && clean(nameAttr)) {
+        part += `[name="${attrEscape(nameAttr)}"]`;
+      } else {
+        let addedData = false;
+        for (const attr of Array.from(current.attributes || [])) {
+          if (!attr.name.startsWith('data-') || sensitive.test(attr.name)) continue;
+          const val = clean(attr.value);
+          if (val && val.length <= 120) {
+            part += `[${attr.name}="${attrEscape(val)}"]`;
+            addedData = true;
+            break;
+          }
+        }
+        if (!addedData) {
+          const classes = [...current.classList].filter(x => clean(x)).slice(0, 2);
+          if (classes.length) part += '.' + classes.map(cssEscape).join('.');
+        }
+      }
       const parent = current.parentElement;
       if (parent) {
-        const same = [...parent.children].filter(x => x.localName === current.localName);
+        const same = [...parent.children].filter(x => x.localName === local);
         if (same.length > 1) part += `:nth-of-type(${same.indexOf(current) + 1})`;
       }
       parts.unshift(part);
+      const candidate = parts.join(' > ');
+      if (isUnique(candidate)) return candidate;
       current = parent;
     }
-    return parts.join(' > ');
+    return null;
+  };
+  const isHidden = el => {
+    if (!(el instanceof Element)) return false;
+    if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return true;
+    if (typeof getComputedStyle === 'function') {
+      const st = getComputedStyle(el);
+      if (st && (st.display === 'none' || st.visibility === 'hidden' || st.visibility === 'collapse')) return true;
+    }
+    return false;
+  };
+  const parseCssContent = raw => {
+    if (!raw || raw === 'none' || raw === 'normal') return '';
+    const trimmed = raw.trim();
+    const quote = trimmed[0];
+    if ((quote !== '"' && quote !== "'") || trimmed[trimmed.length - 1] !== quote) return null;
+    let out = '';
+    for (let i = 1; i < trimmed.length - 1; i++) {
+      const ch = trimmed[i];
+      if (ch === '\\') {
+        i++;
+        if (i >= trimmed.length - 1) break;
+        if (/[0-9a-fA-F]/.test(trimmed[i])) {
+          let hex = trimmed[i];
+          while (hex.length < 6 && i + 1 < trimmed.length - 1 && /[0-9a-fA-F]/.test(trimmed[i + 1])) {
+            hex += trimmed[++i];
+          }
+          if (i + 1 < trimmed.length - 1 && trimmed[i + 1] === ' ') i++;
+          const cp = parseInt(hex, 16);
+          if (!Number.isNaN(cp)) out += String.fromCodePoint(cp);
+        } else {
+          out += trimmed[i];
+        }
+      } else {
+        out += ch;
+      }
+    }
+    return out;
+  };
+  const pseudoText = (el, pseudo) => {
+    if (typeof getComputedStyle !== 'function') return '';
+    const st = getComputedStyle(el, pseudo);
+    if (!st || st.display === 'none' || st.visibility === 'hidden' || st.visibility === 'collapse') return '';
+    return parseCssContent(st.content);
+  };
+  const computeAccName = (el, visited, allowHidden, isRoot) => {
+    if (!(el instanceof Element)) return '';
+    if (el.shadowRoot) return null;
+    if (!allowHidden && isHidden(el)) return '';
+    if (visited.has(el)) return '';
+    visited.add(el);
+    if (!allowHidden && el.hasAttribute('aria-labelledby')) {
+      const ids = el.getAttribute('aria-labelledby').trim().split(/\s+/).filter(Boolean);
+      const refParts = [];
+      for (const id of ids) {
+        const ref = document.getElementById(id);
+        if (ref) {
+          const part = computeAccName(ref, visited, true, false);
+          if (part === null) return null;
+          if (collapse(part)) refParts.push(collapse(part));
+        }
+      }
+      const joined = collapse(refParts.join(' '));
+      if (joined) return joined;
+    }
+    const ariaLabel = collapse(el.getAttribute('aria-label'));
+    if (ariaLabel) return ariaLabel;
+    const tag = el.localName;
+    if (tag === 'img' || tag === 'area' || (tag === 'input' && (el.getAttribute('type') || '').toLowerCase() === 'image')) {
+      return collapse(el.getAttribute('alt'));
+    }
+    if (tag === 'input') {
+      const t = (el.getAttribute('type') || '').toLowerCase();
+      if (t === 'submit' || t === 'button' || t === 'reset') {
+        const attrVal = el.hasAttribute('value') ? el.getAttribute('value') : el.value;
+        const val = collapse(attrVal);
+        if (val) return val;
+        if (t === 'submit') return 'Submit';
+        if (t === 'reset') return 'Reset';
+        return '';
+      }
+    }
+    if (tag === 'svg') {
+      const titleEl = Array.from(el.children || []).find(c => c.localName === 'title' && !isHidden(c));
+      return titleEl ? collapse(titleEl.textContent) : '';
+    }
+    const before = pseudoText(el, '::before');
+    if (before === null) return null;
+    const after = pseudoText(el, '::after');
+    if (after === null) return null;
+    const chunks = [];
+    for (const node of Array.from(el.childNodes || [])) {
+      if (node.nodeType === 3) {
+        chunks.push(node.nodeValue || '');
+      } else if (node.nodeType === 1) {
+        const childTag = node.localName;
+        if (['script', 'style', 'noscript', 'template'].includes(childTag)) continue;
+        if (childTag === 'slot') return null;
+        const childName = computeAccName(node, visited, allowHidden, false);
+        if (childName === null) return null;
+        if (collapse(childName) && typeof getComputedStyle === 'function' && getComputedStyle(node).display !== 'inline') {
+          chunks.push(' ' + childName + ' ');
+        } else {
+          chunks.push(childName);
+        }
+      }
+    }
+    const rawContent = before + chunks.join('') + after;
+    const fromContent = isRoot ? collapse(rawContent) : rawContent;
+    if (collapse(rawContent)) return fromContent;
+    if (isRoot) {
+      const title = collapse(el.getAttribute('title'));
+      if (title) return title;
+    }
+    return '';
+  };
+  const accessibleName = element => {
+    const name = computeAccName(element, new Set(), false, true);
+    if (!name || puaRe.test(name)) return null;
+    return name;
   };
   const selectors = element => {
     if (!(element instanceof Element)) return [];
     const result = [];
     const add = (kind, value, role) => {
       value = clean(value);
-      if (!value || result.some(x => x.kind === kind && x.value === value)) return;
+      if (!value || result.some(x => x.kind === kind && x.value === value && x.role === role)) return;
       const item = {kind, value};
       if (role) item.role = role;
       result.push(item);
@@ -226,11 +418,17 @@ _INIT_SCRIPT = r"""
         element.closest('[hidden]') || sensitive.test(descriptors)) return [];
     const labelled = element.getAttribute('aria-label');
     const label = labelled || (element.id && document.querySelector(`label[for="${CSS.escape(element.id)}"]`)?.textContent);
-    if (label) add('label', label.trim());
-    const role = element.getAttribute('role') || ({button:'button', a:'link', input: type === 'submit' ? 'button' : 'textbox', textarea:'textbox', select:'combobox'}[tag]);
-    const accessible = labelled || element.textContent?.trim();
-    if (role && accessible && !['input','textarea','select'].includes(tag)) add('role', accessible.trim(), role);
-    if (tag === 'button' || tag === 'a') add('text', element.textContent?.trim());
+    if (label) add('label', collapse(label));
+    const role = element.getAttribute('role') || ({button:'button', a:'link', input: (type === 'submit' || type === 'button') ? 'button' : 'textbox', textarea:'textbox', select:'combobox'}[tag]);
+    const isButtonInput = tag === 'input' && (type === 'submit' || type === 'button');
+    if (role && (!['input', 'textarea', 'select'].includes(tag) || isButtonInput)) {
+      const accessible = accessibleName(element);
+      if (accessible) add('role', accessible, role);
+    }
+    if (tag === 'button' || tag === 'a' || element.getAttribute('role') === 'button') {
+      const txt = typeof element.innerText === 'string' ? element.innerText : element.textContent;
+      add('text', collapse(txt));
+    }
     add('css', css(element));
     return result;
   };
@@ -264,4 +462,4 @@ _INIT_SCRIPT = r"""
   };
   window.__workflowcapture_install();
 })();
-"""
+""".replace("__SENSITIVE_KEY_PATTERN__", json.dumps(SENSITIVE_KEY_PATTERN))

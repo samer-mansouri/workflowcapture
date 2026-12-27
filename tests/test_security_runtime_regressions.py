@@ -371,7 +371,7 @@ def test_sec002_runtime_write_guard_blocks_unapproved_writes_and_allows_narrow_e
                 "review_required": False,
                 "actions": [
                     {"id": "go", "kind": "navigate", "url": f"{base}/sec002"},
-                    {"id": "trigger", "kind": "click", "selectors": [{"kind": "css", "value": "#ws-dyn"}]},
+                    {"id": "trigger", "kind": "click", "selectors": [{"kind": "css", "value": "#ws-dyn"}], "side_effect": False},
                 ],
             })
             async with async_playwright() as pw:
