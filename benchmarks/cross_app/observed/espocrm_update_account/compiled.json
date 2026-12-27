@@ -1,0 +1,339 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "schema_guided": true,
+  "duration_seconds": 8.484,
+  "usage": {
+    "prompt_tokens": 3368,
+    "completion_tokens": 1609,
+    "total_tokens": 4977,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 3368,
+      "completion_tokens": 1609,
+      "total_tokens": 4977,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "update-account-details-ca01",
+    "name": "Update Espo Account Details for CA01",
+    "objective": "Search for an account named 'CrossApp Espo Update CA01 00', edit its details (description, phone, email), and save the changes.",
+    "parameters": {
+      "account_name": {
+        "type": "string",
+        "required": true,
+        "min_length": 1,
+        "max_length": 128
+      },
+      "description": {
+        "type": "string",
+        "required": true,
+        "min_length": 1,
+        "max_length": 512
+      },
+      "phone": {
+        "type": "string",
+        "required": true,
+        "min_length": 1,
+        "max_length": 32
+      },
+      "email": {
+        "type": "string",
+        "required": true,
+        "min_length": 3,
+        "max_length": 128,
+        "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "nav_home",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18682/",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "click_accounts_tab",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Accounts",
+            "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "Accounts"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "fill_search_name",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.row.search-row:nth-of-type(1) > div.form-group.col-lg-7:nth-of-type(1) > div.input-group > input.form-control.text-filter"
+          }
+        ],
+        "value": "${account_name}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "click_search_button",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.form-group.col-lg-7:nth-of-type(1) > div.input-group > div.input-group-btn:nth-of-type(2) > button.btn.btn-default"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 6"
+        ]
+      },
+      {
+        "id": "select_account_record",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "${account_name}",
+            "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "${account_name}"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 7"
+        ]
+      },
+      {
+        "id": "click_edit_button",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Edit",
+            "role": "button"
+          },
+          {
+            "kind": "text",
+            "value": "Edit"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 9"
+        ]
+      },
+      {
+        "id": "fill_description",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.row:nth-of-type(2) > div.cell.col-sm-12 > div.field > textarea.main-element.form-control"
+          }
+        ],
+        "value": "${description}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 10"
+        ]
+      },
+      {
+        "id": "fill_phone",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.input-group.phone-number-block > span.input-group-item.input-group-item-middle:nth-of-type(2) > div.iti.iti--allow-dropdown > input.form-control.phone-number"
+          }
+        ],
+        "value": "${phone}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 11"
+        ]
+      },
+      {
+        "id": "fill_email",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.field > div > div.input-group.email-address-block > input.form-control.email-address"
+          }
+        ],
+        "value": "${email}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 12"
+        ]
+      },
+      {
+        "id": "click_save_button",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Save",
+            "role": "button"
+          },
+          {
+            "kind": "text",
+            "value": "Save"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 13"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [
+      {
+        "kind": "visible",
+        "selectors": [
+          {
+            "kind": "text",
+            "value": "${description}"
+          }
+        ],
+        "value": true
+      }
+    ],
+    "evidence": [
+      "event 2",
+      "event 3",
+      "event 5",
+      "event 6",
+      "event 7",
+      "event 9",
+      "event 10",
+      "event 11",
+      "event 12",
+      "event 13"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "Two navigations to the root URL were recorded (existing_tab then native). The first is from existing context and doesn't affect workflow logic. Only the second navigation (native) is required to initiate the session, matching initial explicit navigation.",
+      "evidence": [
+        "event 1",
+        "event 2"
+      ]
+    },
+    {
+      "explanation": "Clicking the Accounts tab uses an explicit role and text selector, serving as the business navigation to Accounts. The resulting navigation_source is 'ui', which is a side effect of the click\u2014not a separate navigation action.",
+      "evidence": [
+        "event 3",
+        "event 4"
+      ]
+    },
+    {
+      "explanation": "The account name filled in the search field is dynamic and thus parameterized as '${account_name}'."
+    },
+    {
+      "explanation": "Clicking the search button uses the selector from recording; a direct functional click.",
+      "evidence": [
+        "event 6"
+      ]
+    },
+    {
+      "explanation": "The account search result is selected using exact recorded business values (role/text '${account_name}'), parameterized to match the dynamic name. Avoid positional CSS; handled as per requirements.",
+      "evidence": [
+        "event 7"
+      ]
+    },
+    {
+      "explanation": "Edit button click uses role and text selectors ('Edit'), consistent with business intent.",
+      "evidence": [
+        "event 9"
+      ]
+    },
+    {
+      "explanation": "Description, phone, and email fills are all required string parameters, as filled by user. Forms are filled in sequence using selectors from the recording and parameterized values.",
+      "evidence": [
+        "event 10",
+        "event 11",
+        "event 12"
+      ]
+    },
+    {
+      "explanation": "Save button click is a side effect action (writes account changes) and must be marked as requiring write risk and review. No retries attempted on this side effect action.",
+      "evidence": [
+        "event 13"
+      ]
+    },
+    {
+      "explanation": "Postcondition is set to confirm the description is now visible, which directly evidences saved state. This is preferred to url or guessed text assertions.",
+      "evidence": [
+        "event 10"
+      ]
+    }
+  ],
+  "warnings": [],
+  "error": null
+}

@@ -1,0 +1,188 @@
+{
+  "version": "1",
+  "id": "5f53489c-588f-4267-ba70-7763ae9af202",
+  "events": [
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18681/admin/index.php?mainmenu=home&leftmenu=setup&mesg=setupnotcomplete",
+      "timestamp": 1798363660.9727757,
+      "context": {
+        "navigation_source": "existing_tab"
+      }
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18681/societe/list.php",
+      "timestamp": 1798363661.0475566,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18681/societe/list.php",
+      "timestamp": 1798363661.2894132,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "tbody > tr.liste_titre_filter:nth-of-type(1) > td.liste_titre:nth-of-type(2) > input.flat.searchstring"
+        }
+      ],
+      "value": "CrossApp Doli Update CA01 00"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18681/societe/list.php",
+      "timestamp": 1798363661.2903774,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "tr.liste_titre_filter:nth-of-type(1) > td.liste_titre.maxwidthsearch:nth-of-type(1) > div.nowraponall > button.liste_titre.button_search:nth-of-type(1)"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18681/societe/list.php",
+      "timestamp": 1798363661.320481,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18681/societe/list.php",
+      "timestamp": 1798363661.5049148,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "CrossApp Doli Update CA01 00",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "CrossApp Doli Update CA01 00"
+        },
+        {
+          "kind": "css",
+          "value": "tbody > tr.oddeven:nth-of-type(3) > td.tdoverflowmax200:nth-of-type(2) > a.classforajaxtooltip.refurl"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18681/societe/card.php?socid=17&save_lastsearch_values=1",
+      "timestamp": 1798363661.5438032,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18681/societe/card.php?socid=17&save_lastsearch_values=1",
+      "timestamp": 1798363661.6962335,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Modify",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "Modify"
+        },
+        {
+          "kind": "css",
+          "value": "div:nth-of-type(2) > div.fiche > div.tabsAction:nth-of-type(3) > a.butAction:nth-of-type(2)"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18681/societe/card.php?socid=17&action=edit",
+      "timestamp": 1798363661.7436423,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18681/societe/card.php?socid=17&action=edit",
+      "timestamp": 1798363661.9832945,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#address"
+        }
+      ],
+      "value": "101 Demo Update Way"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18681/societe/card.php?socid=17&action=edit",
+      "timestamp": 1798363661.995998,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#zipcode"
+        }
+      ],
+      "value": "91001"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18681/societe/card.php?socid=17&action=edit",
+      "timestamp": 1798363662.014995,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#town"
+        }
+      ],
+      "value": "Demo Update City"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18681/societe/card.php?socid=17&action=edit",
+      "timestamp": 1798363662.0342536,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#phone"
+        }
+      ],
+      "value": "+12025550101"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18681/societe/card.php?socid=17&action=edit",
+      "timestamp": 1798363662.0799298,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#email"
+        }
+      ],
+      "value": "demo.update.ca01@example.test"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18681/societe/card.php?socid=17&action=edit",
+      "timestamp": 1798363662.0811307,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.fiche > form > div.center:nth-of-type(3) > input.button.button-save:nth-of-type(1)"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18681/societe/card.php?id=17",
+      "timestamp": 1798363662.1544151,
+      "context": {
+        "navigation_source": "ui"
+      }
+    }
+  ]
+}

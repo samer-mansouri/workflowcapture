@@ -1,0 +1,192 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "schema_guided": true,
+  "duration_seconds": 5.266,
+  "usage": {
+    "prompt_tokens": 2870,
+    "completion_tokens": 837,
+    "total_tokens": 3707,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2870,
+      "completion_tokens": 837,
+      "total_tokens": 3707,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "accounts-search-and-select",
+    "name": "Accounts Search and Open Record",
+    "objective": "Search for an account by name, then open its detail page.",
+    "parameters": {
+      "name": {
+        "type": "string",
+        "required": true,
+        "min_length": 1,
+        "max_length": 256
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "nav_root",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18682/",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 1"
+        ]
+      },
+      {
+        "id": "click_accounts_tab",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Accounts",
+            "role": "link"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "fill_search_input",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.row.search-row:nth-of-type(1) > div.form-group.col-lg-7:nth-of-type(1) > div.input-group > input.form-control.text-filter"
+          }
+        ],
+        "value": "${name}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "click_search_button",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.form-group.col-lg-7:nth-of-type(1) > div.input-group > div.input-group-btn:nth-of-type(2) > button.btn.btn-default"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 6"
+        ]
+      },
+      {
+        "id": "click_business_record_link",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "${name}",
+            "role": "link"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 7"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [
+      {
+        "kind": "visible",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "${name}",
+            "role": "link"
+          }
+        ]
+      }
+    ],
+    "evidence": [
+      "event 1",
+      "event 3",
+      "event 5",
+      "event 6",
+      "event 7"
+    ],
+    "risk": "read",
+    "review_required": false
+  },
+  "decisions": [
+    {
+      "explanation": "An initial navigation to the application's root URL establishes starting context, based on event 1.",
+      "evidence": [
+        "event 1"
+      ]
+    },
+    {
+      "explanation": "Clicking the 'Accounts' tab is needed to bring the user to the accounts view, according to event 3.",
+      "evidence": [
+        "event 3"
+      ]
+    },
+    {
+      "explanation": "The input value filled into the search box is a business-record name. Parameterized as ${name} to generalize the workflow.",
+      "evidence": [
+        "event 5"
+      ]
+    },
+    {
+      "explanation": "Clicking the search button triggers the accounts search. Used the relevant search button selector from event 6.",
+      "evidence": [
+        "event 6"
+      ]
+    },
+    {
+      "explanation": "Clicking the business link with the exact record name opens the record; role selector with business value is parameterized as ${name}.",
+      "evidence": [
+        "event 7"
+      ]
+    },
+    {
+      "explanation": "Final postcondition requires the business record's name (as link text) to be visible, confirming the detail page was opened."
+    }
+  ],
+  "warnings": [],
+  "error": null
+}
