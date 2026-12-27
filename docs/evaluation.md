@@ -486,3 +486,12 @@ python -m benchmarks.cross_app.harness "${common[@]}" compile
 python -m benchmarks.cross_app.harness "${common[@]}" verify
 python -m benchmarks.cross_app.harness "${common[@]}" summarize
 ```
+
+## Later Reruns With the Runtime Write Guard (`CA05`, `CA06`)
+
+Both reruns used fresh data, new recordings, new compilations, the product compiler (`gpt-4.1`) and zero manual edits. Their artifacts are not committed.
+
+- **`CA05`: 7 / 8 workflows compiled.** `espocrm_lookup_account` failed: the model twice classified the lookup as a read while the safety rule required a write, partly because the record name contained "Update". Verification stopped, so no run totals exist. The compiler now raises the classification to a reviewed write itself when the only doubtful steps are links or filled fields; doubtful buttons, destructive words and injection hints are still rejected.
+- **`CA06`: 8 / 8 compiled (9 attempts, 35,307 tokens) and 35 / 40 runs confirmed.** All 6 application-refused writes returned `uncertain` with no record change, and all invalid or unapproved runs were refused. The five unconfirmed runs are again `espocrm_update_account`, whose inline save does not change the URL.
+
+These are the same eight workflows used to develop the engine, so they are not held-out evidence.
