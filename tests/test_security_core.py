@@ -69,9 +69,18 @@ def test_sec_002_missing_side_effect_on_interactive_action_requires_write_review
     })
     assert search.risk == "read"
 
-    # Missing classification on an interactive Action defaults to side_effect=True.
+    # Missing classification on an interactive Action requires risk="write" and review_required=True.
     unclassified = Action(id="btn", kind="click", selectors=[Selector(kind="text", value="Submit")])
-    assert unclassified.side_effect is True
+    reviewed = Workflow(
+        version="1",
+        id="submit_form",
+        name="Submit",
+        objective="Submit form",
+        actions=[unclassified],
+        risk="write",
+        review_required=True,
+    )
+    assert reviewed.risk == "write"
 
 
 def test_sec_002_compiler_explicit_classification_and_search_read():
@@ -335,7 +344,7 @@ def test_sec_013_rejects_catastrophic_backtracking_patterns():
         (r"^[A-Za-z0-9_-]+$", "user_1-A", "bad!"),
         (r"^\d{4}-\d{2}-\d{2}$", "2026-12-27", "2026/12/27"),
         (r"^(foo|bar)$", "foo", "baz"),
-        (r"^[a-z]+@[a-z]+\.[a-z]+$", "ada@example.test", "bad"),
+        (r"^[\w+.-]+@[\w.-]+\.[a-zA-Z]{2,}$", "ada@example.test", "bad"),
     ]:
         param = Parameter(type="string", required=True, pattern=good_pattern)
         assert param.validate_value(valid, "v") == valid

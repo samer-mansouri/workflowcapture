@@ -175,6 +175,7 @@ def test_extension_content_script_redaction_and_selectors() -> None:
                         "selectors": coalesced[0]["selectors"],
                         "value": "${customer}",
                         "depends_on": ["open_form"],
+                        "side_effect": False,
                     },
                     {
                         "id": "select_tier",
@@ -182,6 +183,7 @@ def test_extension_content_script_redaction_and_selectors() -> None:
                         "selectors": coalesced[1]["selectors"],
                         "value": "B",
                         "depends_on": ["fill_customer"],
+                        "side_effect": False,
                     },
                     {
                         "id": "submit_form",

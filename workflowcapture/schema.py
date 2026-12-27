@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Mapping
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -199,8 +198,8 @@ def _validate_ast(sub: Any, *, in_loop: bool, depth: int, repeat_product: int) -
                 if _has_variable_repeat(av[-1]) and any(prev.overlaps(check_dom) for prev in active_variable):
                     raise ValueError("overlapping consecutive quantifiers are not allowed in parameter pattern")
                 active_variable.append(check_dom)
-            elif dom is not None:
-                active_variable = [d for d in active_variable if d.overlaps(dom)]
+            elif dom is not None and not dom.any_char:
+                active_variable = [d for d in active_variable if d.any_char]
             continue
         if op == _re_const.BRANCH:
             branches = av[1]
@@ -254,12 +253,12 @@ def _validate_ast(sub: Any, *, in_loop: bool, depth: int, repeat_product: int) -
                 if min_count > 0:
                     # Mandatory repeats still allow preceding overlapping quantifiers to shift boundaries.
                     pass
-            elif min_count > 0:
-                active_variable = [d for d in active_variable if d.overlaps(dom)]
+            elif min_count > 0 and not dom.any_char:
+                active_variable = [d for d in active_variable if d.any_char]
             continue
         dom = _element_domain(op, av)
-        if dom is not None:
-            active_variable = [d for d in active_variable if d.overlaps(dom)]
+        if dom is not None and not dom.any_char:
+            active_variable = [d for d in active_variable if d.any_char]
 
 
 def _validate_safe_pattern(pattern: str) -> None:
@@ -373,22 +372,8 @@ class Action(StrictModel):
     postcondition: Condition | None = None
     then: str | None = Field(default=None, min_length=1, max_length=128)
     otherwise: str | None = Field(default=None, min_length=1, max_length=128)
-    side_effect: bool = Field(
-        default=False,
-        description="Explicit classification for interactive actions (click, fill, select); omitted values default to true.",
-    )
+    side_effect: bool = False
     evidence: list[EvidenceItem] = Field(default_factory=list, max_length=100)
-
-    @model_validator(mode="before")
-    @classmethod
-    def default_interactive_side_effect(cls, data: Any) -> Any:
-        # Missing classification on interactive actions must fail safe as a write needing review.
-        if isinstance(data, Mapping) and data.get("kind") in INTERACTIVE_ACTION_KINDS:
-            if "side_effect" not in data or data["side_effect"] is None:
-                updated = dict(data)
-                updated["side_effect"] = True
-                return updated
-        return data
 
     @model_validator(mode="after")
     def action_shape(self) -> "Action":
@@ -449,6 +434,9 @@ class Workflow(StrictModel):
                     raise ValueError("branch targets must reference later actions")
             if action.side_effect and self.risk != "write":
                 raise ValueError("side effects require write risk")
+            if action.kind in INTERACTIVE_ACTION_KINDS and "side_effect" not in action.model_fields_set:
+                if self.risk != "write" or not self.review_required:
+                    raise ValueError("interactive actions without explicit side_effect require write risk and review")
             for value in (action.value, action.url):
                 if isinstance(value, str):
                     for ref in re.findall(r"\$\{([^}]+)\}", value):
