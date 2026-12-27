@@ -460,13 +460,14 @@ def test_sec019_validation_errors_omit_input_and_execution_secrets_are_redacted(
 def test_postgres_security_migration_idle_claim_and_durable_replay():
     import os
     import uuid
-    import psycopg
     import pytest
-    from workflowcapture.api.postgres import PostgresStore, run_migrations
 
     url = os.getenv("WORKFLOWCAPTURE_TEST_POSTGRES_URL")
     if not url:
         pytest.skip("WORKFLOWCAPTURE_TEST_POSTGRES_URL is required")
+
+    import psycopg
+    from workflowcapture.api.postgres import PostgresStore, run_migrations
 
     # 1. Verify legacy PostgreSQL projects table with plaintext api_key is hashed by 006_security_hardening.sql
     schema = f"sec_mig_{uuid.uuid4().hex[:10]}"
