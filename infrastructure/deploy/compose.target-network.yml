@@ -1,0 +1,14 @@
+# Opt-in Compose override attaching only the worker service to an operator-named
+# external Docker network so it can reach containerized target applications.
+# Usage:
+#   WC_TARGET_NETWORK=<network-name> docker compose -f compose.yml -f infrastructure/deploy/compose.target-network.yml up -d
+services:
+  worker:
+    networks:
+      - default
+      - target_app
+
+networks:
+  target_app:
+    name: ${WC_TARGET_NETWORK:?Set WC_TARGET_NETWORK to the external Docker network name}
+    external: true
