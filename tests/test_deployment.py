@@ -157,3 +157,21 @@ def test_nginx_conf_proxies_api_and_serves_spa():
     assert "listen 8080;" in conf
     assert re.search(r"location /v1/\s*\{[^}]*proxy_pass http://api:8000;", conf)
     assert "try_files $uri $uri/ /index.html;" in conf
+
+
+def test_worker_entrypoint_matches_job_worker_signature():
+    import ast
+    import inspect
+
+    from workflowcapture.api.jobs import JobWorker
+
+    tree = ast.parse((ROOT / "infrastructure/deploy/worker.py").read_text(encoding="utf-8"))
+    calls = [
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "JobWorker"
+    ]
+    assert len(calls) == 1
+    accepted = set(inspect.signature(JobWorker.__init__).parameters)
+    assert {keyword.arg for keyword in calls[0].keywords} <= accepted
+    # Approval is recorded per execution and must never be a process-wide switch.
+    assert "approved" not in accepted
