@@ -1,0 +1,263 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "duration_seconds": 8.478,
+  "usage": {
+    "prompt_tokens": 2706,
+    "completion_tokens": 1137,
+    "total_tokens": 3843,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2706,
+      "completion_tokens": 1137,
+      "total_tokens": 3843,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "dolibarr_create_company",
+    "name": "Create Company in Dolibarr",
+    "objective": "Create a new company (third party) record in Dolibarr, filling standard fields: name, address, zipcode, town, phone, email.",
+    "parameters": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "address": {
+        "type": "string",
+        "required": true
+      },
+      "zipcode": {
+        "type": "string",
+        "required": true
+      },
+      "town": {
+        "type": "string",
+        "required": true
+      },
+      "phone": {
+        "type": "string",
+        "required": true
+      },
+      "email": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "navigate_create_company",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "fill_name",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#name"
+          }
+        ],
+        "value": "${name}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "fill_address",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#address"
+          }
+        ],
+        "value": "${address}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 4"
+        ]
+      },
+      {
+        "id": "fill_zipcode",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#zipcode"
+          }
+        ],
+        "value": "${zipcode}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "fill_town",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#town"
+          }
+        ],
+        "value": "${town}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 6"
+        ]
+      },
+      {
+        "id": "fill_phone",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#phone"
+          }
+        ],
+        "value": "${phone}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 7"
+        ]
+      },
+      {
+        "id": "fill_email",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#email"
+          }
+        ],
+        "value": "${email}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 8"
+        ]
+      },
+      {
+        "id": "click_create",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Create third party",
+            "role": "button"
+          },
+          {
+            "kind": "css",
+            "value": "input[name=\"save\"]"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 9"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [
+      {
+        "kind": "url_template",
+        "value": "http://127.0.0.1:18681/societe/card.php?id=*&socid=*"
+      }
+    ],
+    "evidence": [
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: fill",
+      "capture event 4: fill",
+      "capture event 5: fill",
+      "capture event 6: fill",
+      "capture event 7: fill",
+      "capture event 8: fill",
+      "capture event 9: click",
+      "capture event 10: navigate"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "The workflow begins after authentication on Dolibarr and navigates directly to the create third party page. Only this page-load (event 2) is encoded as a navigate action."
+    },
+    {
+      "explanation": "All fill actions for input fields (name, address, zipcode, town, phone, email) use required string parameters, as their values are user-supplied and may change per use. Each fill is marked as non-side-effect (side_effect: false) because they edit form fields locally.",
+      "evidence": [
+        "event 3",
+        "event 4",
+        "event 5",
+        "event 6",
+        "event 7",
+        "event 8"
+      ]
+    },
+    {
+      "explanation": "The 'Create third party' button click is a state-changing operation, marked as side_effect: true and is not retried, as it may create duplicate or conflicting records.",
+      "action_id": "click_create",
+      "evidence": [
+        "event 9"
+      ]
+    },
+    {
+      "explanation": "After the create click, a navigation occurs (event 10), which is treated as confirmation and resulting state only, not as a separate action."
+    },
+    {
+      "explanation": "No outputs are defined because there is no explicit record field read or id extraction on the post-create page. The recording did not include a read action.",
+      "evidence": [
+        "event 10"
+      ]
+    }
+  ],
+  "warnings": [
+    "No outputs are defined because the recording did not include any field read or extraction actions after creation."
+  ],
+  "error": null
+}

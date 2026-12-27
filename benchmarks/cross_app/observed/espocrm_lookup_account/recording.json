@@ -1,0 +1,96 @@
+{
+  "version": "1",
+  "id": "34f4e4b8-f996-40f8-8b92-b35c1a1a02b9",
+  "events": [
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798398864.037595,
+      "context": {
+        "navigation_source": "existing_tab"
+      }
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798398864.0819175,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798398864.5831888,
+      "selectors": [
+        {
+          "kind": "text",
+          "value": "Accounts"
+        },
+        {
+          "kind": "css",
+          "value": "li[data-name=\"Account\"] > a.nav-link"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/#Account",
+      "timestamp": 1798398864.585941,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/#Account",
+      "timestamp": 1798398864.820274,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "input[data-name=\"textFilter\"]"
+        }
+      ],
+      "value": "CrossApp Espo Update CA04 00"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/#Account",
+      "timestamp": 1798398864.8230922,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "button[data-action=\"search\"]"
+        }
+      ]
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/#Account",
+      "timestamp": 1798398864.957338,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "CrossApp Espo Update CA04 00",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "CrossApp Espo Update CA04 00"
+        },
+        {
+          "kind": "css",
+          "value": "td[data-name=\"name\"] > a[data-id=\"6b31637e1e9c75906\"]"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
+      "timestamp": 1798398864.9618313,
+      "context": {
+        "navigation_source": "ui"
+      }
+    }
+  ]
+}

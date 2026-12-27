@@ -1,0 +1,172 @@
+{
+  "version": "1",
+  "id": "7e26a978-8253-4c1f-b70f-2b1501620c6d",
+  "events": [
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798398858.500064,
+      "context": {
+        "navigation_source": "existing_tab"
+      }
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798398858.5413694,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798398859.0447774,
+      "selectors": [
+        {
+          "kind": "text",
+          "value": "Accounts"
+        },
+        {
+          "kind": "css",
+          "value": "li[data-name=\"Account\"] > a.nav-link"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/#Account",
+      "timestamp": 1798398859.050115,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/#Account",
+      "timestamp": 1798398859.2701383,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "input[data-name=\"textFilter\"]"
+        }
+      ],
+      "value": "CrossApp Espo Update CA04 00"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/#Account",
+      "timestamp": 1798398859.2714796,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "button[data-action=\"search\"]"
+        }
+      ]
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/#Account",
+      "timestamp": 1798398859.3877642,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "CrossApp Espo Update CA04 00",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "CrossApp Espo Update CA04 00"
+        },
+        {
+          "kind": "css",
+          "value": "td[data-name=\"name\"] > a[data-id=\"6b31637e1e9c75906\"]"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
+      "timestamp": 1798398859.389037,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
+      "timestamp": 1798398859.7184067,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Edit",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Edit"
+        },
+        {
+          "kind": "css",
+          "value": "button[data-action=\"edit\"]"
+        }
+      ]
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
+      "timestamp": 1798398859.841111,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "textarea[data-name=\"description\"]"
+        }
+      ],
+      "value": "Demo updated account CA04"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
+      "timestamp": 1798398859.8545222,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "input[data-intl-tel-input-id=\"0\"]"
+        }
+      ],
+      "value": "+12025550201"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
+      "timestamp": 1798398859.9048958,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "input.form-control.email-address"
+        }
+      ],
+      "value": "demo.espo.update.ca04@example.test"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
+      "timestamp": 1798398859.9081802,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Save",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Save"
+        },
+        {
+          "kind": "css",
+          "value": "button[data-action=\"save\"]"
+        }
+      ]
+    }
+  ]
+}
