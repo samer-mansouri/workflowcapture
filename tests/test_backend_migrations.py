@@ -30,6 +30,8 @@ def test_old_sqlite_schema_is_migrated_and_existing_execution_gets_default(tmp_p
     reopened = Store(f"sqlite:///{path}")
     assert reopened.get_execution("project", "run-1")["timeout_seconds"] == 300
     assert reopened._execute("SELECT COUNT(*) FROM pragma_table_info('executions') WHERE name='timeout_seconds'").fetchone()[0] == 1
+    assert reopened.list_raw_recordings("project") == []
+    assert reopened.list_execution_events("project", "run-1") == []
     reopened._conn.close()
 
 
