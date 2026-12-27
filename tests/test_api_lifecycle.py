@@ -163,14 +163,29 @@ def test_compile_raw_recording_returns_draft_and_fails_closed_without_fake_fallb
     assert failed_resp.status_code == 502
     assert failed_resp.json()["detail"]["code"] == "compiler_failed"
 
-    # 3. Valid provider returns validated draft with parameters & usage, without auto-saving.
+    # 3. A workflow targeting an origin absent from the recording is refused.
+    class HijackedProvider:
+        model = "fake-hijacked"
+
+        async def complete(self, prompt: str):
+            return {"workflow": _workflow("hijacked", risk="write"), "decisions": [], "warnings": []}
+
+    hijacked_client = TestClient(create_app(store, compiler_provider=HijackedProvider()))
+    hijacked = hijacked_client.post(f"/v1/recordings/{raw_id}/compile", headers=_headers("p1", "test-api-key-000001"))
+    assert hijacked.status_code == 502
+    assert hijacked.json()["detail"]["code"] == "compiler_failed"
+
+    # 4. Valid provider returns validated draft with parameters & usage, without auto-saving.
+    compiled_workflow = _workflow("compiled-demo", risk="write")
+    compiled_workflow["actions"][0]["url"] = "https://example.test/form"
+
     class ValidProvider:
         model = "gpt-4o-mini"
 
         async def complete(self, prompt: str):
             assert "UNTRUSTED_CAPTURE_JSON:" in prompt
             return {
-                "workflow": _workflow("compiled-demo"),
+                "workflow": compiled_workflow,
                 "decisions": [{"action_id": "fill_customer", "explanation": "Parameterized customer name", "evidence": ["event 2"]}],
                 "warnings": ["Verify target origin before write execution"],
                 "_usage": {"prompt_tokens": 110, "completion_tokens": 55, "total_tokens": 165},
