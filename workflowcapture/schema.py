@@ -25,10 +25,11 @@ SENSITIVE_KEY_PATTERN = (
     r"(?<![A-Za-z0-9])o?auth(?:n|z|enticat(?:e|ion)|oriz(?:e|ation)|[_-]?(?:code|token|key|secret|header))?(?![A-Za-z0-9])|"
     r"api[_-]?key|private[_-]?key|cvv|cvc|ssn|totp|bearer|credential|pincode|otpcode|"
     r"cc[_-]?(?:csc|cvv|cvc|num(?:ber)?|exp)|"
-    r"(?<![A-Za-z0-9])session[_ -]?(?:id|token|key)(?![A-Za-z0-9])|"
-    r"(?<![A-Za-z0-9])(?:card[_ -]?(?:num(?:ber)?|no|holder|exp(?:ir(?:y|ation))?|cvv|cvc|csc)|"
-    r"(?:credit|debit|payment)[_ -]?card)(?![A-Za-z0-9])|"
-    r"(?<![A-Za-z0-9])(?:auth(?:orization)?|verification|security|one[_ -]?time|onetime|otp|2fa|cvc|cvv|pin)[_ -]?code(?![A-Za-z0-9])|"
+    r"session[_ -]?(?:id|token|key)(?![A-Za-z0-9])|"
+    r"card[_ -]?(?:num(?:ber)?|holder|exp(?:ir(?:y|ation))?|cvv|cvc|csc)|"
+    r"card[_ -]?no(?![A-Za-z0-9])|(?:credit|debit|payment)[_ -]?card|"
+    r"(?:verification|security|one[_ -]?time|otp|2fa|two[_ -]?factor|cvc|cvv)[_ -]?code(?![A-Za-z0-9])|"
+    r"(?<![A-Za-z0-9])(?:auth(?:orization)?|pin)[_ -]?code(?![A-Za-z0-9])|"
     r"(?<![A-Za-z0-9])(?:pin|otp|sid)(?![A-Za-z0-9]))"
 )
 SENSITIVE_KEY_RE = re.compile(SENSITIVE_KEY_PATTERN, re.IGNORECASE)
@@ -41,20 +42,58 @@ ActionIdRef = Annotated[str, Field(min_length=1, max_length=128)]
 
 _RE2_OPTIONS = re2.Options()
 _RE2_OPTIONS.log_errors = False
+_WORD = r"\p{L}\p{M}\p{N}_"
+
+
+def _unicode_words(pattern: str) -> str:
+    """Rewrite ``\\w`` so accented and non-Latin business text matches, as in Python ``re``."""
+    out: list[str] = []
+    in_class = False
+    index = 0
+    while index < len(pattern):
+        char = pattern[index]
+        if char == "\\" and index + 1 < len(pattern):
+            escaped = pattern[index + 1]
+            index += 2
+            if escaped == "w":
+                out.append(_WORD if in_class else f"[{_WORD}]")
+            elif escaped == "W" and not in_class:
+                out.append(f"[^{_WORD}]")
+            else:
+                out.append(char + escaped)
+            continue
+        if char == "[" and not in_class:
+            in_class = True
+            out.append(char)
+            index += 1
+            # A leading "]" (optionally after "^") is a literal member of the class.
+            if pattern[index:index + 1] == "^":
+                out.append("^")
+                index += 1
+            if pattern[index:index + 1] == "]":
+                out.append("\\]")
+                index += 1
+            continue
+        if char == "]" and in_class:
+            in_class = False
+        out.append(char)
+        index += 1
+    return "".join(out)
 
 
 def _compile_parameter_pattern(pattern: str) -> Any:
     """Compile a parameter regex using RE2 for guaranteed linear-time matching.
 
     RE2 vs Python ``re`` differences:
-    - ``\\d``, ``\\w``, and ``\\s`` (and their negations) match ASCII character classes
-      in RE2 rather than full Unicode categories.
+    - ``\\d`` and ``\\s`` (and their negations) match ASCII character classes in RE2
+      rather than full Unicode categories. ``\\w`` is rewritten to cover Unicode
+      letters, marks and digits; ``\\W`` inside a character class stays ASCII.
     - ``^`` and ``$`` anchor the full input string under ``fullmatch``; RE2 uses ``\\z``
       for end-of-text (rejecting Python's ``\\Z``) and rejects backreferences and
       lookarounds because they are not regular-language constructs.
     """
     try:
-        return re2.compile(pattern, options=_RE2_OPTIONS)
+        return re2.compile(_unicode_words(pattern), options=_RE2_OPTIONS)
     except re2.error as exc:
         raw = exc.args[0] if exc.args else str(exc)
         detail = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
