@@ -10,6 +10,7 @@ import pytest
 from playwright.async_api import async_playwright
 
 from workflowcapture.executor import execute
+from workflowcapture.recovery import RepairProposal, ReplayLedger
 from workflowcapture.schema import Action, Workflow
 
 
@@ -191,3 +192,181 @@ def test_action_waits_for_delayed_semantic_target(loopback):
     result = asyncio.run(run())
     assert result.status == "succeeded"
     assert result.outputs["confirmation"] == "verified"
+
+
+def test_repaired_action_waits_for_postcondition(loopback):
+    base, _ = loopback
+
+    class _FakeRecovery:
+        async def propose(self, wf, action, error, *, origin=None):
+            return (
+                RepairProposal(
+                    action_id=action.id,
+                    selectors=[{"kind": "css", "value": "#save"}],
+                    rationale="Use observed save selector.",
+                    evidence_refs=["ev:save"],
+                ),
+                [{"key": "ev:save"}],
+            )
+
+    async def run(expected_status: str):
+        wf = Workflow.model_validate({
+            "version": "1", "id": "repair_post", "name": "repair_post", "objective": "test",
+            "risk": "read", "review_required": False, "outputs": ["final_status"],
+            "actions": [
+                {"id": "go", "kind": "navigate", "url": base},
+                {
+                    "id": "trigger", "kind": "click", "timeout_ms": 400,
+                    "selectors": [{"kind": "text", "value": "__missing__"}],
+                    "postcondition": {
+                        "kind": "text_equals",
+                        "selectors": [{"kind": "css", "value": "#status"}],
+                        "value": expected_status,
+                    },
+                },
+                {"id": "read", "kind": "read_text", "selectors": [{"kind": "css", "value": "#status"}], "output": "final_status"},
+            ],
+        })
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            try:
+                return await execute(wf, {}, page, allowed_origins={base}, recovery_runtime=_FakeRecovery())
+            finally:
+                await browser.close()
+
+    ok_result = asyncio.run(run("verified"))
+    assert ok_result.status == "succeeded"
+    assert ok_result.outputs == {"final_status": "verified"}
+
+    fail_result = asyncio.run(run("never_appears"))
+    assert fail_result.status == "failed"
+    assert any(event.get("status") == "repair_failed" for event in fail_result.events)
+
+
+def test_repaired_action_enforces_page_origin_allowlist():
+    base = "http://127.0.0.1:18681"
+
+    class _FakeContext:
+        async def route(self, *_args, **_kwargs):
+            pass
+
+        async def unroute(self, *_args, **_kwargs):
+            pass
+
+    class _FakeLocator:
+        def __init__(self, page, selector: str):
+            self._page = page
+            self._selector = selector
+
+        async def count(self) -> int:
+            return 1 if self._selector == "css=#escape" else 0
+
+        async def is_visible(self) -> bool:
+            return True
+
+        async def is_enabled(self) -> bool:
+            return True
+
+        async def click(self, timeout: int = 0) -> None:
+            self._page.url = "https://disallowed.example.test/landing"
+
+    class _FakePage:
+        def __init__(self):
+            self.url = "about:blank"
+            self.context = _FakeContext()
+
+        async def goto(self, url: str, timeout: int = 0) -> None:
+            self.url = url
+
+        def get_by_text(self, value: str, exact: bool = True):
+            return _FakeLocator(self, f"text={value}")
+
+        def locator(self, value: str):
+            return _FakeLocator(self, value)
+
+    class _EscapeRecovery:
+        async def propose(self, wf, action, error, *, origin=None):
+            return (
+                RepairProposal(
+                    action_id=action.id,
+                    selectors=[{"kind": "css", "value": "#escape"}],
+                    rationale="Use escape link.",
+                    evidence_refs=["ev:escape"],
+                ),
+                [{"key": "ev:escape"}],
+            )
+
+    wf = Workflow.model_validate({
+        "version": "1", "id": "repair_origin", "name": "repair_origin", "objective": "test",
+        "risk": "read", "review_required": False,
+        "actions": [
+            {"id": "go", "kind": "navigate", "url": base},
+            {"id": "follow", "kind": "click", "timeout_ms": 200, "selectors": [{"kind": "text", "value": "__missing__"}]},
+        ],
+    })
+
+    result = asyncio.run(execute(wf, {}, _FakePage(), allowed_origins={base}, recovery_runtime=_EscapeRecovery()))
+    assert result.status == "failed"
+    assert any(
+        event.get("status") == "repair_failed" and "origin" in event.get("error", "")
+        for event in result.events
+    )
+
+
+def test_replay_blocked_unresolved_write_returns_uncertain(loopback):
+    base, _ = loopback
+    wf = Workflow.model_validate({
+        "version": "1", "id": "replay_uncertain", "name": "replay_uncertain", "objective": "test",
+        "risk": "write", "review_required": True, "outputs": ["status"],
+        "actions": [
+            {"id": "go", "kind": "navigate", "url": base},
+            {"id": "save", "kind": "click", "selectors": [{"kind": "css", "value": "#save"}], "side_effect": True},
+            {"id": "after", "kind": "read_text", "selectors": [{"kind": "css", "value": "#status"}], "output": "status"},
+        ],
+    })
+    ledger = ReplayLedger()
+    ledger.record(wf.actions[1], succeeded=False, uncertain=True)
+
+    async def run():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            try:
+                return await execute(wf, {}, page, allowed_origins={base}, approved=True, replay_ledger=ledger)
+            finally:
+                await browser.close()
+
+    result = asyncio.run(run())
+    assert result.status == "uncertain"
+    assert result.outputs == {}
+    assert not any(event.get("action_id") == "after" for event in result.events)
+
+
+def test_replay_completed_write_skipped_and_satisfies_depends_on(loopback):
+    base, _ = loopback
+    wf = Workflow.model_validate({
+        "version": "1", "id": "replay_completed", "name": "replay_completed", "objective": "test",
+        "risk": "write", "review_required": True, "outputs": ["status"],
+        "actions": [
+            {"id": "go", "kind": "navigate", "url": base},
+            {"id": "save", "kind": "click", "selectors": [{"kind": "css", "value": "#save"}], "side_effect": True},
+            {"id": "after", "kind": "read_text", "selectors": [{"kind": "css", "value": "#status"}], "output": "status", "depends_on": ["save"]},
+        ],
+    })
+    ledger = ReplayLedger()
+    ledger.record(wf.actions[1], succeeded=True)
+
+    async def run():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            try:
+                return await execute(wf, {}, page, allowed_origins={base}, approved=True, replay_ledger=ledger)
+            finally:
+                await browser.close()
+
+    result = asyncio.run(run())
+    assert result.status == "succeeded"
+    assert result.outputs == {"status": "ready"}
+    assert any(event.get("action_id") == "save" and event.get("status") == "replay_blocked" and event.get("satisfied") is True for event in result.events)
