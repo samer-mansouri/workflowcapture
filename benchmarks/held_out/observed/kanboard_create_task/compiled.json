@@ -1,0 +1,243 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "duration_seconds": 6.658,
+  "usage": {
+    "prompt_tokens": 2597,
+    "completion_tokens": 1167,
+    "total_tokens": 3764,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2597,
+      "completion_tokens": 1167,
+      "total_tokens": 3764,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "kanboard_add_task",
+    "name": "Add Task to Kanboard",
+    "objective": "Add a new task to the Kanboard board via the web UI with user-provided Title, Description, and Original estimate.",
+    "parameters": {
+      "title": {
+        "type": "string",
+        "required": true
+      },
+      "description": {
+        "type": "string",
+        "required": true
+      },
+      "original_estimate": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "navigate_board",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18683/board/1",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "click_add_task",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Add a new task",
+            "role": "link"
+          },
+          {
+            "kind": "css",
+            "value": "th[data-column-id=\"1\"] > div.board-column-expanded.board-column-expanded-header:nth-of-type(2) > div.board-add-icon > a.js-modal-large"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "fill_title",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Title"
+          },
+          {
+            "kind": "css",
+            "value": "#form-title"
+          }
+        ],
+        "value": "${title}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 4"
+        ]
+      },
+      {
+        "id": "fill_description",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Description"
+          },
+          {
+            "kind": "css",
+            "value": "textarea[name=\"description\"]"
+          }
+        ],
+        "value": "${description}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "fill_estimate",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Original estimate"
+          },
+          {
+            "kind": "css",
+            "value": "#form-time_estimated"
+          }
+        ],
+        "value": "${original_estimate}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 6"
+        ]
+      },
+      {
+        "id": "click_save_task",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Save",
+            "role": "button"
+          },
+          {
+            "kind": "text",
+            "value": "Save"
+          },
+          {
+            "kind": "css",
+            "value": "button.btn.btn-blue"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 7"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [],
+    "evidence": [
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: click",
+      "capture event 4: fill",
+      "capture event 5: fill",
+      "capture event 6: fill",
+      "capture event 7: click",
+      "capture event 8: navigate"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "The initial navigate to the board/1 URL is preserved as the explicit starting point for the task creation workflow.",
+      "action_id": "navigate_board",
+      "evidence": [
+        "event 2"
+      ]
+    },
+    {
+      "explanation": "Clicking the 'Add a new task' link opens the task creation form. This is a state-changing action (side_effect: true).",
+      "action_id": "click_add_task",
+      "evidence": [
+        "event 3"
+      ]
+    },
+    {
+      "explanation": "Filling the Title field is parameterized with ${title}. Since it's a form input and does not itself change application state, side_effect is false.",
+      "action_id": "fill_title",
+      "evidence": [
+        "event 4"
+      ]
+    },
+    {
+      "explanation": "Filling the Description field is parameterized with ${description}. It is a read-only form entry, not a direct state change, so side_effect is false.",
+      "action_id": "fill_description",
+      "evidence": [
+        "event 5"
+      ]
+    },
+    {
+      "explanation": "Filling the Original estimate field is parameterized with ${original_estimate}. It's a form fill and not a state change.",
+      "action_id": "fill_estimate",
+      "evidence": [
+        "event 6"
+      ]
+    },
+    {
+      "explanation": "Clicking the Save button may submit or create a task. This is a state-changing action, so side_effect is true and requires review.",
+      "action_id": "click_save_task",
+      "evidence": [
+        "event 7"
+      ]
+    }
+  ],
+  "warnings": [
+    "No field-level read or extraction was recorded after task creation, so no outputs are defined; downstream tasks cannot retrieve new task data from this workflow.",
+    "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL."
+  ],
+  "error": null
+}

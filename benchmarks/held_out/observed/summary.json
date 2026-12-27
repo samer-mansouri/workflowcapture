@@ -1,0 +1,127 @@
+{
+  "application": "Kanboard",
+  "workflows": [
+    {
+      "workflow_id": "kanboard_create_project",
+      "category": "create_project",
+      "spec_risk": "write",
+      "compiled_risk": "write",
+      "recorded_events": 7,
+      "compile_status": "succeeded",
+      "compile_error": null,
+      "compile_attempts": 1,
+      "compile_duration_seconds": 6.414,
+      "compile_total_tokens": 3538,
+      "compile_final_tokens": 3538,
+      "postconditions": [
+        {
+          "kind": "url_template",
+          "value": "http://127.0.0.1:18683/project/*"
+        }
+      ],
+      "has_url_template_postcondition": true,
+      "warnings": [
+        "No field read or output was recorded\u2014the workflow creates a project, but does not return any values."
+      ],
+      "passed_runs": 3,
+      "total_runs": 3,
+      "success_rate": 1.0,
+      "mean_exec_duration_seconds": 0.295,
+      "invalid_rejected_before_browser": true,
+      "unapproved_refused_before_browser": true,
+      "rejected_by_application_passed": true,
+      "unrelated_all_unchanged": true
+    },
+    {
+      "workflow_id": "kanboard_create_task",
+      "category": "create_task",
+      "spec_risk": "write",
+      "compiled_risk": "write",
+      "recorded_events": 8,
+      "compile_status": "succeeded",
+      "compile_error": null,
+      "compile_attempts": 1,
+      "compile_duration_seconds": 6.658,
+      "compile_total_tokens": 3764,
+      "compile_final_tokens": 3764,
+      "postconditions": [],
+      "has_url_template_postcondition": false,
+      "warnings": [
+        "No field-level read or extraction was recorded after task creation, so no outputs are defined; downstream tasks cannot retrieve new task data from this workflow.",
+        "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL."
+      ],
+      "passed_runs": 0,
+      "total_runs": 3,
+      "success_rate": 0.0,
+      "mean_exec_duration_seconds": 0.301,
+      "invalid_rejected_before_browser": true,
+      "unapproved_refused_before_browser": true,
+      "rejected_by_application_passed": true,
+      "unrelated_all_unchanged": true
+    },
+    {
+      "workflow_id": "kanboard_edit_task",
+      "category": "edit_task",
+      "spec_risk": "write",
+      "compiled_risk": "write",
+      "recorded_events": 9,
+      "compile_status": "succeeded",
+      "compile_error": null,
+      "compile_attempts": 1,
+      "compile_duration_seconds": 8.917,
+      "compile_total_tokens": 4027,
+      "compile_final_tokens": 4027,
+      "postconditions": [],
+      "has_url_template_postcondition": false,
+      "warnings": [
+        "No read or output actions were recorded after saving the task; no outputs emitted.",
+        "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL."
+      ],
+      "passed_runs": 0,
+      "total_runs": 3,
+      "success_rate": 0.0,
+      "mean_exec_duration_seconds": 0.349,
+      "invalid_rejected_before_browser": true,
+      "unapproved_refused_before_browser": true,
+      "rejected_by_application_passed": true,
+      "unrelated_all_unchanged": true
+    },
+    {
+      "workflow_id": "kanboard_find_task",
+      "category": "find_task",
+      "spec_risk": "read",
+      "compiled_risk": null,
+      "recorded_events": 6,
+      "compile_status": "failed",
+      "compile_error": "provider output could not be compiled: action 'click_task_link' selector(s) [{'kind': 'role', 'value': '${name}', 'role': 'link'}, {'kind': 'text', 'value': '${name}'}, {'kind': 'css', 'value': 'span.table-list-title > a'}] not recorded in cited capture event [5]; copy exact recorded selectors verbatim from [{'kind': 'role', 'value': 'HeldOut Lookup Task 00', 'role': 'link'}, {'kind': 'text', 'value': 'HeldOut Lookup Task 00'}, {'kind': 'css', 'value': 'span.table-list-title > a'}] (including any icon glyphs in role.value) or use recorded text/css",
+      "compile_attempts": 2,
+      "compile_duration_seconds": 8.821,
+      "compile_total_tokens": 6370,
+      "compile_final_tokens": 3292,
+      "postconditions": [],
+      "has_url_template_postcondition": false,
+      "warnings": [],
+      "passed_runs": 0,
+      "total_runs": 3,
+      "success_rate": 0.0,
+      "mean_exec_duration_seconds": 0.0,
+      "invalid_rejected_before_browser": null,
+      "unapproved_refused_before_browser": null,
+      "rejected_by_application_passed": null,
+      "unrelated_all_unchanged": false
+    }
+  ],
+  "totals": {
+    "workflow_count": 4,
+    "compile_succeeded": 3,
+    "total_compile_attempts": 5,
+    "total_compile_tokens": 17699,
+    "total_final_attempt_tokens": 14621,
+    "total_passed_runs": 3,
+    "total_runs": 12,
+    "overall_success_rate": 0.25,
+    "all_invalid_rejected": false,
+    "all_rejected_by_app_verified": true,
+    "all_unrelated_unchanged": false
+  }
+}
