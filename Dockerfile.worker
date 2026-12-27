@@ -1,0 +1,26 @@
+FROM python:3.11-slim-bookworm@sha256:239247b4474bd06f64928957080b8b3f0e6b889288c1d1c9cbe77ad489628254
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+RUN groupadd --gid 10001 appuser \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
+
+RUN pip install --no-cache-dir playwright==1.55.0 \
+    && python -m playwright install --with-deps chromium \
+    && chmod -R a+rX /ms-playwright
+
+WORKDIR /app
+
+COPY pyproject.toml ./
+COPY workflowcapture ./workflowcapture
+COPY infrastructure ./infrastructure
+
+RUN pip install --no-cache-dir -e '.[postgres]' \
+    && chmod -R a+rX /app
+
+USER 10001:10001
+
+CMD ["python", "infrastructure/deploy/worker.py"]

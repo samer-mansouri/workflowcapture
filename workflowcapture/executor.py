@@ -166,6 +166,8 @@ async def execute(
     approved: bool = False,
     evidence_dir: Path | None = None,
     on_event: Callable[[dict[str, Any]], Any] | None = None,
+    recovery_runtime: Any | None = None,
+    replay_ledger: Any | None = None,
 ) -> ExecutionResult:
     """Execute a validated workflow against a Playwright page."""
     events: list[dict[str, Any]] = []
@@ -195,7 +197,38 @@ async def execute(
         while index < len(workflow.actions):
             action = workflow.actions[index]
             timeout_ms = min(action.timeout_ms or _DEFAULT_TIMEOUT_MS, _MAX_TIMEOUT_MS)
-            if action.depends_on and any(not any(event.get("action_id") == dep and event.get("status") == "succeeded" for event in events) for dep in action.depends_on):
+            if replay_ledger is not None and not replay_ledger.should_dispatch(action):
+                completed = getattr(replay_ledger, "completed_writes", None)
+                unresolved = getattr(replay_ledger, "unresolved_writes", None)
+                is_completed = (
+                    isinstance(completed, (set, frozenset))
+                    and action.id in completed
+                    and (not isinstance(unresolved, (set, frozenset)) or action.id not in unresolved)
+                )
+                if is_completed:
+                    events.append({"action_id": action.id, "kind": action.kind, "status": "replay_blocked", "satisfied": True})
+                    index += 1
+                    continue
+                error = f"action {action.id} has an unresolved write and cannot be replayed"
+                events.append({"action_id": action.id, "kind": action.kind, "status": "replay_blocked", "reason": "unresolved_write"})
+                events.append({"action_id": action.id, "kind": action.kind, "status": "uncertain", "error": error})
+                return ExecutionResult(
+                    "uncertain",
+                    {name: variables.get(name) for name in workflow.outputs if name in variables},
+                    events,
+                    error,
+                )
+            if action.depends_on and any(
+                not any(
+                    event.get("action_id") == dep
+                    and (
+                        event.get("status") == "succeeded"
+                        or (event.get("status") == "replay_blocked" and event.get("satisfied") is True)
+                    )
+                    for event in events
+                )
+                for dep in action.depends_on
+            ):
                 raise _ExecutionError(f"dependencies not satisfied for {action.id}")
             if action.kind not in {"assert", "wait", "branch"} and action.condition and not await _condition(action.condition, page, variables):
                 events.append({"action_id": action.id, "kind": action.kind, "status": "skipped"})
@@ -207,13 +240,21 @@ async def execute(
                 try:
                     event = {"action_id": action.id, "kind": action.kind, "status": "started", "attempt": attempt + 1}
                     events.append(event)
-                    await asyncio.wait_for(_run_action(action, page, variables, origins, timeout_ms), timeout_ms / 1000)
-                    if action.postcondition:
-                        await _wait_condition(action.postcondition, page, variables, timeout_ms)
-                    if _origin(page.url) not in origins and page.url != "about:blank":
-                        raise _ExecutionError("page origin is outside the allowlist")
+                    await _dispatch_action(action, page, variables, origins, timeout_ms, replay_ledger)
                     break
                 except Exception as exc:
+                    if replay_ledger is not None and action.side_effect:
+                        replay_ledger.record(action, succeeded=False, uncertain=True)
+                    if recovery_runtime is not None and not action.side_effect and action.kind in {"click", "fill", "select", "read_text", "extract"}:
+                        try:
+                            proposal, graph_evidence = await recovery_runtime.propose(workflow, action, str(exc), origin=_origin(page.url))
+                            repaired_action = action.model_copy(update={"selectors": proposal.selectors})
+                            events.append({"action_id": action.id, "kind": action.kind, "status": "repaired", "evidence_refs": proposal.evidence_refs, "graph_evidence": graph_evidence})
+                            await _dispatch_action(repaired_action, page, variables, origins, timeout_ms, replay_ledger)
+                            action = repaired_action
+                            break
+                        except Exception as repair_exc:
+                            events.append({"action_id": action.id, "status": "repair_failed", "error": str(repair_exc)})
                     if attempt + 1 == attempts:
                         raise _ExecutionError(f"action {action.id} failed: {exc}") from exc
             done = {"action_id": action.id, "kind": action.kind, "status": "succeeded"}
@@ -239,6 +280,24 @@ async def execute(
         return ExecutionResult("failed", {name: variables.get(name) for name in workflow.outputs if name in variables}, events, str(exc))
     finally:
         await context.unroute("**/*", route_handler)
+
+
+async def _dispatch_action(
+    action: Action,
+    page: Any,
+    variables: dict[str, Any],
+    origins: set[str],
+    timeout_ms: int,
+    replay_ledger: Any | None,
+) -> None:
+    """Execute an action, enforce postcondition and origin allowlist, and update ledger."""
+    await asyncio.wait_for(_run_action(action, page, variables, origins, timeout_ms), timeout_ms / 1000)
+    if action.postcondition:
+        await _wait_condition(action.postcondition, page, variables, timeout_ms)
+    if _origin(page.url) not in origins and page.url != "about:blank":
+        raise _ExecutionError("page origin is outside the allowlist")
+    if replay_ledger is not None:
+        replay_ledger.record(action, succeeded=True)
 
 
 async def _run_action(action: Action, page: Any, variables: dict[str, Any], origins: set[str], timeout_ms: int) -> None:
