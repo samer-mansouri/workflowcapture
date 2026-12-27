@@ -175,6 +175,7 @@ def test_extension_content_script_redaction_and_selectors() -> None:
                         "selectors": coalesced[0]["selectors"],
                         "value": "${customer}",
                         "depends_on": ["open_form"],
+                        "side_effect": False,
                     },
                     {
                         "id": "select_tier",
@@ -182,6 +183,7 @@ def test_extension_content_script_redaction_and_selectors() -> None:
                         "selectors": coalesced[1]["selectors"],
                         "value": "B",
                         "depends_on": ["fill_customer"],
+                        "side_effect": False,
                     },
                     {
                         "id": "submit_form",
@@ -229,19 +231,25 @@ def test_extension_does_not_record_without_host_permission() -> None:
                     sw = context.service_workers[0] if context.service_workers else await context.wait_for_event("serviceworker")
                     page = context.pages[0] if context.pages else await context.new_page()
                     await page.goto(origin)
-                    tab_info = await sw.evaluate(
-                        """async (url) => {
-                            const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-                            const tab = tabs.find(t => t.url === url) || tabs[0];
-                            try {
-                                const res = await chrome.runtime.sendMessage({ type: 'start', url: tab.url, tabId: tab.id });
-                                return { res };
-                            } catch (e) {
-                                return { error: String(e) };
-                            }
-                        }""",
-                        origin,
-                    )
+                    tab_info = None
+                    for _ in range(40):
+                        tab_info = await sw.evaluate(
+                            """async (url) => {
+                                if (!chrome || !chrome.tabs) return null;
+                                const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+                                const tab = tabs.find(t => t.url === url) || tabs[0];
+                                try {
+                                    const res = await chrome.runtime.sendMessage({ type: 'start', url: tab.url, tabId: tab.id });
+                                    return { res };
+                                } catch (e) {
+                                    return { error: String(e) };
+                                }
+                            }""",
+                            origin,
+                        )
+                        if tab_info is not None:
+                            break
+                        await asyncio.sleep(0.05)
                     # Calling chrome.permissions.contains in background refuses start when ungranted.
                     has_perm = await sw.evaluate(
                         f"async () => await chrome.permissions.contains({{ origins: ['{origin}/*'] }})"

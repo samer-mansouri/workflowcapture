@@ -15,10 +15,6 @@ from workflowcapture.api.postgres import PostgresStore
 HEARTBEAT_PATH = Path(os.environ.get("WORKFLOWCAPTURE_WORKER_HEARTBEAT_PATH", "/tmp/worker-heartbeat"))
 
 
-def _truthy(name: str) -> bool:
-    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes"}
-
-
 async def _heartbeat(stop: asyncio.Event, store: PostgresStore, interval: float = 5.0) -> None:
     while not stop.is_set():
         store._conn.execute("SELECT 1").fetchone()
@@ -52,7 +48,6 @@ async def _run() -> int:
         worker = JobWorker(
             StoreJobRepository(store),
             browser_factory,
-            approved=_truthy("WORKFLOWCAPTURE_EXECUTION_APPROVED"),
         )
         await asyncio.gather(
             worker.consume(stop),

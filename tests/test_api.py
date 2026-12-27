@@ -19,12 +19,12 @@ def write_workflow():
 def client():
     db = tempfile.NamedTemporaryFile(suffix=".db")
     store = Store("sqlite:///" + db.name)
-    store.add_project("p1", "Project", "secret-key")
+    store.add_project("p1", "Project", "secret-key-00001")
     return TestClient(create_app(store)), db
 
 
 def auth(client):
-    return {"X-Project-ID": "p1", "Authorization": "Bearer secret-key"}
+    return {"X-Project-ID": "p1", "Authorization": "Bearer secret-key-00001"}
 
 
 def test_ready_openapi_and_authentication():
@@ -70,6 +70,6 @@ def test_write_execution_requires_approval():
 def test_invalid_workflow_and_project_boundary():
     c, db = client()
     assert c.post("/v1/recordings", headers=auth(c), json={"workflow": {"id": "bad"}}).status_code == 422
-    other = {"X-Project-ID": "other", "Authorization": "Bearer secret-key"}
+    other = {"X-Project-ID": "other", "Authorization": "Bearer secret-key-00001"}
     assert c.get("/v1/workflows", headers=other).status_code == 403
     db.close()
