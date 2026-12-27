@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from workflowcapture.compiler import PiProvider, compile_recording
 from workflowcapture.recorder import Recorder
-from workflowcapture.schema import Action, Parameter, Selector, Workflow
+from workflowcapture.schema import SENSITIVE_KEY_RE, Action, Parameter, Selector, Workflow
 
 
 class _FixtureProvider:
@@ -519,3 +519,30 @@ def test_stored_benchmark_workflows_load_cleanly():
     from benchmarks.espocrm.espocrm_benchmark import workflow as espo_workflow
     espo = espo_workflow("http://127.0.0.1:18682")
     assert espo.risk == "write" and espo.review_required is True
+
+
+def test_joined_payment_and_session_names_are_sensitive_but_business_names_are_not():
+    for name in (
+        "creditCardNumber", "billingCardNumber", "debitCardNo", "paymentCardExpiry", "cardholderName",
+        "userSessionId", "emailVerificationCode", "twoFactorCode", "card_number", "#pin_code",
+    ):
+        assert SENSITIVE_KEY_RE.search(name), name
+    for name in (
+        "Country code", "#customer_code", "Session date", "Business card", "Postcard notes",
+        "shipping code", "Author", "card.php", "Cardiology", "Possession",
+    ):
+        assert not SENSITIVE_KEY_RE.search(name), name
+
+
+@pytest.mark.parametrize("pattern, valid, invalid", [
+    (r"^[\w\s]+$", "Caf\u00e9 Zo\u00e9", "bad!"),
+    (r"^\w+$", "\u0634\u0631\u0643\u0629", "a b"),
+    (r"^[^\W]+$", "abc", "a-b"),
+    (r"^[]\w]+$", "]\u00e9", "["),
+    (r"^\\w$", "\\w", "\u00e9"),
+])
+def test_word_class_accepts_unicode_business_text(pattern, valid, invalid):
+    param = Parameter(type="string", required=True, pattern=pattern)
+    assert param.validate_value(valid, "v") == valid
+    with pytest.raises(ValueError):
+        param.validate_value(invalid, "v")
