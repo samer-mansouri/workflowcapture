@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { api, apiMessage } from '../api'
+import { api, errorInfo, parseApiError } from '../api'
 import type { Credentials } from '../types'
 import { ErrorBox } from './EmptyState'
 
 export function ProjectSetup({ onConnect }: { onConnect: (credentials: Credentials) => void }) {
   const [projectId, setProjectId] = useState('')
   const [token, setToken] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ReturnType<typeof errorInfo> | null>(null)
   const [busy, setBusy] = useState(false)
 
   async function submit(event: React.FormEvent) {
@@ -16,46 +16,60 @@ export function ProjectSetup({ onConnect }: { onConnect: (credentials: Credentia
     const next = { projectId: projectId.trim(), token: token.trim() }
     try {
       const response = await api('/v1/workflows', next)
-      const body = await response.json()
-      if (!response.ok) throw new Error(apiMessage(body, response.status))
+      let body: unknown = {}
+      try {
+        body = await response.json()
+      } catch {
+        body = {}
+      }
+      if (!response.ok) throw parseApiError(body, response.status)
       onConnect(next)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not connect')
+      setError(errorInfo(cause, 'Could not connect'))
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <div className="setup">
+    <main className="setup">
       <div className="setup-card">
         <div className="brand large">
-          <span className="brand-mark">W</span>
+          <span className="brand-mark" aria-hidden="true">
+            W
+          </span>
           <span>WorkflowCapture</span>
         </div>
-        <p className="muted">Connect to a project to manage its recorded workflows.</p>
+        <p className="muted">Connect to a project to manage its recorded workflows, executions, and capabilities.</p>
         <form onSubmit={submit}>
           <label>
             Project ID
-            <input required value={projectId} onChange={(e) => setProjectId(e.target.value)} placeholder="p1" />
+            <input
+              required
+              autoComplete="username"
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+              placeholder="p1"
+            />
           </label>
           <label>
             Bearer token
             <input
               required
               type="password"
+              autoComplete="current-password"
               value={token}
               onChange={(e) => setToken(e.target.value)}
               placeholder="API token"
             />
           </label>
-          {error && <ErrorBox text={error} />}
-          <button className="primary full" disabled={busy}>
+          {error && <ErrorBox text={error.message} category={error.category} />}
+          <button type="submit" className="primary full" disabled={busy}>
             {busy ? 'Connecting…' : 'Connect to project'}
           </button>
         </form>
         <p className="hint">Credentials are stored in this browser tab and sent to the configured API origin.</p>
       </div>
-    </div>
+    </main>
   )
 }
