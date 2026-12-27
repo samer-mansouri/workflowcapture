@@ -1,0 +1,177 @@
+{
+  "version": "1",
+  "id": "c1e097d5-7bc9-4193-974d-df950cc6c395",
+  "events": [
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363670.6891177,
+      "context": {
+        "navigation_source": "existing_tab"
+      }
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363670.7284915,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363671.2660224,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Accounts",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "Accounts"
+        },
+        {
+          "kind": "css",
+          "value": "div.navbar-left-container:nth-of-type(1) > ul.nav.navbar-nav > li.not-in-more.tab:nth-of-type(3) > a.nav-link"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363671.268351,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363671.4768627,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.row.search-row:nth-of-type(1) > div.form-group.col-lg-7:nth-of-type(1) > div.input-group > input.form-control.text-filter"
+        }
+      ],
+      "value": "CrossApp Espo Update CA01 00"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363671.4786718,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.form-group.col-lg-7:nth-of-type(1) > div.input-group > div.input-group-btn:nth-of-type(2) > button.btn.btn-default"
+        }
+      ]
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363671.5620966,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "CrossApp Espo Update CA01 00",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "CrossApp Espo Update CA01 00"
+        },
+        {
+          "kind": "css",
+          "value": "tbody > tr.list-row > td.cell:nth-of-type(2) > a.link"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363671.5637834,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363671.8977177,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Edit",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Edit"
+        },
+        {
+          "kind": "css",
+          "value": "div.detail-button-container.button-container:nth-of-type(1) > div.sub-container.clearfix > div.btn-group.actions-btn-group > button.btn.action:nth-of-type(1)"
+        }
+      ]
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363672.0037951,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.row:nth-of-type(2) > div.cell.col-sm-12 > div.field > textarea.main-element.form-control"
+        }
+      ],
+      "value": "Demo updated account CA01"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363672.014731,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.input-group.phone-number-block > span.input-group-item.input-group-item-middle:nth-of-type(2) > div.iti.iti--allow-dropdown > input.form-control.phone-number"
+        }
+      ],
+      "value": "+12025550201"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363672.0604217,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.field > div > div.input-group.email-address-block > input.form-control.email-address"
+        }
+      ],
+      "value": "demo.espo.update.ca01@example.test"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363672.0637407,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Save",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Save"
+        },
+        {
+          "kind": "css",
+          "value": "div.detail-button-container.button-container:nth-of-type(3) > div.sub-container.clearfix > div.btn-group.actions-btn-group > button.btn.action:nth-of-type(1)"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "version": "1",
+  "id": "ac0d8de5-8157-4752-802d-980a12032793",
+  "events": [
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363673.4504328,
+      "context": {
+        "navigation_source": "existing_tab"
+      }
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363673.5088904,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363674.0453703,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Contacts",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "Contacts"
+        },
+        {
+          "kind": "css",
+          "value": "div.navbar-left-container:nth-of-type(1) > ul.nav.navbar-nav > li.not-in-more.tab:nth-of-type(4) > a.nav-link"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363674.047694,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363674.2113376,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Create Contact",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "Create Contact"
+        },
+        {
+          "kind": "css",
+          "value": "div.page-header-row > div.page-header-column-2:nth-of-type(2) > div.header-buttons.btn-group > a.btn.btn-default"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363674.2125897,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363674.370768,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.field > div.row > div.col-sm-5.col-xs-5:nth-of-type(3) > input.form-control"
+        }
+      ],
+      "value": "DemoContact_CA01"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363674.389628,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.field > div > div.input-group.email-address-block > input.form-control.email-address"
+        }
+      ],
+      "value": "demo.contact.ca01@example.test"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363674.4048853,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.input-group.phone-number-block > span.input-group-item.input-group-item-middle:nth-of-type(2) > div.iti.iti--allow-dropdown > input.form-control.phone-number"
+        }
+      ],
+      "value": "+12025550202"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363674.4606817,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.row:nth-of-type(4) > div.cell.col-sm-12 > div.field > textarea.main-element.form-control"
+        }
+      ],
+      "value": "Demo contact creation CA01"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363674.4630911,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Save",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Save"
+        },
+        {
+          "kind": "css",
+          "value": "div.detail-button-container.button-container:nth-of-type(1) > div.sub-container.clearfix > div.btn-group.actions-btn-group > button.btn.action:nth-of-type(1)"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363674.5320845,
+      "context": {
+        "navigation_source": "ui"
+      }
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "version": "1",
+  "id": "b48a06e7-a290-4e44-bfa3-d32de231732d",
+  "events": [
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363667.715089,
+      "context": {
+        "navigation_source": "existing_tab"
+      }
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363667.7756433,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363668.3672504,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Accounts",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "Accounts"
+        },
+        {
+          "kind": "css",
+          "value": "div.navbar-left-container:nth-of-type(1) > ul.nav.navbar-nav > li.not-in-more.tab:nth-of-type(3) > a.nav-link"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363668.368952,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363668.563092,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Create Account",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "Create Account"
+        },
+        {
+          "kind": "css",
+          "value": "div.page-header-row > div.page-header-column-2:nth-of-type(2) > div.header-buttons.btn-group > a.btn.btn-default"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363668.564053,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363668.7783742,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.row:nth-of-type(1) > div.cell.col-sm-6:nth-of-type(1) > div.field > input.main-element.form-control"
+        }
+      ],
+      "value": "CrossApp Espo Create CA01 Demo"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363668.7999625,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.input-group.phone-number-block > span.input-group-item.input-group-item-middle:nth-of-type(2) > div.iti.iti--allow-dropdown > input.form-control.phone-number"
+        }
+      ],
+      "value": "+12025550200"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363668.848165,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.field > div > div.input-group.email-address-block > input.form-control.email-address"
+        }
+      ],
+      "value": "demo.espo.create.ca01@example.test"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363668.946683,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.row:nth-of-type(2) > div.cell.col-sm-12 > div.field > textarea.main-element.form-control"
+        }
+      ],
+      "value": "Demo account creation CA01"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363668.9540527,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Save",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Save"
+        },
+        {
+          "kind": "css",
+          "value": "div.detail-button-container.button-container:nth-of-type(1) > div.sub-container.clearfix > div.btn-group.actions-btn-group > button.btn.action:nth-of-type(1)"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18682/",
+      "timestamp": 1798363669.0361514,
+      "context": {
+        "navigation_source": "ui"
+      }
+    }
+  ]
+}

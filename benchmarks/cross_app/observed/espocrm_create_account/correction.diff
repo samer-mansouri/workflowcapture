@@ -1,0 +1,82 @@
+--- compiled.json
++++ corrected-workflow.json
+@@ -24,6 +24,10 @@
+           "kind": "role",
+           "role": "link",
+           "value": "Accounts"
++        },
++        {
++          "kind": "text",
++          "value": "Accounts"
+         }
+       ],
+       "side_effect": false
+@@ -35,6 +39,10 @@
+           {
+             "kind": "role",
+             "role": "link",
++            "value": "Create Account"
++          },
++          {
++            "kind": "text",
+             "value": "Create Account"
+           }
+         ]
+@@ -60,6 +68,10 @@
+         {
+           "kind": "role",
+           "role": "link",
++          "value": "Create Account"
++        },
++        {
++          "kind": "text",
+           "value": "Create Account"
+         }
+       ],
+@@ -165,6 +177,10 @@
+           "kind": "role",
+           "role": "button",
+           "value": "Save"
++        },
++        {
++          "kind": "text",
++          "value": "Save"
+         }
+       ],
+       "side_effect": true
+@@ -176,7 +192,11 @@
+           {
+             "kind": "role",
+             "role": "button",
+-            "value": "Save"
++            "value": "Edit"
++          },
++          {
++            "kind": "text",
++            "value": "Edit"
+           }
+         ]
+       },
+@@ -235,14 +255,14 @@
+   },
+   "postconditions": [
+     {
+-      "kind": "visible",
+-      "selectors": [
+-        {
+-          "kind": "role",
+-          "role": "button",
+-          "value": "Save"
+-        }
+-      ]
++      "kind": "text_equals",
++      "selectors": [
++        {
++          "kind": "css",
++          "value": "[data-name=\"name\"] div.field"
++        }
++      ],
++      "value": "${account_name}"
+     }
+   ],
+   "preconditions": [],

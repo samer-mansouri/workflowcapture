@@ -1,0 +1,228 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "schema_guided": true,
+  "duration_seconds": 12.702,
+  "usage": {
+    "prompt_tokens": 2909,
+    "completion_tokens": 1010,
+    "total_tokens": 3919,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2768,
+      "completion_tokens": 1022,
+      "total_tokens": 3790,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    },
+    {
+      "prompt_tokens": 2909,
+      "completion_tokens": 1010,
+      "total_tokens": 3919,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "create-product-demo-sensor",
+    "name": "Create Product - CrossApp Demo Sensor CA01",
+    "objective": "Create a new product with specified reference, name, and price in the product management system.",
+    "parameters": {
+      "product_ref": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "product_name": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      },
+      "product_price": {
+        "type": "string",
+        "required": true,
+        "min_length": 1
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "nav_create_product_screen",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "fill_product_ref",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#ref"
+          }
+        ],
+        "value": "${product_ref}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "fill_product_name",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "#label"
+          }
+        ],
+        "value": "${product_name}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 4"
+        ]
+      },
+      {
+        "id": "fill_product_price",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "tbody > tr:nth-of-type(1) > td:nth-of-type(2) > input.maxwidth50"
+          }
+        ],
+        "value": "${product_price}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "submit_product_form",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.fiche > form > div.center:nth-of-type(2) > input.button.button-add:nth-of-type(1)"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 6"
+        ]
+      },
+      {
+        "id": "assert_product_visible",
+        "kind": "assert",
+        "selectors": [
+          {
+            "kind": "text",
+            "value": "${product_name}"
+          }
+        ],
+        "depends_on": [
+          "submit_product_form"
+        ],
+        "retries": 0,
+        "condition": {
+          "kind": "visible",
+          "selectors": [
+            {
+              "kind": "text",
+              "value": "${product_name}"
+            }
+          ]
+        },
+        "side_effect": false,
+        "evidence": [
+          "event 7"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [
+      {
+        "kind": "visible",
+        "selectors": [
+          {
+            "kind": "text",
+            "value": "${product_name}"
+          }
+        ]
+      }
+    ],
+    "evidence": [
+      "event 2: navigation to product creation form",
+      "event 3: fill product reference",
+      "event 4: fill product name",
+      "event 5: fill product price",
+      "event 6: click on add/submit button",
+      "event 7: UI navigation to created product card with name visible"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "Parameterization was inferred for product reference, name, and price based on the filled values in events 3, 4, and 5 by the user."
+    },
+    {
+      "explanation": "The initial navigation in event 1 (admin home) is omitted from the actions because it is only context and not part of this workflow's demonstrated intent."
+    },
+    {
+      "explanation": "Used 'text' selector with parameter for product name in the visible assertion, which is a validated approach for verifying the expected record is shown. This aligns with business verification without binding to a record-specific URL.",
+      "evidence": [
+        "event 7"
+      ]
+    },
+    {
+      "explanation": "Side effect marking is required for fill and click actions that may result in modification to application state (create product form input and submission)."
+    },
+    {
+      "explanation": "Review is required as the actions conducted are write operations that add new records to the system."
+    }
+  ],
+  "warnings": [],
+  "error": null
+}

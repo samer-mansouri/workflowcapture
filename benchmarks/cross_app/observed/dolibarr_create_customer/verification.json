@@ -1,0 +1,215 @@
+{
+  "workflow_id": "dolibarr_create_customer",
+  "app": "dolibarr",
+  "risk": "write",
+  "title": "Dolibarr: Create customer",
+  "correction_used": false,
+  "passed_runs": 5,
+  "total_runs": 5,
+  "success_rate": 1.0,
+  "invalid_input_check": {
+    "status": "failed",
+    "error": "missing required input: name",
+    "rejected_before_browser_activity": true,
+    "duration_seconds": 0.0
+  },
+  "unapproved_write_check": {
+    "applicable": true,
+    "status": "failed",
+    "error": "write workflow requires approval",
+    "refused_before_browser_activity": true,
+    "duration_seconds": 0.0
+  },
+  "runs": [
+    {
+      "run": 1,
+      "inputs": {
+        "name": "CrossApp Doli Create CA02 01",
+        "address": "201 Eval Street",
+        "zipcode": "92001",
+        "town": "Eval Harbor 1",
+        "phone": "+12025550311",
+        "email": "eval.doli.create.ca02.1@example.test"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 16,
+      "duration_seconds": 0.339,
+      "passed": true,
+      "target_key": "CrossApp Doli Create CA02 01",
+      "expected": {
+        "name": "CrossApp Doli Create CA02 01",
+        "address": "201 Eval Street",
+        "zip": "92001",
+        "town": "Eval Harbor 1",
+        "phone": "+12025550311",
+        "email": "eval.doli.create.ca02.1@example.test"
+      },
+      "before": null,
+      "after": {
+        "name": "CrossApp Doli Create CA02 01",
+        "address": "201 Eval Street",
+        "zip": "92001",
+        "town": "Eval Harbor 1",
+        "phone": "+12025550311",
+        "email": "eval.doli.create.ca02.1@example.test"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true
+    },
+    {
+      "run": 2,
+      "inputs": {
+        "name": "CrossApp Doli Create CA02 02",
+        "address": "202 Eval Street",
+        "zipcode": "92002",
+        "town": "Eval Harbor 2",
+        "phone": "+12025550312",
+        "email": "eval.doli.create.ca02.2@example.test"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 16,
+      "duration_seconds": 0.38,
+      "passed": true,
+      "target_key": "CrossApp Doli Create CA02 02",
+      "expected": {
+        "name": "CrossApp Doli Create CA02 02",
+        "address": "202 Eval Street",
+        "zip": "92002",
+        "town": "Eval Harbor 2",
+        "phone": "+12025550312",
+        "email": "eval.doli.create.ca02.2@example.test"
+      },
+      "before": null,
+      "after": {
+        "name": "CrossApp Doli Create CA02 02",
+        "address": "202 Eval Street",
+        "zip": "92002",
+        "town": "Eval Harbor 2",
+        "phone": "+12025550312",
+        "email": "eval.doli.create.ca02.2@example.test"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true
+    },
+    {
+      "run": 3,
+      "inputs": {
+        "name": "CrossApp Doli Create CA02 03",
+        "address": "203 Eval Street",
+        "zipcode": "92003",
+        "town": "Eval Harbor 3",
+        "phone": "+12025550313",
+        "email": "eval.doli.create.ca02.3@example.test"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 16,
+      "duration_seconds": 0.35,
+      "passed": true,
+      "target_key": "CrossApp Doli Create CA02 03",
+      "expected": {
+        "name": "CrossApp Doli Create CA02 03",
+        "address": "203 Eval Street",
+        "zip": "92003",
+        "town": "Eval Harbor 3",
+        "phone": "+12025550313",
+        "email": "eval.doli.create.ca02.3@example.test"
+      },
+      "before": null,
+      "after": {
+        "name": "CrossApp Doli Create CA02 03",
+        "address": "203 Eval Street",
+        "zip": "92003",
+        "town": "Eval Harbor 3",
+        "phone": "+12025550313",
+        "email": "eval.doli.create.ca02.3@example.test"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true
+    },
+    {
+      "run": 4,
+      "inputs": {
+        "name": "CrossApp Doli Create CA02 04",
+        "address": "204 Eval Street",
+        "zipcode": "92004",
+        "town": "Eval Harbor 4",
+        "phone": "+12025550314",
+        "email": "eval.doli.create.ca02.4@example.test"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 16,
+      "duration_seconds": 0.437,
+      "passed": true,
+      "target_key": "CrossApp Doli Create CA02 04",
+      "expected": {
+        "name": "CrossApp Doli Create CA02 04",
+        "address": "204 Eval Street",
+        "zip": "92004",
+        "town": "Eval Harbor 4",
+        "phone": "+12025550314",
+        "email": "eval.doli.create.ca02.4@example.test"
+      },
+      "before": null,
+      "after": {
+        "name": "CrossApp Doli Create CA02 04",
+        "address": "204 Eval Street",
+        "zip": "92004",
+        "town": "Eval Harbor 4",
+        "phone": "+12025550314",
+        "email": "eval.doli.create.ca02.4@example.test"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true
+    },
+    {
+      "run": 5,
+      "inputs": {
+        "name": "CrossApp Doli Create CA02 05",
+        "address": "205 Eval Street",
+        "zipcode": "92005",
+        "town": "Eval Harbor 5",
+        "phone": "+12025550315",
+        "email": "eval.doli.create.ca02.5@example.test"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 16,
+      "duration_seconds": 0.317,
+      "passed": true,
+      "target_key": "CrossApp Doli Create CA02 05",
+      "expected": {
+        "name": "CrossApp Doli Create CA02 05",
+        "address": "205 Eval Street",
+        "zip": "92005",
+        "town": "Eval Harbor 5",
+        "phone": "+12025550315",
+        "email": "eval.doli.create.ca02.5@example.test"
+      },
+      "before": null,
+      "after": {
+        "name": "CrossApp Doli Create CA02 05",
+        "address": "205 Eval Street",
+        "zip": "92005",
+        "town": "Eval Harbor 5",
+        "phone": "+12025550315",
+        "email": "eval.doli.create.ca02.5@example.test"
+      },
+      "changed": true,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true
+    }
+  ]
+}

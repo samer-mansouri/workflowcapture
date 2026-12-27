@@ -1,0 +1,100 @@
+--- compiled.json
++++ corrected-workflow.json
+@@ -23,6 +23,10 @@
+         {
+           "kind": "role",
+           "role": "link",
++          "value": "Accounts"
++        },
++        {
++          "kind": "text",
+           "value": "Accounts"
+         }
+       ],
+@@ -74,6 +78,55 @@
+           "kind": "role",
+           "role": "link",
+           "value": "${name}"
++        },
++        {
++          "kind": "text",
++          "value": "${name}"
++        }
++      ],
++      "side_effect": false
++    },
++    {
++      "condition": {
++        "kind": "visible",
++        "selectors": [
++          {
++            "kind": "role",
++            "role": "button",
++            "value": "Edit"
++          },
++          {
++            "kind": "text",
++            "value": "Edit"
++          }
++        ]
++      },
++      "depends_on": [
++        "click_business_record_link"
++      ],
++      "evidence": [
++        "event 7"
++      ],
++      "id": "wait_account_view",
++      "kind": "wait",
++      "retries": 0,
++      "side_effect": false
++    },
++    {
++      "depends_on": [
++        "wait_account_view"
++      ],
++      "evidence": [
++        "event 7"
++      ],
++      "id": "read_account_name",
++      "kind": "read_text",
++      "output": "account_name",
++      "retries": 0,
++      "selectors": [
++        {
++          "kind": "css",
++          "value": "[data-name=\"name\"] div.field"
+         }
+       ],
+       "side_effect": false
+@@ -89,7 +142,9 @@
+   "id": "accounts-search-and-select",
+   "name": "Accounts Search and Open Record",
+   "objective": "Search for an account by name, then open its detail page.",
+-  "outputs": [],
++  "outputs": [
++    "account_name"
++  ],
+   "parameters": {
+     "name": {
+       "max_length": 256,
+@@ -100,14 +155,14 @@
+   },
+   "postconditions": [
+     {
+-      "kind": "visible",
++      "kind": "text_equals",
+       "selectors": [
+         {
+-          "kind": "role",
+-          "role": "link",
+-          "value": "${name}"
++          "kind": "css",
++          "value": "[data-name=\"name\"] div.field"
+         }
+-      ]
++      ],
++      "value": "${name}"
+     }
+   ],
+   "preconditions": [],
