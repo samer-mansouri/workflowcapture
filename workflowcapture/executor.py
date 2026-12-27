@@ -143,6 +143,16 @@ def _allowed_origins(values: set[str], *, allow_private_origins: bool = False) -
     return validate_allowed_origins(values, allow_private_origins=allow_private_origins)
 
 
+def _is_main_frame_navigation(request: Any) -> bool:
+    """Blocked images, scripts, and embedded frames are aborted without failing the whole run."""
+    if not getattr(request, "is_navigation_request", lambda: False)():
+        return False
+    try:
+        return request.frame.parent_frame is None
+    except Exception:
+        return True  # The frame of a brand-new page is not available yet; treat it as top level.
+
+
 async def _check_destination_allowed(
     url: str,
     origins: set[str],
@@ -379,14 +389,14 @@ async def execute(
         url = req.url
         origin = _origin(url)
         if not origin or origin not in origins:
-            if getattr(req, "is_navigation_request", lambda: False)() or getattr(req, "redirected_from", None) is not None:
+            if _is_main_frame_navigation(req):
                 _record_blocked_nav("navigation redirected to a disallowed origin")
             await route.abort()
             return
         if not allow_private_origins:
             hostname = urlsplit(url).hostname or ""
             if await asyncio.to_thread(is_private_or_local_host, hostname):
-                if getattr(req, "is_navigation_request", lambda: False)() or getattr(req, "redirected_from", None) is not None:
+                if _is_main_frame_navigation(req):
                     _record_blocked_nav("destination targets a blocked private or local address")
                 await route.abort()
                 return
@@ -441,8 +451,11 @@ async def execute(
         target = urljoin(str(getattr(response, "url", "") or ""), location.strip())
         target_origin = _origin(target)
         if not target_origin or target_origin not in origins:
-            _record_blocked_nav("navigation redirected to a disallowed or userinfo origin")
-            return
+            if _is_main_frame_navigation(getattr(response, "request", None)):
+                _record_blocked_nav("navigation redirected to a disallowed or userinfo origin")
+                return
+        # Playwright cannot intercept redirected sub-requests, so a redirect to a private
+        # address is detected here and fails the run even when it is not a page navigation.
         if not allow_private_origins:
             hostname = urlsplit(target).hostname or ""
             if is_private_or_local_host(hostname):
@@ -579,9 +592,9 @@ async def execute(
                     )
                     break
                 except Exception as exc:
-                    _check_guard_errors()
                     if replay_ledger is not None and action.side_effect:
                         replay_ledger.record(action, succeeded=False, uncertain=True)
+                    _check_guard_errors()
                     if recovery_runtime is not None and not action.side_effect and action.kind in {"click", "fill", "select", "read_text", "extract"}:
                         try:
                             proposal, graph_evidence = await recovery_runtime.propose(workflow, action, str(exc), origin=_origin(page.url))
@@ -678,7 +691,10 @@ async def execute(
 
         return ExecutionResult("succeeded", {name: variables.get(name) for name in workflow.outputs}, events)
     except Exception as exc:
-        if unapproved_write_error or navigation_blocked_error:
+        write_may_have_happened = (
+            approved and final_side_effect is not None and final_side_effect.id in dispatched_actions
+        )
+        if (unapproved_write_error or navigation_blocked_error) and not write_may_have_happened:
             message = unapproved_write_error or navigation_blocked_error or str(exc)
             events.append({"status": "failed", "error": message})
             return ExecutionResult("failed", {name: variables.get(name) for name in workflow.outputs if name in variables}, events, message)

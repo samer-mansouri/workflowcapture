@@ -142,7 +142,7 @@ async def verify(args: argparse.Namespace) -> dict[str, Any]:
                  "account_url": f"{base}/#Account/view/{record_id}",
                  "description": expected["description"], "phone": expected["phoneNumber"],
                  "email": expected["emailAddress"]},
-                page, allowed_origins={base}, approved=args.approved,
+                page, allowed_origins={base}, allow_private_origins=True, approved=args.approved,
                 evidence_dir=args.evidence_dir,
             )
             await context.close()
