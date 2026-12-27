@@ -173,6 +173,9 @@ describe('Recording lifecycle', () => {
     })
     await flush()
 
+    // The pasted original can contain secrets, so it must not stay on screen after import.
+    expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe('')
+
     expect(container.textContent).toContain('Redacted event preview')
     expect(container.textContent).toContain('Redacted / empty')
 

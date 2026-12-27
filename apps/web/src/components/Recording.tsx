@@ -96,6 +96,7 @@ export function Recording({ credentials, onSaved, onUnauthorized }: RecordingPro
 
   async function submitImport(event: React.FormEvent) {
     event.preventDefault()
+    const form = event.currentTarget as HTMLFormElement
     setImportError(null)
     let payload: { name?: string; recording: RawRecordingPayload }
     try {
@@ -118,6 +119,10 @@ export function Recording({ credentials, onSaved, onUnauthorized }: RecordingPro
           recording: payload.recording,
         }),
       })
+      // The pasted original may hold secrets; keep only the server-redacted copy on screen.
+      setJsonInput('')
+      setNameInput('')
+      form.reset()
       setSelectedRaw(created)
       setCompiled(null)
       setDraft(null)
