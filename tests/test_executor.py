@@ -216,7 +216,7 @@ def test_repaired_action_waits_for_postcondition(loopback):
             "actions": [
                 {"id": "go", "kind": "navigate", "url": base},
                 {
-                    "id": "trigger", "kind": "click", "timeout_ms": 400,
+                    "id": "trigger", "kind": "click", "timeout_ms": 400, "side_effect": False,
                     "selectors": [{"kind": "text", "value": "__missing__"}],
                     "postcondition": {
                         "kind": "text_equals",
@@ -302,7 +302,7 @@ def test_repaired_action_enforces_page_origin_allowlist():
         "risk": "read", "review_required": False,
         "actions": [
             {"id": "go", "kind": "navigate", "url": base},
-            {"id": "follow", "kind": "click", "timeout_ms": 200, "selectors": [{"kind": "text", "value": "__missing__"}]},
+            {"id": "follow", "kind": "click", "timeout_ms": 200, "side_effect": False, "selectors": [{"kind": "text", "value": "__missing__"}]},
         ],
     })
 

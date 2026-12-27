@@ -193,6 +193,7 @@ def test_worker_invokes_injectable_recovery_hook_on_failure(tmp_path):
                 "id": "click_missing",
                 "kind": "click",
                 "selectors": [{"kind": "css", "value": "#does-not-exist"}],
+                "side_effect": False,
                 "timeout_ms": 200,
             },
         ],
