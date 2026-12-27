@@ -153,17 +153,18 @@ def test_evaluate_reports_recall_precision_rank_outcomes_and_isolation():
         "risk": "read", "review_required": False, "evidence": ["ev:a"],
         "actions": [
             {"id": "open_list", "kind": "navigate", "url": f"{DOLI_APPLICATION}/list.php", "evidence": ["ev:1"]},
-            {"id": "fill_search", "kind": "fill", "selectors": [{"kind": "css", "value": "#q"}], "value": "x", "evidence": ["ev:2"]},
-            {"id": "submit_search", "kind": "click", "selectors": [{"kind": "text", "value": "Search"}], "evidence": ["ev:3"]},
+            {"id": "fill_search", "kind": "fill", "selectors": [{"kind": "css", "value": "#q"}], "value": "x", "side_effect": False, "evidence": ["ev:2"]},
+            {"id": "submit_search", "kind": "click", "selectors": [{"kind": "text", "value": "Search"}], "side_effect": False, "evidence": ["ev:3"]},
         ],
     })
     wf_b = Workflow.model_validate({
         "version": "1", "id": "wf_b", "name": "EspoCRM test workflow",
         "objective": "Open account", "parameters": {}, "outputs": [],
-        "risk": "read", "review_required": False, "evidence": ["ev:b"],
+        "risk": "write", "review_required": True, "evidence": ["ev:b"],
         "actions": [
             {"id": "open_home", "kind": "navigate", "url": f"{ESPO_APPLICATION}/", "evidence": ["ev:4"]},
-            {"id": "click_save", "kind": "click", "selectors": [{"kind": "text", "value": "Save"}], "evidence": ["ev:5"]},
+            {"id": "edit_account", "kind": "click", "selectors": [{"kind": "text", "value": "Edit"}], "side_effect": False, "evidence": ["ev:5"]},
+            {"id": "click_save", "kind": "click", "selectors": [{"kind": "text", "value": "Save"}], "side_effect": True, "evidence": ["ev:6"]},
         ],
     })
     corpus = [
@@ -174,8 +175,6 @@ def test_evaluate_reports_recall_precision_rank_outcomes_and_isolation():
     _, rows_b = capability_rows(wf_b, "proj-a")
     key_a = {r["action_id"]: r["key"] for r in rows_a}
     key_b = {r["action_id"]: r["key"] for r in rows_b}
-    # When two actions tie on graph score, the lexicographically larger key sorts second.
-    first_b, second_b = sorted(["open_home", "click_save"], key=lambda act: key_b[act])
 
     plan = [
         {
@@ -186,9 +185,9 @@ def test_evaluate_reports_recall_precision_rank_outcomes_and_isolation():
         },
         {
             "id": "q_loss", "application": ESPO_APPLICATION, "query": "save account",
-            "expected": [("wf_b", second_b)],
-            "expected_keys": [key_b[second_b]],
-            "expected_actions": [second_b],
+            "expected": [("wf_b", "click_save")],
+            "expected_keys": [key_b["click_save"]],
+            "expected_actions": ["click_save"],
         },
     ]
 
@@ -202,8 +201,9 @@ def test_evaluate_reports_recall_precision_rank_outcomes_and_isolation():
                     {"payload": {"key": key_a["submit_search"]}, "score": 0.4},
                 ][:limit]
             return [
-                {"payload": {"key": key_b[second_b]}, "score": 0.8},
-                {"payload": {"key": key_b[first_b]}, "score": 0.6},
+                {"payload": {"key": key_b["edit_account"]}, "score": 0.8},
+                {"payload": {"key": key_b["click_save"]}, "score": 0.6},
+                {"payload": {"key": key_b["open_home"]}, "score": 0.5},
             ][:limit]
 
     class FakeGraph:
@@ -231,13 +231,17 @@ def test_evaluate_reports_recall_precision_rank_outcomes_and_isolation():
                      "origin": DOLI_APPLICATION, "project": project, "depth": 1,
                      "seed_keys": [key_a["fill_search"]], "references": ["ev:1"], "selectors": []},
                 ]
+            # Depth-1 prerequisite open_home (0.8/1.05 = 0.7619) outranks expected click_save (0.6).
             return [
-                {"key": key_b[first_b], "action": first_b, "description": "first",
+                {"key": key_b["edit_account"], "action": "edit_account", "description": "edit",
                  "origin": ESPO_APPLICATION, "project": project, "depth": 0,
-                 "seed_keys": [key_b[second_b]], "references": ["ev:4"], "selectors": []},
-                {"key": key_b[second_b], "action": second_b, "description": "second",
+                 "seed_keys": [key_b["edit_account"]], "references": ["ev:5"], "selectors": []},
+                {"key": key_b["open_home"], "action": "open_home", "description": "open",
+                 "origin": ESPO_APPLICATION, "project": project, "depth": 1,
+                 "seed_keys": [key_b["edit_account"]], "references": ["ev:4"], "selectors": []},
+                {"key": key_b["click_save"], "action": "click_save", "description": "save",
                  "origin": ESPO_APPLICATION, "project": project, "depth": 0,
-                 "seed_keys": [key_b[second_b]], "references": ["ev:5"], "selectors": []},
+                 "seed_keys": [key_b["click_save"]], "references": ["ev:6"], "selectors": []},
             ]
 
         def evidence(self, project, seeds, limit=8, traversal_depth=2):
@@ -251,7 +255,7 @@ def test_evaluate_reports_recall_precision_rank_outcomes_and_isolation():
     graph = FakeGraph()
     report = evaluate(
         FakeRetrieval(graph, FakeVectors()), graph, "proj-a", "proj-isolated",
-        corpus, plan, query_plan_sha256="a" * 64, limit=2, traversal_depth=2,
+        corpus, plan, query_plan_sha256="a" * 64, limit=3, traversal_depth=2,
     )
     assert report["recall_wins"] == 1
     assert report["recall_losses"] == 0
@@ -260,7 +264,7 @@ def test_evaluate_reports_recall_precision_rank_outcomes_and_isolation():
     assert report["queries"][0]["recall_outcome"] == "win"
     assert report["queries"][1]["rank_outcome"] == "loss"
     assert report["queries"][1]["expected_ranks"] == [
-        {"key": key_b[second_b], "action": second_b, "vector_rank": 1, "graph_rank": 2}
+        {"key": key_b["click_save"], "action": "click_save", "vector_rank": 2, "graph_rank": 3}
     ]
     assert report["isolation_check"]["doli_graph_count"] == 0
     assert report["isolation_check"]["populated_second_project_espo_graph_count"] == 0

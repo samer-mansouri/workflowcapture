@@ -138,4 +138,114 @@ describe('WorkflowDetail approval', () => {
     const body = JSON.parse(String((posts[0][1] as RequestInit).body))
     expect(body.approved).toBe(false)
   })
+
+  it('requires explicit confirmation when review_required is true even on read risk', async () => {
+    const reviewRead = makeWorkflow('read')
+    reviewRead.definition.review_required = true
+    const { fetchMock } = await renderDetail(reviewRead)
+
+    act(() => findButton('Run workflow').click())
+    await flush()
+
+    expect(postCalls(fetchMock)).toHaveLength(0)
+    expect(container?.querySelector('[role="alertdialog"]')).not.toBeNull()
+
+    act(() => findButton('Approve and run').click())
+    await flush()
+
+    const posts = postCalls(fetchMock)
+    expect(posts).toHaveLength(1)
+    const body = JSON.parse(String((posts[0][1] as RequestInit).body))
+    expect(body.approved).toBe(true)
+  })
+
+  it('lists versions, compares two versions, and shows server 422 validation errors on save', async () => {
+    const v1: Workflow = {
+      id: 'demo',
+      version: 1,
+      created_at: '2026-01-01T10:00:00Z',
+      definition: {
+        version: '1',
+        id: 'demo',
+        name: 'Demo v1',
+        objective: 'First objective',
+        risk: 'read',
+        review_required: false,
+        parameters: { query: { type: 'string', required: true } },
+        actions: [{ id: 'go', kind: 'navigate', url: 'https://example.test' }],
+      },
+    }
+    const v2: Workflow = {
+      id: 'demo',
+      version: 2,
+      created_at: '2026-01-02T10:00:00Z',
+      definition: {
+        version: '1',
+        id: 'demo',
+        name: 'Demo v2',
+        objective: 'Updated objective',
+        risk: 'write',
+        review_required: true,
+        parameters: {
+          query: { type: 'string', required: true },
+          limit: { type: 'integer', required: false, default: 5 },
+        },
+        actions: [
+          { id: 'go', kind: 'navigate', url: 'https://example.test' },
+          { id: 'save_btn', kind: 'click', selectors: [{ kind: 'role', role: 'button', value: 'Save' }] },
+        ],
+      },
+    }
+
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/v1/workflows/demo/versions' && (!init?.method || init.method === 'GET')) {
+        return jsonResponse({ items: [v1, v2] })
+      }
+      if (url === '/v1/workflows/demo/versions' && init?.method === 'POST') {
+        return jsonResponse(
+          {
+            detail: {
+              code: 'workflow_invalid',
+              message: 'workflow failed schema validation',
+              errors: [{ loc: ['workflow', 'name'], msg: 'Field required' }],
+            },
+          },
+          422,
+        )
+      }
+      return jsonResponse(v2)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    act(() =>
+      root?.render(
+        <WorkflowDetail
+          workflow={v2}
+          credentials={credentials}
+          onBack={vi.fn()}
+          onSaved={vi.fn()}
+          onExecution={vi.fn()}
+        />,
+      ),
+    )
+    await flush()
+
+    act(() => findButton('Compare versions (2)').click())
+    await flush()
+
+    expect(container.textContent).toContain('Demo v1')
+    expect(container.textContent).toContain('Demo v2')
+    expect(container.textContent).toContain('save_btn')
+    expect(container.textContent).toContain('added')
+
+    act(() => findButton('Save new version').click())
+    await flush()
+
+    expect(container.textContent).toContain('workflow failed schema validation')
+    expect(container.textContent).toContain('workflow.name')
+  })
 })

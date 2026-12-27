@@ -4,12 +4,46 @@ import base64
 import hashlib
 import json
 import re
+import threading
+import time
 from datetime import datetime, timezone
 from urllib.error import HTTPError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from workflowcapture.schema import Workflow
+
+_TEMPLATE_REF_RE = re.compile(r"\$\{[^}]+\}")
+_LEARN_ORDER_LOCK = threading.Lock()
+_LAST_LEARN_ORDER = 0
+
+
+def _next_learned_order() -> int:
+    global _LAST_LEARN_ORDER
+    with _LEARN_ORDER_LOCK:
+        now = time.time_ns()
+        _LAST_LEARN_ORDER = now if now > _LAST_LEARN_ORDER else _LAST_LEARN_ORDER + 1
+        return _LAST_LEARN_ORDER
+
+
+def _navigate_origin(url_value: str | None, current_origin: str) -> str:
+    raw = url_value or ""
+    try:
+        parsed = urlsplit(raw)
+    except ValueError:
+        return current_origin if _TEMPLATE_REF_RE.search(raw) else ""
+    if parsed.username is not None or parsed.password is not None:
+        return ""
+    if (
+        parsed.scheme in {"http", "https"}
+        and parsed.hostname
+        and not any(ch in parsed.netloc for ch in ("$", "{", "}", "@", "\\"))
+        and not any(ch.isspace() for ch in parsed.netloc)
+    ):
+        return f"{parsed.scheme}://{parsed.netloc}"
+    if _TEMPLATE_REF_RE.search(raw):
+        return current_origin
+    return ""
 
 
 def _safe_url(value: str) -> str:
@@ -110,16 +144,7 @@ def capability_rows(workflow: Workflow, project: str, explanations: dict[str, st
     origin = ""
     for position, action in enumerate(workflow.actions):
         if action.kind == "navigate":
-            url = urlsplit(action.url or "")
-            origin = (
-                f"{url.scheme}://{url.netloc}"
-                if url.scheme in {"http", "https"}
-                and url.hostname
-                and "@" not in url.netloc
-                and url.username is None
-                and url.password is None
-                else ""
-            )
+            origin = _navigate_origin(action.url, origin)
         selectors = [
             {"key": hashlib.sha256(f"{project}\0{s.kind}\0{s.role}\0{s.value}".encode()).hexdigest(),
              "kind": s.kind, "value": s.value, "role": s.role}
@@ -133,6 +158,7 @@ def capability_rows(workflow: Workflow, project: str, explanations: dict[str, st
         text = " ".join([workflow.name, action.id.replace("_", " "), action.kind, *semantic_names, explanation])
         rows.append({
             "key": f"{revision}:{action.id}", "kind": action.kind, "action_id": action.id,
+            "workflow_id": workflow.id,
             "position": position, "origin": origin, "description": text[:2000],
             "side_effect": bool(action.side_effect),
             "evidence": action.evidence[:20], "selectors": selectors,
@@ -160,13 +186,32 @@ class Neo4jKnowledge:
         for label in ("WorkflowRevision", "Capability", "ObservedSelector", "Evidence", "Application", "Page", "UIElement", "Run", "RunOutcome"):
             self.query(f"CREATE CONSTRAINT IF NOT EXISTS FOR (n:{label}) REQUIRE n.key IS UNIQUE")
 
-    def learn(self, project: str, workflow: Workflow, explanations: dict[str, str] | None = None):
+    def learn(
+        self,
+        project: str,
+        workflow: Workflow,
+        explanations: dict[str, str] | None = None,
+        *,
+        workflow_version: int | str | None = None,
+    ):
         revision, rows = capability_rows(workflow, project, explanations)
+        learned_order = _next_learned_order()
+        learned_at = _timestamp(None)
+        version = str(workflow.version if workflow_version is None else workflow_version)
         self.query(
             """
             MERGE (revision:WorkflowRevision {key:$revision})
+            ON CREATE SET revision.learned_order=$learned_order, revision.learned_at=$learned_at
             SET revision.project=$project, revision.workflow_id=$workflow_id,
-                revision.name=$name, revision.version=$version, revision.risk=$risk
+                revision.name=$name, revision.version=$version, revision.risk=$risk,
+                revision.learned_order=CASE
+                    WHEN revision.learned_order IS NULL THEN $learned_order
+                    ELSE revision.learned_order
+                END,
+                revision.learned_at=CASE
+                    WHEN revision.learned_at IS NULL THEN $learned_at
+                    ELSE revision.learned_at
+                END
             WITH revision
             UNWIND $rows AS row
             MERGE (cap:Capability {key:row.key})
@@ -194,8 +239,9 @@ class Neo4jKnowledge:
                 MERGE (cap)-[:REQUIRES]->(prerequisite))
             RETURN count(cap) AS learned
             """,
-            project=project, revision=revision, workflow_id=workflow.id, version=workflow.version,
+            project=project, revision=revision, workflow_id=workflow.id, version=version,
             name=workflow.name, risk=workflow.risk, rows=rows,
+            learned_order=learned_order, learned_at=learned_at,
         )
         return revision, rows
 
@@ -279,23 +325,56 @@ class Neo4jKnowledge:
                   (seed:Capability {{key:seed_key, project:$project}})
             MATCH path=(seed)-[:REQUIRES*0..{traversal_depth}]->(cap:Capability)
             WHERE cap.project=$project
-            WITH cap, min(length(path)) AS depth, min(seed_idx) AS seed_rank,
+            WITH cap, seed, seed_idx, min(length(path)) AS path_depth,
+                 collect(CASE WHEN length(path) = 0 THEN '' ELSE type(last(relationships(path))) END) AS path_edges
+            WITH cap,
+                 min(path_depth) AS depth,
+                 min(seed_idx) AS seed_rank,
+                 collect(DISTINCT {{seed_key: seed.key, depth: path_depth, edge_type: head(path_edges)}}) AS seed_hits,
                  collect(DISTINCT seed.key)[..5] AS seed_keys
+            OPTIONAL MATCH (cap_rev:WorkflowRevision {{project:$project}})-[:CONTAINS]->(cap)
+            OPTIONAL MATCH (all_rev:WorkflowRevision)-[:CONTAINS]->(latest_cand:Capability)
+            WHERE cap_rev IS NOT NULL
+              AND all_rev.project = $project
+              AND all_rev.workflow_id = cap_rev.workflow_id
+              AND latest_cand.project = $project
+              AND latest_cand.action_id = cap.action_id
+              AND latest_cand.origin = cap.origin
+            WITH cap, cap_rev, depth, seed_rank, seed_hits, seed_keys, all_rev, latest_cand
+            ORDER BY CASE WHEN all_rev IS NULL THEN 1 ELSE 0 END,
+                     size(CASE WHEN all_rev IS NULL OR all_rev.version IS NULL THEN '' ELSE toString(all_rev.version) END) DESC,
+                     CASE WHEN all_rev IS NULL OR all_rev.version IS NULL THEN '' ELSE toString(all_rev.version) END DESC,
+                     CASE WHEN all_rev IS NULL OR all_rev.learned_order IS NULL THEN 0 ELSE all_rev.learned_order END DESC,
+                     CASE WHEN all_rev IS NULL OR all_rev.learned_at IS NULL THEN '' ELSE all_rev.learned_at END DESC,
+                     latest_cand.key DESC
+            WITH cap, cap_rev, depth, seed_rank, seed_hits, seed_keys,
+                 head(collect(CASE WHEN latest_cand IS NULL THEN cap ELSE latest_cand END)) AS target_cap,
+                 head(collect(CASE WHEN all_rev IS NULL THEN cap_rev ELSE all_rev END)) AS target_rev
+            WITH target_cap AS cap, target_rev,
+                 min(depth) AS depth,
+                 min(seed_rank) AS seed_rank,
+                 reduce(acc = [], item IN collect(seed_hits) | acc + item) AS seed_hits,
+                 reduce(acc = [], item IN collect(seed_keys) | acc + item)[..5] AS seed_keys
             ORDER BY CASE WHEN depth = 0 THEN 0 ELSE 1 END, seed_rank, depth, cap.key
             LIMIT $limit
             OPTIONAL MATCH (cap)-[:REQUIRES]->(prerequisite:Capability)
             WHERE prerequisite.project=$project
-            WITH cap, depth, seed_keys,
+            WITH cap, target_rev, depth, seed_rank, seed_hits, seed_keys,
                  collect(DISTINCT prerequisite.action_id)[..5] AS prerequisites
             OPTIONAL MATCH (cap)-[:SUPPORTED_BY]->(evidence:Evidence)
-            WITH cap, depth, seed_keys, prerequisites,
+            WITH cap, target_rev, depth, seed_rank, seed_hits, seed_keys, prerequisites,
                  collect(DISTINCT evidence.reference)[..5] AS references
             OPTIONAL MATCH (cap)-[:OBSERVED_SELECTOR]->(selector:ObservedSelector)
-            WITH cap, depth, seed_keys, prerequisites, references,
+            WITH cap, target_rev, depth, seed_rank, seed_hits, seed_keys, prerequisites, references,
                  collect(DISTINCT selector {{.kind, .value, .role}})[..5] AS selectors
             RETURN cap.key AS key, cap.action_id AS action, cap.kind AS kind,
                    cap.side_effect AS side_effect, cap.description AS description,
-                   cap.origin AS origin, cap.project AS project, depth, seed_keys,
+                   cap.origin AS origin, cap.project AS project, depth, seed_keys, seed_hits,
+                   CASE WHEN depth = 0 THEN '' ELSE head([h IN seed_hits WHERE h.depth = depth | h.edge_type]) END AS edge_type,
+                   target_rev.workflow_id AS workflow_id,
+                   target_rev.version AS workflow_version,
+                   target_rev.learned_order AS learned_order,
+                   target_rev.learned_at AS learned_at,
                    prerequisites, references, selectors
             ORDER BY depth, key
             """, project=project, seeds=seeds, limit=limit,

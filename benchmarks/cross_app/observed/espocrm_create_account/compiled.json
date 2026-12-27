@@ -1,0 +1,312 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "duration_seconds": 7.272,
+  "usage": {
+    "prompt_tokens": 2809,
+    "completion_tokens": 1377,
+    "total_tokens": 4186,
+    "prompt_tokens_details": {
+      "cached_tokens": 1792,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2809,
+      "completion_tokens": 1377,
+      "total_tokens": 4186,
+      "prompt_tokens_details": {
+        "cached_tokens": 1792,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "create_account_672561c3",
+    "name": "Create Account in Espo",
+    "objective": "Create a new account in the Espo application with user-provided name, phone, email, and description.",
+    "parameters": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "phone": {
+        "type": "string",
+        "required": true
+      },
+      "email": {
+        "type": "string",
+        "required": true
+      },
+      "description": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "navigate_home",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18682/",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "click_accounts_tab",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "text",
+            "value": "Accounts"
+          },
+          {
+            "kind": "css",
+            "value": "li[data-name=\"Account\"] > a.nav-link"
+          }
+        ],
+        "depends_on": [
+          "navigate_home"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "click_create_account",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "+ Create Account",
+            "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "Create Account"
+          },
+          {
+            "kind": "css",
+            "value": "a[data-name=\"create\"]"
+          }
+        ],
+        "depends_on": [
+          "click_accounts_tab"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "fill_account_name",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "input[data-name=\"name\"]"
+          }
+        ],
+        "value": "${name}",
+        "depends_on": [
+          "click_create_account"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 7"
+        ]
+      },
+      {
+        "id": "fill_account_phone",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "input[data-intl-tel-input-id=\"0\"]"
+          }
+        ],
+        "value": "${phone}",
+        "depends_on": [
+          "fill_account_name"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 8"
+        ]
+      },
+      {
+        "id": "fill_account_email",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "input.form-control.email-address"
+          }
+        ],
+        "value": "${email}",
+        "depends_on": [
+          "fill_account_phone"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 9"
+        ]
+      },
+      {
+        "id": "fill_account_description",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "textarea[data-name=\"description\"]"
+          }
+        ],
+        "value": "${description}",
+        "depends_on": [
+          "fill_account_email"
+        ],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 10"
+        ]
+      },
+      {
+        "id": "click_save",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Save",
+            "role": "button"
+          },
+          {
+            "kind": "text",
+            "value": "Save"
+          },
+          {
+            "kind": "css",
+            "value": "button[data-action=\"save\"]"
+          }
+        ],
+        "depends_on": [
+          "fill_account_description"
+        ],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 11"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [
+      {
+        "kind": "url_template",
+        "value": "http://127.0.0.1:18682/#Account/view/*"
+      }
+    ],
+    "evidence": [
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: click",
+      "capture event 4: navigate",
+      "capture event 5: click",
+      "capture event 6: navigate",
+      "capture event 7: fill",
+      "capture event 8: fill",
+      "capture event 9: fill",
+      "capture event 10: fill",
+      "capture event 11: click",
+      "capture event 12: navigate"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "The initial navigation event to the application's home page was observed and is required to start the workflow.",
+      "action_id": "navigate_home",
+      "evidence": [
+        "event 2"
+      ]
+    },
+    {
+      "explanation": "The click on the 'Accounts' navigation tab uses a clearly static selector and does not cause data modification, so it is safe to mark as not a side effect.",
+      "action_id": "click_accounts_tab",
+      "evidence": [
+        "event 3"
+      ]
+    },
+    {
+      "explanation": "The click on '+ Create Account' opens the form for account creation, and is a read-only navigation so not a side effect.",
+      "action_id": "click_create_account",
+      "evidence": [
+        "event 5"
+      ]
+    },
+    {
+      "explanation": "The field for the account name is filled with user-provided data and must be parameterized.",
+      "action_id": "fill_account_name",
+      "evidence": [
+        "event 7"
+      ]
+    },
+    {
+      "explanation": "The phone number input is filled with user-provided data and must be parameterized.",
+      "action_id": "fill_account_phone",
+      "evidence": [
+        "event 8"
+      ]
+    },
+    {
+      "explanation": "The email address is filled with user-provided data and must be parameterized.",
+      "action_id": "fill_account_email",
+      "evidence": [
+        "event 9"
+      ]
+    },
+    {
+      "explanation": "The description field is filled with user-provided data and must be parameterized.",
+      "action_id": "fill_account_description",
+      "evidence": [
+        "event 10"
+      ]
+    },
+    {
+      "explanation": "The save button click creates the account (a state-changing operation), so it is classified as a side effect with write risk.",
+      "action_id": "click_save",
+      "evidence": [
+        "event 11"
+      ]
+    }
+  ],
+  "warnings": [
+    "No outputs were captured on the resulting record view page; the workflow does not expose any output."
+  ],
+  "error": null
+}

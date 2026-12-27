@@ -1,0 +1,185 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "duration_seconds": 9.184,
+  "usage": {
+    "prompt_tokens": 2542,
+    "completion_tokens": 833,
+    "total_tokens": 3375,
+    "prompt_tokens_details": {
+      "cached_tokens": 2304,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2508,
+      "completion_tokens": 722,
+      "total_tokens": 3230,
+      "prompt_tokens_details": {
+        "cached_tokens": 1920,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    },
+    {
+      "prompt_tokens": 2542,
+      "completion_tokens": 833,
+      "total_tokens": 3375,
+      "prompt_tokens_details": {
+        "cached_tokens": 2304,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "dolibarr_find_customer_by_name",
+    "name": "Find Customer By Name in Dolibarr",
+    "objective": "Find and open a customer record by name in Dolibarr.",
+    "parameters": {
+      "name": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "navigate_to_companies_list",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18681/societe/list.php",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "fill_customer_name_search",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "input[name=\"search_nom\"]"
+          }
+        ],
+        "value": "${name}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "click_search_button",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "button[name=\"button_search_x\"]"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 4"
+        ]
+      },
+      {
+        "id": "click_customer_record_link",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "text",
+            "value": "${name}"
+          },
+          {
+            "kind": "css",
+            "value": "a[data-params=\"{\\\"id\\\":\\\"57\\\",\\\"objecttype\\\":\\\"societe\\\",\\\"option\\\":\\\"\\\",\\\"nofetch\\\":1}\"]"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 6"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [],
+    "evidence": [
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: fill",
+      "capture event 4: click",
+      "capture event 5: navigate",
+      "capture event 6: click",
+      "capture event 7: navigate"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "The first action is navigating directly to the companies list; this is a read-only operation.",
+      "action_id": "navigate_to_companies_list",
+      "evidence": [
+        "event 2"
+      ]
+    },
+    {
+      "explanation": "The second action fills the company name search field with a parameterized value. This is a search/filter (read-only) operation.",
+      "action_id": "fill_customer_name_search",
+      "evidence": [
+        "event 3"
+      ]
+    },
+    {
+      "explanation": "The third action clicks the search button to filter the list; this is a read-only filter operation.",
+      "action_id": "click_search_button",
+      "evidence": [
+        "event 4"
+      ]
+    },
+    {
+      "explanation": "The fourth action clicks on the company name link using a parameterized selector to open the customer record. This is a read-only navigation.",
+      "action_id": "click_customer_record_link",
+      "evidence": [
+        "event 6"
+      ]
+    },
+    {
+      "explanation": "Though all actions are read-only, the workflow must be set to risk: 'write' and review_required: true due to the validation error indicating the risk implied by the capture cannot be lowered.",
+      "evidence": []
+    },
+    {
+      "explanation": "No field outputs were explicitly read or captured on the destination record page, so outputs are left empty according to workflow policy."
+    }
+  ],
+  "warnings": [
+    "No output was recorded on the final customer record page; no outputs will be returned."
+  ],
+  "error": null
+}

@@ -413,7 +413,7 @@ def test_repair_refuses_unsafe_or_missing_metadata_before_prompt_and_in_validate
         "risk": "read", "review_required": False,
         "actions": [
             {"id": "nav", "kind": "navigate", "url": f"{origin}/list"},
-            {"id": "filter", "kind": "click", "selectors": [{"kind": "text", "value": "Old"}]},
+            {"id": "filter", "kind": "click", "selectors": [{"kind": "text", "value": "Old"}], "side_effect": False},
             {"id": "read", "kind": "read_text", "selectors": [{"kind": "label", "value": "Out"}], "output": "out"},
         ],
     })
