@@ -490,3 +490,77 @@ def test_sec015_confirmed_closed_by_recovery_runtime():
             project="tenant-a",
             origin="http://127.0.0.1:18681",
         )
+
+
+def test_blocked_navigation_status_reflects_whether_a_write_may_have_happened():
+    class _Handler(BaseHTTPRequestHandler):
+        posts = 0
+
+        def _page(self, body: bytes) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):  # noqa: N802
+            if self.path == "/image":
+                self.send_response(302)
+                self.send_header("Location", "http://cdn.example.test/logo.png")
+                self.end_headers()
+                return
+            self._page(
+                b'<!doctype html><html><body><img src="/image"><iframe src="http://ads.example.test/"></iframe>'
+                b'<div id="result">ready</div>'
+                b'<form action="/save" method="post"><button id="save">Save</button></form></body></html>'
+            )
+
+        def do_POST(self):  # noqa: N802
+            type(self).posts += 1
+            self.send_response(302)
+            self.send_header("Location", "http://elsewhere.example.test/done")
+            self.end_headers()
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    shared = {"version": "1", "objective": "test"}
+    go = {"id": "go", "kind": "navigate", "url": base + "/"}
+    read = Workflow.model_validate({
+        **shared, "id": "read", "name": "read", "risk": "read", "review_required": False, "outputs": ["result"],
+        "actions": [go, {"id": "read", "kind": "read_text", "output": "result",
+                         "selectors": [{"kind": "css", "value": "#result"}]}],
+    })
+    write = Workflow.model_validate({
+        **shared, "id": "write", "name": "write", "risk": "write", "review_required": True,
+        "actions": [go, {"id": "save", "kind": "click", "side_effect": True, "timeout_ms": 5000,
+                         "selectors": [{"kind": "css", "value": "#save"}]}],
+    })
+
+    async def run():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            try:
+                options = {"allowed_origins": {base}, "allow_private_origins": True}
+                read_result = await execute(read, {}, await browser.new_page(), **options)
+                write_result = await execute(write, {}, await browser.new_page(), approved=True, **options)
+                return read_result, write_result
+            finally:
+                await browser.close()
+
+    try:
+        read_result, write_result = asyncio.run(run())
+    finally:
+        server.shutdown()
+        thread.join()
+
+    # Off-allowlist images and embedded frames are blocked without failing an otherwise valid run.
+    assert read_result.status == "succeeded", read_result.error
+    # The save reached the server before the page left the allowlist, so "failed" would invite a duplicate.
+    assert _Handler.posts == 1
+    assert write_result.status == "uncertain"
+    assert "not confirmed" in (write_result.error or "")
