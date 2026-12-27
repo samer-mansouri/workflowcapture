@@ -1,11 +1,11 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "duration_seconds": 4.985,
+  "duration_seconds": 5.289,
   "usage": {
-    "prompt_tokens": 2487,
-    "completion_tokens": 893,
-    "total_tokens": 3380,
+    "prompt_tokens": 2492,
+    "completion_tokens": 822,
+    "total_tokens": 3314,
     "prompt_tokens_details": {
       "cached_tokens": 0,
       "audio_tokens": 0
@@ -19,9 +19,9 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 2487,
-      "completion_tokens": 893,
-      "total_tokens": 3380,
+      "prompt_tokens": 2492,
+      "completion_tokens": 822,
+      "total_tokens": 3314,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
@@ -38,7 +38,7 @@
     "version": "1",
     "id": "create_product_dolibarr",
     "name": "Create Product in Dolibarr",
-    "objective": "Automate the creation of a product in Dolibarr by filling in product details and submitting the creation form.",
+    "objective": "Create a new product in Dolibarr using reference, label, and price.",
     "parameters": {
       "ref": {
         "type": "string",
@@ -140,7 +140,12 @@
       }
     ],
     "preconditions": [],
-    "postconditions": [],
+    "postconditions": [
+      {
+        "kind": "url_template",
+        "value": "http://127.0.0.1:18681/product/card.php?id=*&productid=*"
+      }
+    ],
     "evidence": [
       "capture event 1: navigate",
       "capture event 2: navigate",
@@ -155,49 +160,43 @@
   },
   "decisions": [
     {
-      "explanation": "Kept only the explicit 'navigate' event to the product creation page as a starting step, omitting unrelated navigation to the admin home.",
+      "explanation": "The workflow starts by navigating directly to the Dolibarr product creation page, as evidenced by event 2.",
       "action_id": "navigate_product_create",
       "evidence": [
         "event 2"
       ]
     },
     {
-      "explanation": "Introduced 'ref' as a required parameter and used the recorded '#ref' selector to fill it.",
+      "explanation": "The reference field is filled with a user-supplied parameter, using the selector from event 3.",
       "action_id": "fill_ref",
       "evidence": [
         "event 3"
       ]
     },
     {
-      "explanation": "Introduced 'label' as a required parameter and used the recorded '#label' selector to fill it.",
+      "explanation": "The label field is filled with a user-supplied parameter, using the selector from event 4.",
       "action_id": "fill_label",
       "evidence": [
         "event 4"
       ]
     },
     {
-      "explanation": "Introduced 'price' as a required parameter and used the recorded 'input[name=\"price\"]' selector to fill it.",
+      "explanation": "The price field is filled with a user-supplied parameter, using the selector from event 5.",
       "action_id": "fill_price",
       "evidence": [
         "event 5"
       ]
     },
     {
-      "explanation": "Classified the 'Create' button click as a state-changing action that submits the form, set side_effect to true, and disallowed retries for safety.",
+      "explanation": "The 'Create' button is clicked to submit the form, an action with potential side-effects, as recorded in event 6.",
       "action_id": "click_create",
       "evidence": [
         "event 6"
       ]
-    },
-    {
-      "explanation": "Did not output any fields as the recording ended on a new product page with no explicit output or field read action.",
-      "evidence": [
-        "event 7"
-      ]
     }
   ],
   "warnings": [
-    "No output was recorded on the final page; outputs have been left empty as no read action was observed."
+    "No outputs were recorded on the product page after creation; workflow has no outputs. If a field needs to be read, record that explicitly."
   ],
   "error": null
 }

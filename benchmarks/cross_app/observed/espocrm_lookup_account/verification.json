@@ -3,7 +3,6 @@
   "app": "espocrm",
   "risk": "read",
   "title": "EspoCRM: Look up account",
-  "correction_used": false,
   "passed_runs": 5,
   "total_runs": 5,
   "success_rate": 1.0,
@@ -20,36 +19,41 @@
     "refused_before_browser_activity": true,
     "duration_seconds": 0.0
   },
+  "rejected_by_application_check": {
+    "applicable": false,
+    "note": "Read workflow has no write rejection case",
+    "passed": null
+  },
   "runs": [
     {
       "run": 1,
       "inputs": {
-        "name": "CrossApp Espo Update CA03 01"
+        "name": "CrossApp Espo Update CA04 01"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 10,
-      "duration_seconds": 0.594,
+      "duration_seconds": 0.606,
       "passed": true,
-      "target_key": "CrossApp Espo Update CA03 01",
+      "target_key": "CrossApp Espo Update CA04 01",
       "expected": {
-        "name": "CrossApp Espo Update CA03 01",
+        "name": "CrossApp Espo Update CA04 01",
         "description": null,
         "phoneNumber": null,
         "emailAddress": null
       },
       "before": {
-        "name": "CrossApp Espo Update CA03 01",
-        "description": "Eval updated account CA03 run 1",
+        "name": "CrossApp Espo Update CA04 01",
+        "description": "Eval updated account CA04 run 1",
         "phoneNumber": "+12025550421",
-        "emailAddress": "eval.espo.update.ca03.1@example.test"
+        "emailAddress": "eval.espo.update.ca04.1@example.test"
       },
       "after": {
-        "name": "CrossApp Espo Update CA03 01",
-        "description": "Eval updated account CA03 run 1",
+        "name": "CrossApp Espo Update CA04 01",
+        "description": "Eval updated account CA04 run 1",
         "phoneNumber": "+12025550421",
-        "emailAddress": "eval.espo.update.ca03.1@example.test"
+        "emailAddress": "eval.espo.update.ca04.1@example.test"
       },
       "changed": false,
       "matches_expected": true,
@@ -59,32 +63,32 @@
     {
       "run": 2,
       "inputs": {
-        "name": "CrossApp Espo Update CA03 02"
+        "name": "CrossApp Espo Update CA04 02"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 10,
-      "duration_seconds": 0.524,
+      "duration_seconds": 0.601,
       "passed": true,
-      "target_key": "CrossApp Espo Update CA03 02",
+      "target_key": "CrossApp Espo Update CA04 02",
       "expected": {
-        "name": "CrossApp Espo Update CA03 02",
+        "name": "CrossApp Espo Update CA04 02",
         "description": null,
         "phoneNumber": null,
         "emailAddress": null
       },
       "before": {
-        "name": "CrossApp Espo Update CA03 02",
-        "description": "Eval updated account CA03 run 2",
+        "name": "CrossApp Espo Update CA04 02",
+        "description": "Eval updated account CA04 run 2",
         "phoneNumber": "+12025550422",
-        "emailAddress": "eval.espo.update.ca03.2@example.test"
+        "emailAddress": "eval.espo.update.ca04.2@example.test"
       },
       "after": {
-        "name": "CrossApp Espo Update CA03 02",
-        "description": "Eval updated account CA03 run 2",
+        "name": "CrossApp Espo Update CA04 02",
+        "description": "Eval updated account CA04 run 2",
         "phoneNumber": "+12025550422",
-        "emailAddress": "eval.espo.update.ca03.2@example.test"
+        "emailAddress": "eval.espo.update.ca04.2@example.test"
       },
       "changed": false,
       "matches_expected": true,
@@ -94,32 +98,32 @@
     {
       "run": 3,
       "inputs": {
-        "name": "CrossApp Espo Update CA03 03"
+        "name": "CrossApp Espo Update CA04 03"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 10,
-      "duration_seconds": 0.606,
+      "duration_seconds": 0.594,
       "passed": true,
-      "target_key": "CrossApp Espo Update CA03 03",
+      "target_key": "CrossApp Espo Update CA04 03",
       "expected": {
-        "name": "CrossApp Espo Update CA03 03",
+        "name": "CrossApp Espo Update CA04 03",
         "description": null,
         "phoneNumber": null,
         "emailAddress": null
       },
       "before": {
-        "name": "CrossApp Espo Update CA03 03",
-        "description": "Eval updated account CA03 run 3",
+        "name": "CrossApp Espo Update CA04 03",
+        "description": "Eval updated account CA04 run 3",
         "phoneNumber": "+12025550423",
-        "emailAddress": "eval.espo.update.ca03.3@example.test"
+        "emailAddress": "eval.espo.update.ca04.3@example.test"
       },
       "after": {
-        "name": "CrossApp Espo Update CA03 03",
-        "description": "Eval updated account CA03 run 3",
+        "name": "CrossApp Espo Update CA04 03",
+        "description": "Eval updated account CA04 run 3",
         "phoneNumber": "+12025550423",
-        "emailAddress": "eval.espo.update.ca03.3@example.test"
+        "emailAddress": "eval.espo.update.ca04.3@example.test"
       },
       "changed": false,
       "matches_expected": true,
@@ -129,32 +133,32 @@
     {
       "run": 4,
       "inputs": {
-        "name": "CrossApp Espo Update CA03 04"
+        "name": "CrossApp Espo Update CA04 04"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 10,
-      "duration_seconds": 0.592,
+      "duration_seconds": 0.731,
       "passed": true,
-      "target_key": "CrossApp Espo Update CA03 04",
+      "target_key": "CrossApp Espo Update CA04 04",
       "expected": {
-        "name": "CrossApp Espo Update CA03 04",
+        "name": "CrossApp Espo Update CA04 04",
         "description": null,
         "phoneNumber": null,
         "emailAddress": null
       },
       "before": {
-        "name": "CrossApp Espo Update CA03 04",
-        "description": "Eval updated account CA03 run 4",
+        "name": "CrossApp Espo Update CA04 04",
+        "description": "Eval updated account CA04 run 4",
         "phoneNumber": "+12025550424",
-        "emailAddress": "eval.espo.update.ca03.4@example.test"
+        "emailAddress": "eval.espo.update.ca04.4@example.test"
       },
       "after": {
-        "name": "CrossApp Espo Update CA03 04",
-        "description": "Eval updated account CA03 run 4",
+        "name": "CrossApp Espo Update CA04 04",
+        "description": "Eval updated account CA04 run 4",
         "phoneNumber": "+12025550424",
-        "emailAddress": "eval.espo.update.ca03.4@example.test"
+        "emailAddress": "eval.espo.update.ca04.4@example.test"
       },
       "changed": false,
       "matches_expected": true,
@@ -164,32 +168,32 @@
     {
       "run": 5,
       "inputs": {
-        "name": "CrossApp Espo Update CA03 05"
+        "name": "CrossApp Espo Update CA04 05"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 10,
-      "duration_seconds": 0.556,
+      "duration_seconds": 0.851,
       "passed": true,
-      "target_key": "CrossApp Espo Update CA03 05",
+      "target_key": "CrossApp Espo Update CA04 05",
       "expected": {
-        "name": "CrossApp Espo Update CA03 05",
+        "name": "CrossApp Espo Update CA04 05",
         "description": null,
         "phoneNumber": null,
         "emailAddress": null
       },
       "before": {
-        "name": "CrossApp Espo Update CA03 05",
-        "description": "Eval updated account CA03 run 5",
+        "name": "CrossApp Espo Update CA04 05",
+        "description": "Eval updated account CA04 run 5",
         "phoneNumber": "+12025550425",
-        "emailAddress": "eval.espo.update.ca03.5@example.test"
+        "emailAddress": "eval.espo.update.ca04.5@example.test"
       },
       "after": {
-        "name": "CrossApp Espo Update CA03 05",
-        "description": "Eval updated account CA03 run 5",
+        "name": "CrossApp Espo Update CA04 05",
+        "description": "Eval updated account CA04 run 5",
         "phoneNumber": "+12025550425",
-        "emailAddress": "eval.espo.update.ca03.5@example.test"
+        "emailAddress": "eval.espo.update.ca04.5@example.test"
       },
       "changed": false,
       "matches_expected": true,

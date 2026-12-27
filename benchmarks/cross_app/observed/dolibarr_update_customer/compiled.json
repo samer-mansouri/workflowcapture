@@ -1,11 +1,11 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "duration_seconds": 9.077,
+  "duration_seconds": 9.377,
   "usage": {
-    "prompt_tokens": 3193,
-    "completion_tokens": 1767,
-    "total_tokens": 4960,
+    "prompt_tokens": 3197,
+    "completion_tokens": 1750,
+    "total_tokens": 4947,
     "prompt_tokens_details": {
       "cached_tokens": 0,
       "audio_tokens": 0
@@ -19,9 +19,9 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 3193,
-      "completion_tokens": 1767,
-      "total_tokens": 4960,
+      "prompt_tokens": 3197,
+      "completion_tokens": 1750,
+      "total_tokens": 4947,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
@@ -36,9 +36,9 @@
   ],
   "workflow": {
     "version": "1",
-    "id": "update_company_record",
-    "name": "Update Company Record in Dolibarr",
-    "objective": "Update the address, zipcode, town, phone number, and email for a specified company in Dolibarr after searching for it by name.",
+    "id": "update_company_fields_dolibarr",
+    "name": "Update company address, zipcode, town, phone, and email in Dolibarr",
+    "objective": "Update the address, zipcode, town, phone, and email for a company in Dolibarr, identified by company name.",
     "parameters": {
       "name": {
         "type": "string",
@@ -68,7 +68,7 @@
     "outputs": [],
     "actions": [
       {
-        "id": "navigate_companies_list",
+        "id": "navigate_to_companies_list",
         "kind": "navigate",
         "url": "http://127.0.0.1:18681/societe/list.php",
         "depends_on": [],
@@ -79,7 +79,7 @@
         ]
       },
       {
-        "id": "search_company_name",
+        "id": "fill_search_name",
         "kind": "fill",
         "selectors": [
           {
@@ -96,7 +96,7 @@
         ]
       },
       {
-        "id": "submit_company_search",
+        "id": "click_search_button",
         "kind": "click",
         "selectors": [
           {
@@ -112,7 +112,7 @@
         ]
       },
       {
-        "id": "select_company_result",
+        "id": "click_company_from_results",
         "kind": "click",
         "selectors": [
           {
@@ -153,7 +153,7 @@
         ]
       },
       {
-        "id": "fill_address",
+        "id": "fill_address_field",
         "kind": "fill",
         "selectors": [
           {
@@ -170,7 +170,7 @@
         ]
       },
       {
-        "id": "fill_zipcode",
+        "id": "fill_zipcode_field",
         "kind": "fill",
         "selectors": [
           {
@@ -187,7 +187,7 @@
         ]
       },
       {
-        "id": "fill_town",
+        "id": "fill_town_field",
         "kind": "fill",
         "selectors": [
           {
@@ -204,7 +204,7 @@
         ]
       },
       {
-        "id": "fill_phone",
+        "id": "fill_phone_field",
         "kind": "fill",
         "selectors": [
           {
@@ -221,7 +221,7 @@
         ]
       },
       {
-        "id": "fill_email",
+        "id": "fill_email_field",
         "kind": "fill",
         "selectors": [
           {
@@ -238,7 +238,7 @@
         ]
       },
       {
-        "id": "save_changes",
+        "id": "click_save_button",
         "kind": "click",
         "selectors": [
           {
@@ -260,7 +260,12 @@
       }
     ],
     "preconditions": [],
-    "postconditions": [],
+    "postconditions": [
+      {
+        "kind": "url_template",
+        "value": "http://127.0.0.1:18681/societe/card.php?id=*"
+      }
+    ],
     "evidence": [
       "capture event 1: navigate",
       "capture event 2: navigate",
@@ -284,85 +289,85 @@
   },
   "decisions": [
     {
-      "explanation": "The workflow starts at the companies list page. This is the first explicit, user-initiated page navigation.",
-      "action_id": "navigate_companies_list",
+      "explanation": "The workflow starts with navigating directly to the companies list, as seen in the second event. The initial navigation event is a context transition, not a workflow-relevant user action.",
+      "action_id": "navigate_to_companies_list",
       "evidence": [
         "event 2"
       ]
     },
     {
-      "explanation": "A fill is performed in the company name search box. Since this value may change, it is parameterized as 'name'. As this is a search, it does not have side effects.",
-      "action_id": "search_company_name",
+      "explanation": "Filling in the search field with the company name is necessary to filter results to the target company. The selector is directly from the event.",
+      "action_id": "fill_search_name",
       "evidence": [
         "event 3"
       ]
     },
     {
-      "explanation": "A click on the search button is performed to filter companies by the search term. As this searches/filter records only, side_effect is false.",
-      "action_id": "submit_company_search",
+      "explanation": "Clicking the search button executes the search/filter. This is a typical read-only action and not a side effect.",
+      "action_id": "click_search_button",
       "evidence": [
         "event 4"
       ]
     },
     {
-      "explanation": "Clicking the company result link uses the recorded 'text' selector. Parameterized as '${name}' to permit dynamic selection. Selecting a record for viewing is a read-only operation.",
-      "action_id": "select_company_result",
+      "explanation": "The company is selected from the filtered results. Since the selector matches the company name and the action simply navigates to the company details, this is a read-only action with no side effect.",
+      "action_id": "click_company_from_results",
       "evidence": [
         "event 6"
       ]
     },
     {
-      "explanation": "Click the 'MODIFY' button to begin editing the selected company. This step is necessary before making any modifications, but the click itself does not trigger any change until the form is submitted.",
+      "explanation": "The modify button is clicked to open the edit interface; this generally triggers no state change yet and can be considered read-only.",
       "action_id": "click_modify_button",
       "evidence": [
         "event 8"
       ]
     },
     {
-      "explanation": "Fill the address field with the user-supplied 'address' parameter. This is a state-changing form operation.",
-      "action_id": "fill_address",
+      "explanation": "Filling the address field with the parameterized value updates the entity and represents a write operation.",
+      "action_id": "fill_address_field",
       "evidence": [
         "event 10"
       ]
     },
     {
-      "explanation": "Fill the zipcode field with the user-supplied 'zipcode' parameter. This is state-changing; side_effect true.",
-      "action_id": "fill_zipcode",
+      "explanation": "Filling the zipcode field is also a write action, using a required parameter and the observed selector.",
+      "action_id": "fill_zipcode_field",
       "evidence": [
         "event 11"
       ]
     },
     {
-      "explanation": "Fill the town field with the user-supplied 'town' parameter. This modifies the form state.",
-      "action_id": "fill_town",
+      "explanation": "Filling the town field follows the same pattern as the previous fill actions and is a write.",
+      "action_id": "fill_town_field",
       "evidence": [
         "event 12"
       ]
     },
     {
-      "explanation": "Fill the phone field using the 'phone' parameter. This also modifies the form state.",
-      "action_id": "fill_phone",
+      "explanation": "Filling the phone field is a write using the selector and a parameter.",
+      "action_id": "fill_phone_field",
       "evidence": [
         "event 13"
       ]
     },
     {
-      "explanation": "Fill the email field using the user-supplied 'email' parameter, modifying the company record.",
-      "action_id": "fill_email",
+      "explanation": "Filling the email field is another write with a required parameter.",
+      "action_id": "fill_email_field",
       "evidence": [
         "event 14"
       ]
     },
     {
-      "explanation": "Click the 'Save' button to apply the changes. This action submits the modifications to the server, so it is state-changing and must not be retried automatically.",
-      "action_id": "save_changes",
+      "explanation": "Clicking the save button submits the form and enacts the changes, which is a side effect and must mark the workflow as write and require review.",
+      "action_id": "click_save_button",
       "evidence": [
         "event 15"
       ]
     }
   ],
   "warnings": [
-    "No field read or output was recorded after saving the record; users should verify changes through other means if needed."
+    "No output fields were explicitly read or captured after updating the company, so outputs are left empty."
   ],
   "error": null
 }

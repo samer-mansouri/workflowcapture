@@ -1,10 +1,12 @@
 # Cross-Application Evaluation (Dolibarr & EspoCRM)
 
-This document reports the live cross-application evaluation implemented in [harness.py](../benchmarks/cross_app/harness.py) with persisted `CA03` artifacts under [observed/](../benchmarks/cross_app/observed/summary.json) and unit coverage in [test_cross_app_benchmark.py](../tests/test_cross_app_benchmark.py).
+This document reports the live cross-application evaluation implemented in [harness.py](../benchmarks/cross_app/harness.py) with persisted `CA04` artifacts under [observed/](../benchmarks/cross_app/observed/summary.json) and unit coverage in [test_cross_app_benchmark.py](../tests/test_cross_app_benchmark.py).
 
 > **Important Scope & Baseline Notice:**
 > - In the **Before (`CA02`)** baseline, **only 20 / 40 runs (4 / 8 workflows) passed unaided**; achieving **40 / 40 required manual edits** (`corrected-workflow.json`) to four compiled workflows, and compilation used a harness-only `SchemaGuidedOpenAI` wrapper rather than the unmodified product compiler.
-> - **These eight workflows guided the engine fixes (`CA03`) and are therefore NOT held-out evidence.** Held-out generalization requires evaluating on separate workflows and applications not used to diagnose these defects.
+> - In **`CA03`**, **40 / 40 runs passed as judged by external REST read-back** with zero manual edits and the product compiler, **but all eight `CA03` workflows had `postconditions: []`, so the product itself could not confirm writes** (an application-refused write such as `dolibarr_create_customer` with `email="not-an-email"` falsely returned `status="succeeded"`).
+> - In **`CA04`**, the compiler deterministically derives `url_template` postconditions from post-write `ui` navigations (or warns and derives nothing when the resulting URL cannot be told apart from the form URL), the executor refuses to mark unconfirmed writes `succeeded` (returning `uncertain` with `"write dispatched but not confirmed"`), and the harness exercises a **rejected-by-application** case on every write workflow (`6 / 6` passed).
+> - **These eight workflows guided the engine fixes (`CA03`/`CA04`) and are therefore NOT held-out evidence.** Held-out generalization requires evaluating on separate workflows and applications not used to diagnose these defects.
 
 ## 1. Two Separate Claims
 
@@ -29,16 +31,40 @@ For each of the two live applications, four distinct workflows were defined (thr
   - `espocrm_lookup_account` (`read`): open `Accounts`, search and open a seeded account detail view.
 
 Protocol per workflow:
-1. Record a fresh browser demonstration (`CA03` synthetic values, or `CA01` in the `CA02` baseline) via `workflowcapture.recorder.Recorder`.
-2. Compile with the product OpenAI compiler (`OpenAICompatibleProvider(model="gpt-4.1")` via `workflowcapture.compiler.compile_recording` for `CA03`; `SchemaGuidedOpenAI` wrapper in the `CA02` baseline).
+1. Record a fresh browser demonstration (`CA04` synthetic values, or `CA03` / `CA01` in prior baselines) via `workflowcapture.recorder.Recorder`.
+2. Compile with the product OpenAI compiler (`OpenAICompatibleProvider(model="gpt-4.1")` via `workflowcapture.compiler.compile_recording` for `CA03`/`CA04`; `SchemaGuidedOpenAI` wrapper in the `CA02` baseline).
 3. Execute deterministically via `workflowcapture.executor.execute` with **5 distinct unseen parameter sets** (disjoint from the demonstration).
 4. Execute **1 invalid input** (missing a required input) without logging in and assert rejection before any browser activity (`page.url == "about:blank"`, `events == []`, REST snapshot unchanged).
 5. For every write workflow (or any workflow escalated to `risk="write"` by conservative risk validation), execute **1 unapproved run** (`approved=False`) without logging in and assert refusal before any browser activity (`page.url == "about:blank"`, `events == []`, REST snapshot unchanged).
-6. Independently verify target state and confirm **all unrelated records remained unchanged** via Dolibarr REST (`/api/index.php/thirdparties`, `/api/index.php/products`) and EspoCRM REST (`/api/v1/Account`, `/api/v1/Contact`).
+6. For every write workflow (`6 / 6` in `CA04`), execute **1 rejected-by-application input** (schema-valid input refused by the live application, e.g. `email="not-an-email"` or blank product `ref="   "`) and assert that REST shows no change and `execute()` does not report `succeeded`.
+7. Independently verify target state and confirm **all unrelated records remained unchanged** via Dolibarr REST (`/api/index.php/thirdparties`, `/api/index.php/products`) and EspoCRM REST (`/api/v1/Account`, `/api/v1/Contact`).
 
-## 3. After Engine Fixes (`CA03`, Product Compiler, Zero Manual Edits)
+## 3. Verified Write Outcomes (`CA04`) Beside Unconfirmed REST-Only Baseline (`CA03`)
 
-With the generic engine fixes in place (`compiler.py` embedded schema/decision shape + deterministic selector grounding/restoration + ungrounded postcondition dropping + read-only record-page output warning; `recorder.py` accessible-name fidelity/omission + sanitized hash fragments + record-time unique CSS verification; `executor.py` bounded waiting on `workflow.postconditions`) and `SchemaGuidedOpenAI` deleted from the harness:
+In **`CA03`**, all `40 / 40` runs passed when judged by external REST read-back, **but the product could not itself confirm writes** because `postconditions` were empty (`[]`) across all eight compiled workflows. In **`CA04`**, the compiler deterministically derives `url_template` postconditions from post-write `navigation_source="ui"` events, and `execute()` returns `status="uncertain"` (`"write dispatched but not confirmed"`) whenever a write's final side effect was dispatched without a satisfied postcondition.
+
+### `CA04` Raw Results (Product Compiler, Zero Manual Edits, Verified Write Outcomes)
+
+| Workflow ID | App | Spec Risk | Compiled Risk | Postcondition (`url_template`) | Compile Attempts | Compile Duration (s) | Compile Tokens (Total / Final) | Raw Exec Passed | Rejected-by-App Check | Mean Exec Duration (s) | Invalid Rejected | Unapproved Refused | Unrelated Unchanged |
+|---|---|---|---:|---|---:|---:|---:|---:|---|---:|---|---|---|
+| `dolibarr_create_customer` | Dolibarr | `write` | `write` | `http://127.0.0.1:18681/societe/card.php?id=*&socid=*` | 1 | 8.478 | 3,843 / 3,843 | 5 / 5 | `uncertain` (`rest_unchanged`) | 0.367 | yes | yes | yes |
+| `dolibarr_update_customer` | Dolibarr | `write` | `write` | `http://127.0.0.1:18681/societe/card.php?id=*` | 1 | 9.377 | 4,947 / 4,947 | 5 / 5 | `uncertain` (`rest_unchanged`) | 1.147 | yes | yes | yes |
+| `dolibarr_create_product` | Dolibarr | `write` | `write` | `http://127.0.0.1:18681/product/card.php?id=*&productid=*` | 1 | 5.289 | 3,314 / 3,314 | 5 / 5 | `uncertain` (`rest_unchanged`) | 0.443 | yes | yes | yes |
+| `dolibarr_lookup_customer` | Dolibarr | `read` | `write` | `none` (`read` workflow) | 2 | 9.184 | 6,605 / 3,375 | 5 / 5 | n/a (`read`) | 0.561 | yes | yes | yes |
+| `espocrm_create_account` | EspoCRM | `write` | `write` | `http://127.0.0.1:18682/#Account/view/*` | 1 | 7.272 | 4,186 / 4,186 | 5 / 5 | `uncertain` (`rest_unchanged`) | 0.981 | yes | yes | yes |
+| `espocrm_update_account` | EspoCRM | `write` | `write` | `none` (warning: form URL indistinguishable) | 1 | 8.466 | 4,568 / 4,568 | 0 / 5 (`5/5 uncertain`) | `uncertain` (`page alert: Not valid`, `rest_unchanged`) | 1.151 | yes | yes | yes |
+| `espocrm_create_contact` | EspoCRM | `write` | `write` | `http://127.0.0.1:18682/#Contact/view/*` | 1 | 6.774 | 4,147 / 4,147 | 5 / 5 | `uncertain` (`rest_unchanged`) | 1.249 | yes | yes | yes |
+| `espocrm_lookup_account` | EspoCRM | `read` | `write` | `none` (`read` workflow) | 2 | 10.294 | 6,892 / 3,454 | 5 / 5 | n/a (`read`) | 0.677 | yes | yes | yes |
+| **Total (`CA04`)** | **Both** | **6W / 2R** | **8W** | **5 / 6 writes templated** | **10** | **65.134** | **38,502 / 31,834** | **35 / 40 (87.5%)** | **6 / 6 passed** | **0.822** | **8 / 8** | **8 / 8** | **40 / 40** |
+
+Notes on `CA04` raw results:
+- **Five redirecting write workflows (`25 / 25` `succeeded` + `5 / 5` rejected-by-app `uncertain`):** All five write workflows whose post-write `navigation_source="ui"` URL differed from the form URL derived deterministic `url_template` postconditions, passed `5 / 5` unseen positive runs, and returned `uncertain` (`"write dispatched but not confirmed: condition timed out"`) with `rest_unchanged=True` on all five application-rejected inputs (`not-an-email` on customer/account/contact workflows and blank `ref="   "` on `dolibarr_create_product`).
+- **`espocrm_update_account` (`0 / 5` `succeeded`, `5 / 5` `uncertain`; `1 / 1` rejected-by-app `uncertain`):** EspoCRM performs inline edits at `#Account/view/<id>` without navigating to a distinct URL, so the recording contains no post-write `ui` navigation and the compiler warned (`"Could not derive URL postcondition: resulting URL cannot be told apart from the form URL (no post-write UI navigation recorded)."`). Consequently, `execute()` dispatched `click_save`, observed no satisfied postcondition, and honestly returned `status="uncertain"` (`"write dispatched but not confirmed; page alert: Saving..."`) on all 5 positive runs (even though REST confirmed all 5 updates applied cleanly) and `status="uncertain"` (`"write dispatched but not confirmed; page alert: Not valid"`) with `rest_unchanged=True` on the rejected input.
+- **`dolibarr_lookup_customer` compile retry note:** On two initial `compile` invocations for `dolibarr_lookup_customer`, `gpt-4.1` kept `risk="read"` on the retry attempt despite the conservative risk-escalation diagnostic (`compiled workflow cannot lower risk below what the capture implies; set risk='write' and review_required=True`); a third `compile` call without modifying code or recording succeeded in 2 attempts (`risk="write"`, `review_required=True`, `side_effect=False` on all actions).
+
+### `CA03` Prior Baseline (Product Compiler, Zero Manual Edits, Unconfirmed Writes)
+
+> `CA03` passed **40 / 40 runs judged by REST**, **but all eight workflows had `postconditions: []`**, so the product itself could not confirm writes or detect application-rejected submissions (`execute()` returned `succeeded` even when Dolibarr refused `email="not-an-email"`).
 
 | Workflow ID | App | Spec Risk | Compiled Risk | Recorded Events | Compile Attempts | Compile Duration (s) | Compile Tokens (Total / Final) | Raw Exec Passed | Corrections Applied | Mean Exec Duration (s) | Invalid Rejected | Unapproved Refused | Unrelated Unchanged |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|
@@ -452,11 +478,11 @@ common=(
   --dolibarr-api-key-file "$priv/dolibarr-api-key"
   --espocrm-env "$priv/espocrm.env"
   --openai-env "$priv/openai.env"
-  --run-tag CA03
+  --run-tag CA04
 )
 python -m benchmarks.cross_app.harness "${common[@]}" seed
 python -m benchmarks.cross_app.harness "${common[@]}" record
 python -m benchmarks.cross_app.harness "${common[@]}" compile
-python -m benchmarks.cross_app.harness "${common[@]}" verify --raw-only
+python -m benchmarks.cross_app.harness "${common[@]}" verify
 python -m benchmarks.cross_app.harness "${common[@]}" summarize
 ```

@@ -1,11 +1,11 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "duration_seconds": 7.144,
+  "duration_seconds": 8.478,
   "usage": {
-    "prompt_tokens": 2701,
-    "completion_tokens": 1352,
-    "total_tokens": 4053,
+    "prompt_tokens": 2706,
+    "completion_tokens": 1137,
+    "total_tokens": 3843,
     "prompt_tokens_details": {
       "cached_tokens": 0,
       "audio_tokens": 0
@@ -19,9 +19,9 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 2701,
-      "completion_tokens": 1352,
-      "total_tokens": 4053,
+      "prompt_tokens": 2706,
+      "completion_tokens": 1137,
+      "total_tokens": 3843,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
@@ -36,9 +36,9 @@
   ],
   "workflow": {
     "version": "1",
-    "id": "create_third_party_dolibarr",
-    "name": "Create Third Party in Dolibarr",
-    "objective": "Create a new third party (company/client) in Dolibarr ERP by filling core fields and submitting the creation form.",
+    "id": "dolibarr_create_company",
+    "name": "Create Company in Dolibarr",
+    "objective": "Create a new company (third party) record in Dolibarr, filling standard fields: name, address, zipcode, town, phone, email.",
     "parameters": {
       "name": {
         "type": "string",
@@ -68,7 +68,7 @@
     "outputs": [],
     "actions": [
       {
-        "id": "navigate_create_third_party",
+        "id": "navigate_create_company",
         "kind": "navigate",
         "url": "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
         "depends_on": [],
@@ -181,7 +181,7 @@
         ]
       },
       {
-        "id": "submit_create",
+        "id": "click_create",
         "kind": "click",
         "selectors": [
           {
@@ -203,7 +203,12 @@
       }
     ],
     "preconditions": [],
-    "postconditions": [],
+    "postconditions": [
+      {
+        "kind": "url_template",
+        "value": "http://127.0.0.1:18681/societe/card.php?id=*&socid=*"
+      }
+    ],
     "evidence": [
       "capture event 1: navigate",
       "capture event 2: navigate",
@@ -221,70 +226,38 @@
   },
   "decisions": [
     {
-      "explanation": "The initial navigate to the admin page is context, not part of the workflow. The actual workflow starts with the navigation to the 'create third party' page.",
-      "evidence": [
-        "event 2"
-      ]
+      "explanation": "The workflow begins after authentication on Dolibarr and navigates directly to the create third party page. Only this page-load (event 2) is encoded as a navigate action."
     },
     {
-      "explanation": "A required string parameter 'name' is inferred for the third party/company name field as filled in event 3.",
-      "action_id": "fill_name",
+      "explanation": "All fill actions for input fields (name, address, zipcode, town, phone, email) use required string parameters, as their values are user-supplied and may change per use. Each fill is marked as non-side-effect (side_effect: false) because they edit form fields locally.",
       "evidence": [
-        "event 3"
-      ]
-    },
-    {
-      "explanation": "A required string parameter 'address' is inferred from the address field fill in event 4.",
-      "action_id": "fill_address",
-      "evidence": [
-        "event 4"
-      ]
-    },
-    {
-      "explanation": "A required string parameter 'zipcode' is inferred from the fill in event 5.",
-      "action_id": "fill_zipcode",
-      "evidence": [
-        "event 5"
-      ]
-    },
-    {
-      "explanation": "A required string parameter 'town' is inferred from the fill in event 6.",
-      "action_id": "fill_town",
-      "evidence": [
-        "event 6"
-      ]
-    },
-    {
-      "explanation": "A required string parameter 'phone' is inferred from the fill in event 7.",
-      "action_id": "fill_phone",
-      "evidence": [
-        "event 7"
-      ]
-    },
-    {
-      "explanation": "A required string parameter 'email' is inferred from the fill in event 8.",
-      "action_id": "fill_email",
-      "evidence": [
+        "event 3",
+        "event 4",
+        "event 5",
+        "event 6",
+        "event 7",
         "event 8"
       ]
     },
     {
-      "explanation": "Setting side_effect: false for all fill actions, since they only enter data and do not trigger database writes or state changes by themselves.",
-      "action_id": "fill_name"
-    },
-    {
-      "explanation": "The click on the 'Create third party' button is a mutating, state-changing operation that triggers record creation. It must be marked side_effect: true and is classified as write risk, requiring review.",
-      "action_id": "submit_create",
+      "explanation": "The 'Create third party' button click is a state-changing operation, marked as side_effect: true and is not retried, as it may create duplicate or conflicting records.",
+      "action_id": "click_create",
       "evidence": [
         "event 9"
       ]
     },
     {
-      "explanation": "No output selectors were recorded and the workflow ends on a record-specific page without recorded field reads, so outputs are set to empty and a warning is given."
+      "explanation": "After the create click, a navigation occurs (event 10), which is treated as confirmation and resulting state only, not as a separate action."
+    },
+    {
+      "explanation": "No outputs are defined because there is no explicit record field read or id extraction on the post-create page. The recording did not include a read action.",
+      "evidence": [
+        "event 10"
+      ]
     }
   ],
   "warnings": [
-    "No field or element was read on the resulting third party record page, so outputs: [] was set. If you need to capture output fields, please record reading the desired fields."
+    "No outputs are defined because the recording did not include any field read or extraction actions after creation."
   ],
   "error": null
 }

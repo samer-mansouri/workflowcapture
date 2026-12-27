@@ -13,7 +13,6 @@ from benchmarks.cross_app.harness import (
     SPECS,
     WORKFLOW_IDS,
     compare_snapshots,
-    compute_workflow_diff,
     demo_values,
     execution_parameter_sets,
     invalid_input_for,
@@ -21,6 +20,7 @@ from benchmarks.cross_app.harness import (
     normalize_expected,
     read_env,
     record_key,
+    rejected_input_for,
     summarize_results,
     validate_loopback_origin,
 )
@@ -99,14 +99,16 @@ def test_compare_snapshots_verifies_target_and_unrelated_invariance():
     assert read_diff["unrelated_records_unchanged"] is True
 
 
-def test_compute_workflow_diff_and_summarize_results(tmp_path: Path):
+def test_summarize_results_without_manual_corrections(tmp_path: Path):
     wf_dir = tmp_path / "dolibarr_create_customer"
     wf_dir.mkdir()
     raw_wf = {
         "version": "1", "id": "w1", "name": "W1", "objective": "Create",
         "parameters": {"name": {"type": "string", "required": True, "min_length": 1}},
         "outputs": [], "actions": [{"id": "go", "kind": "navigate", "url": "http://127.0.0.1:18681"}],
-        "preconditions": [], "postconditions": [], "evidence": ["event 1"],
+        "preconditions": [],
+        "postconditions": [{"kind": "url_template", "value": "http://127.0.0.1:18681/societe/card.php?id=*"}],
+        "evidence": ["event 1"],
         "risk": "write", "review_required": True,
     }
     (wf_dir / "recording.json").write_text(json.dumps({"version": "1", "id": "r1", "events": [{"kind": "navigate"}]}))
@@ -118,26 +120,24 @@ def test_compute_workflow_diff_and_summarize_results(tmp_path: Path):
             {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150},
         ],
         "workflow": raw_wf,
+        "warnings": [],
     }))
     (wf_dir / "verification.json").write_text(json.dumps({
         "passed_runs": 5, "total_runs": 5, "success_rate": 1.0,
         "invalid_input_check": {"rejected_before_browser_activity": True},
         "unapproved_write_check": {"refused_before_browser_activity": True},
+        "rejected_by_application_check": {"applicable": True, "status": "uncertain", "passed": True},
         "runs": [{"run": i, "duration_seconds": 1.0, "unrelated_records_unchanged": True, "passed": True, "executor_error": None}
                  for i in range(1, 6)],
     }))
-    corr = dict(raw_wf, postconditions=[{"kind": "visible", "selectors": [{"kind": "text", "value": "${name}"}]}])
-    diff = compute_workflow_diff(raw_wf, corr)
-    assert "--- compiled.json" in diff
-    assert "+++ corrected-workflow.json" in diff
-    (wf_dir / "correction.diff").write_text(diff)
 
     summary = summarize_results(tmp_path, ("dolibarr_create_customer",))
-    assert summary["totals"]["compile_attempts" if "compile_attempts" in summary["totals"] else "total_compile_attempts"] == 2
+    assert summary["totals"]["total_compile_attempts"] == 2
     assert summary["totals"]["total_compile_tokens"] == 280
     assert summary["totals"]["total_final_attempt_tokens"] == 150
-    assert summary["totals"]["corrections_count"] == 1
     assert summary["totals"]["total_passed_runs"] == 5
+    assert summary["totals"]["all_rejected_by_app_verified"] is True
+    assert summary["workflows"][0]["has_url_template_postcondition"] is True
 
 
 @pytest.mark.parametrize("risk", ("write", "read"))
@@ -163,8 +163,8 @@ def test_verify_workflow_rejects_invalid_and_unapproved_before_browser(tmp_path:
     param_sets = execution_parameter_sets(wf_id, "CA77")
     snapshots = []
     if risk == "write":
-        # invalid before/after (2), unapproved before/after (2), then 5 runs before/after (10)
-        snapshots.extend([{}] * 4)
+        # invalid before/after (2), unapproved before/after (2), rejected-by-app before/after (2), then 5 runs before/after (10)
+        snapshots.extend([{}] * 6)
         running: dict[str, dict[str, str]] = {}
         for item in param_sets:
             snapshots.append(dict(running))
@@ -199,6 +199,9 @@ def test_verify_workflow_rejects_invalid_and_unapproved_before_browser(tmp_path:
     async def fake_execute(workflow, inputs, page, **kwargs):
         if inputs == invalid_input_for(workflow) or (workflow.risk == "write" and not kwargs.get("approved")):
             return await real_execute(workflow, inputs, page, **kwargs)
+        if workflow.risk == "write" and inputs.get("email") == rejected_input_for(wf_id, "CA77")["email"]:
+            page.url = "http://127.0.0.1:18681/societe/card.php"
+            return ExecutionResult("uncertain", {}, [], "write dispatched but not confirmed")
         page.url = "http://127.0.0.1:18681/societe/card.php"
         return ExecutionResult("succeeded", {}, [])
 
@@ -218,8 +221,12 @@ def test_verify_workflow_rejects_invalid_and_unapproved_before_browser(tmp_path:
     assert report["invalid_input_check"]["rejected_before_browser_activity"] is True
     if risk == "write":
         assert report["unapproved_write_check"]["refused_before_browser_activity"] is True
+        assert report["rejected_by_application_check"]["passed"] is True
+        assert report["rejected_by_application_check"]["rest_unchanged"] is True
+        assert report["rejected_by_application_check"]["did_not_report_success"] is True
     else:
         assert report["unapproved_write_check"]["applicable"] is False
+        assert report["rejected_by_application_check"]["applicable"] is False
 
 
 def test_observed_cross_app_artifacts_are_valid_and_free_of_credentials():
@@ -230,16 +237,18 @@ def test_observed_cross_app_artifacts_are_valid_and_free_of_credentials():
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     assert summary["totals"]["workflow_count"] == 8
     assert summary["totals"]["compile_succeeded"] == 8
-    assert summary["totals"]["corrections_count"] == 0
-    assert summary["totals"]["raw_total_passed_runs"] == 40
-    assert summary["totals"]["total_passed_runs"] == 40
+    assert summary["totals"]["total_passed_runs"] == 35
     assert summary["totals"]["total_runs"] == 40
+    assert summary["totals"]["all_invalid_rejected"] is True
+    assert summary["totals"]["all_unapproved_refused"] is True
+    assert summary["totals"]["all_rejected_by_app_verified"] is True
+    assert summary["totals"]["all_unrelated_unchanged"] is True
     for wf_id in WORKFLOW_IDS:
         wf_dir = observed_root / wf_id
         compiled = json.loads((wf_dir / "compiled.json").read_text(encoding="utf-8"))
         wf_data = compiled["workflow"]
         wf = Workflow.model_validate(wf_data)
-        mapped = map_parameters(wf, execution_parameter_sets(wf_id, "CA03")[0])
+        mapped = map_parameters(wf, execution_parameter_sets(wf_id, "CA04")[0])
         assert wf.bind_inputs(mapped) == mapped
     raw_text = "\n".join(p.read_text(encoding="utf-8") for p in observed_root.rglob("*.json"))
     for forbidden in ("DOLI_ADMIN_PASSWORD", "ESPO_ADMIN_PASSWORD", "OPENAI_API_KEY", "sk-"):
@@ -248,4 +257,5 @@ def test_observed_cross_app_artifacts_are_valid_and_free_of_credentials():
 
 def test_harness_uses_product_openai_provider_without_wrapper():
     assert not hasattr(harness, "SchemaGuidedOpenAI")
+    assert not hasattr(harness, "compute_workflow_diff")
     assert harness.OpenAICompatibleProvider.__module__ == "workflowcapture.compiler"

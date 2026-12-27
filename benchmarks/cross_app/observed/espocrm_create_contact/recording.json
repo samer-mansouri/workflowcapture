@@ -1,11 +1,11 @@
 {
   "version": "1",
-  "id": "76247d4d-ba5f-4b03-9526-210d081a0f5c",
+  "id": "f020b4de-8965-4ce5-8580-8c92c5ca7377",
   "events": [
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798382636.9643586,
+      "timestamp": 1798398861.3294723,
       "context": {
         "navigation_source": "existing_tab"
       }
@@ -13,7 +13,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798382636.9993474,
+      "timestamp": 1798398861.3725872,
       "context": {
         "navigation_source": "native"
       }
@@ -21,7 +21,7 @@
     {
       "kind": "click",
       "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798382637.3886156,
+      "timestamp": 1798398861.875698,
       "selectors": [
         {
           "kind": "text",
@@ -36,7 +36,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/#Contact",
-      "timestamp": 1798382637.390398,
+      "timestamp": 1798398861.8797677,
       "context": {
         "navigation_source": "ui"
       }
@@ -44,7 +44,7 @@
     {
       "kind": "click",
       "url": "http://127.0.0.1:18682/#Contact",
-      "timestamp": 1798382637.5519402,
+      "timestamp": 1798398862.1067111,
       "selectors": [
         {
           "kind": "role",
@@ -64,7 +64,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/#Contact/create",
-      "timestamp": 1798382637.5529609,
+      "timestamp": 1798398862.1076634,
       "context": {
         "navigation_source": "ui"
       }
@@ -72,31 +72,31 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18682/#Contact/create",
-      "timestamp": 1798382637.658404,
+      "timestamp": 1798398862.264324,
       "selectors": [
         {
           "kind": "css",
           "value": "input[data-name=\"lastName\"]"
         }
       ],
-      "value": "DemoContact_CA03"
+      "value": "DemoContact_CA04"
     },
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18682/#Contact/create",
-      "timestamp": 1798382637.6662107,
+      "timestamp": 1798398862.2762117,
       "selectors": [
         {
           "kind": "css",
           "value": "input.form-control.email-address"
         }
       ],
-      "value": "demo.contact.ca03@example.test"
+      "value": "demo.contact.ca04@example.test"
     },
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18682/#Contact/create",
-      "timestamp": 1798382637.6726935,
+      "timestamp": 1798398862.2866096,
       "selectors": [
         {
           "kind": "css",
@@ -108,19 +108,19 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18682/#Contact/create",
-      "timestamp": 1798382637.7176254,
+      "timestamp": 1798398862.338163,
       "selectors": [
         {
           "kind": "css",
           "value": "textarea[data-name=\"description\"]"
         }
       ],
-      "value": "Demo contact creation CA03"
+      "value": "Demo contact creation CA04"
     },
     {
       "kind": "click",
       "url": "http://127.0.0.1:18682/#Contact/create",
-      "timestamp": 1798382637.719286,
+      "timestamp": 1798398862.339968,
       "selectors": [
         {
           "kind": "role",
@@ -139,8 +139,8 @@
     },
     {
       "kind": "navigate",
-      "url": "http://127.0.0.1:18682/#Contact/view/6b31242db50232d8c",
-      "timestamp": 1798382637.7769723,
+      "url": "http://127.0.0.1:18682/#Contact/view/6b31638e5b9a6c555",
+      "timestamp": 1798398862.4404206,
       "context": {
         "navigation_source": "ui"
       }
