@@ -1,0 +1,7 @@
+{
+  "name": "workflowcapture-browser-extension",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "tsc && node scripts/package.mjs", "test": "npm run build && node tests/core.test.mjs && node tests/package.test.mjs && node tests/permission.test.mjs && node tests/security.test.mjs" },
+  "devDependencies": { "typescript": "^5.6.3", "@types/chrome": "^0.0.280" }
+}
