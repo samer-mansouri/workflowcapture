@@ -54,18 +54,29 @@ def _safe_result(result, embeddings):
     }
 
 
-def main():
+def build_clients():
+    """Load private environment configuration and construct live retrieval clients."""
     load_private_env()
     required = ["OPENAI_API_KEY", "WC_NEO4J_PASSWORD", "WC_QDRANT_KEY"]
     missing = [key for key in required if not os.environ.get(key)]
     if missing:
         raise SystemExit(f"missing required private environment values: {','.join(missing)}")
     embeddings = OpenAIEmbeddings(os.environ["OPENAI_API_KEY"], dimensions=256)
-    vectors = QdrantCapabilities(os.environ.get("WC_QDRANT_URL", "http://127.0.0.1:17333"), os.environ["WC_QDRANT_KEY"], embeddings)
+    vectors = QdrantCapabilities(
+        os.environ.get("WC_QDRANT_URL", "http://127.0.0.1:17333"),
+        os.environ["WC_QDRANT_KEY"],
+        embeddings,
+    )
     graph = Neo4jKnowledge(
         os.environ.get("WC_NEO4J_URL", "http://127.0.0.1:17474"),
-        os.environ.get("WC_NEO4J_USER", "neo4j"), os.environ["WC_NEO4J_PASSWORD"],
+        os.environ.get("WC_NEO4J_USER", "neo4j"),
+        os.environ["WC_NEO4J_PASSWORD"],
     )
+    return embeddings, vectors, graph
+
+
+def main():
+    embeddings, vectors, graph = build_clients()
     vectors.initialize()
     result = CapabilityRetrieval(graph, vectors).application_evidence(
         os.environ.get("WC_PROJECT", "demo"), os.environ.get("WC_APPLICATION", "crm.example.test"),

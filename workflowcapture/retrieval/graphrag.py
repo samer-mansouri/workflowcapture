@@ -108,7 +108,7 @@ class CapabilityRetrieval:
     def retrieve(self, project, query, *, limit=5, origin=None):
         if not 1 <= limit <= 10:
             raise ValueError("retrieval limit must be between 1 and 10")
-        baseline = self.vectors.search(project, query, limit * 2, origin)
+        baseline = self.vectors.search(project, query, limit, origin)
         scores = {point["payload"]["key"]: point["score"] for point in baseline}
         evidence = self.graph.evidence(project, list(scores), limit * 2)
         for item in evidence:
@@ -135,16 +135,20 @@ class CapabilityRetrieval:
             raise ValueError("retrieval limit must be between 1 and 10")
         if not 0 <= traversal_depth <= 3:
             raise ValueError("graph traversal depth must be between 0 and 3")
-        baseline = self.vectors.search(project, query, limit * 2, application)
+        baseline = self.vectors.search(project, query, limit, application)
         scores = {point["payload"]["key"]: point["score"] for point in baseline}
         seeds = list(scores)
         rows = self.graph.query(
             f"""
-            UNWIND $seeds AS seed_key
+            UNWIND CASE WHEN size($seeds) = 0 THEN [] ELSE range(0, size($seeds) - 1) END AS seed_idx
+            WITH $seeds[seed_idx] AS seed_key, seed_idx
             MATCH (app:Application {{project:$project, origin:$application}})-[:EXPOSES]->
                   (seed:Capability {{key:seed_key, project:$project}})
             MATCH path=(seed)-[:REQUIRES*0..{traversal_depth}]->(cap:Capability {{project:$project}})
-            WITH cap, min(length(path)) AS depth, collect(DISTINCT seed.key)[..5] AS seed_keys
+            WITH cap, min(length(path)) AS depth, min(seed_idx) AS seed_rank,
+                 collect(DISTINCT seed.key)[..5] AS seed_keys
+            ORDER BY CASE WHEN depth = 0 THEN 0 ELSE 1 END, seed_rank, depth, cap.key
+            LIMIT $limit
             OPTIONAL MATCH (cap)-[:SUPPORTED_BY]->(ev:Evidence)
             WITH cap, depth, seed_keys, collect(DISTINCT ev.reference)[..5] AS references
             OPTIONAL MATCH (cap)-[:OBSERVED_SELECTOR]->(selector:ObservedSelector)
@@ -152,7 +156,6 @@ class CapabilityRetrieval:
                    cap.origin AS origin, cap.project AS project, depth, seed_keys,
                    references, collect(DISTINCT selector {{.kind, .value, .role}})[..5] AS selectors
             ORDER BY depth, key
-            LIMIT $limit
             """,
             project=project, application=application, seeds=seeds, limit=limit * 2,
         )

@@ -257,12 +257,16 @@ class Neo4jKnowledge:
         # preventing an unbounded tenant graph walk.
         return self.query(
             f"""
-            UNWIND $seeds AS seed_key
+            UNWIND CASE WHEN size($seeds) = 0 THEN [] ELSE range(0, size($seeds) - 1) END AS seed_idx
+            WITH $seeds[seed_idx] AS seed_key, seed_idx
             MATCH (revision:WorkflowRevision {{project:$project}})-[:CONTAINS]->
                   (seed:Capability {{key:seed_key, project:$project}})
             MATCH path=(seed)-[:REQUIRES*0..{traversal_depth}]->(cap:Capability)
             WHERE cap.project=$project
-            WITH cap, min(length(path)) AS depth, collect(DISTINCT seed.key)[..5] AS seed_keys
+            WITH cap, min(length(path)) AS depth, min(seed_idx) AS seed_rank,
+                 collect(DISTINCT seed.key)[..5] AS seed_keys
+            ORDER BY CASE WHEN depth = 0 THEN 0 ELSE 1 END, seed_rank, depth, cap.key
+            LIMIT $limit
             OPTIONAL MATCH (cap)-[:REQUIRES]->(prerequisite:Capability)
             WHERE prerequisite.project=$project
             WITH cap, depth, seed_keys,
@@ -277,6 +281,5 @@ class Neo4jKnowledge:
                    cap.origin AS origin, cap.project AS project, depth, seed_keys,
                    prerequisites, references, selectors
             ORDER BY depth, key
-            LIMIT $limit
             """, project=project, seeds=seeds, limit=limit,
         )
