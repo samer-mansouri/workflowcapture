@@ -65,12 +65,12 @@ def _raw_recording(recording_id: str = "rec-1") -> dict:
 def _make_store() -> tuple[Store, tempfile.NamedTemporaryFile]:
     db = tempfile.NamedTemporaryFile(suffix=".db")
     store = Store("sqlite:///" + db.name)
-    store.add_project("p1", "Project One", "key-1")
-    store.add_project("p2", "Project Two", "key-2")
+    store.add_project("p1", "Project One", "test-api-key-000001")
+    store.add_project("p2", "Project Two", "test-api-key-000002")
     return store, db
 
 
-def _headers(project_id: str = "p1", key: str = "key-1") -> dict[str, str]:
+def _headers(project_id: str = "p1", key: str = "test-api-key-000001") -> dict[str, str]:
     return {"X-Project-ID": project_id, "Authorization": f"Bearer {key}"}
 
 
@@ -80,7 +80,7 @@ def test_raw_recording_redacts_lists_gets_and_enforces_size_and_project_scope():
 
     created = client.post(
         "/v1/recordings/raw",
-        headers=_headers("p1", "key-1"),
+        headers=_headers("p1", "test-api-key-000001"),
         json={"name": "Login + Customer", "recording": _raw_recording()},
     )
     assert created.status_code == 201
@@ -98,17 +98,17 @@ def test_raw_recording_redacts_lists_gets_and_enforces_size_and_project_scope():
     assert body["recording"]["events"][0]["url"] == "https://example.test/login?page=1"
     assert body["recording"]["events"][1].get("value") is None
 
-    listed = client.get("/v1/recordings/raw", headers=_headers("p1", "key-1"))
+    listed = client.get("/v1/recordings/raw", headers=_headers("p1", "test-api-key-000001"))
     assert listed.status_code == 200
     assert len(listed.json()["items"]) == 1
 
-    fetched = client.get(f"/v1/recordings/raw/{body['id']}", headers=_headers("p1", "key-1"))
+    fetched = client.get(f"/v1/recordings/raw/{body['id']}", headers=_headers("p1", "test-api-key-000001"))
     assert fetched.status_code == 200
     assert fetched.json()["id"] == body["id"]
 
     # Cross-project isolation
-    assert client.get("/v1/recordings/raw", headers=_headers("p2", "key-2")).json()["items"] == []
-    assert client.get(f"/v1/recordings/raw/{body['id']}", headers=_headers("p2", "key-2")).status_code == 404
+    assert client.get("/v1/recordings/raw", headers=_headers("p2", "test-api-key-000002")).json()["items"] == []
+    assert client.get(f"/v1/recordings/raw/{body['id']}", headers=_headers("p2", "test-api-key-000002")).status_code == 404
 
     # Size limit
     oversized = {
@@ -127,7 +127,7 @@ def test_raw_recording_redacts_lists_gets_and_enforces_size_and_project_scope():
     }
     too_big = client.post(
         "/v1/recordings/raw",
-        headers=_headers("p1", "key-1"),
+        headers=_headers("p1", "test-api-key-000001"),
         json={"recording": oversized},
     )
     assert too_big.status_code == 413
@@ -143,11 +143,11 @@ def test_compile_raw_recording_returns_draft_and_fails_closed_without_fake_fallb
     client_no_key = TestClient(create_app(store))
     raw_id = client_no_key.post(
         "/v1/recordings/raw",
-        headers=_headers("p1", "key-1"),
+        headers=_headers("p1", "test-api-key-000001"),
         json={"recording": _raw_recording()},
     ).json()["id"]
 
-    missing_key_resp = client_no_key.post(f"/v1/recordings/{raw_id}/compile", headers=_headers("p1", "key-1"))
+    missing_key_resp = client_no_key.post(f"/v1/recordings/{raw_id}/compile", headers=_headers("p1", "test-api-key-000001"))
     assert missing_key_resp.status_code == 503
     assert missing_key_resp.json()["detail"]["code"] == "compiler_unconfigured"
 
@@ -159,7 +159,7 @@ def test_compile_raw_recording_returns_draft_and_fails_closed_without_fake_fallb
             raise RuntimeError("upstream gateway timeout")
 
     failing_client = TestClient(create_app(store, compiler_provider=FailingProvider()))
-    failed_resp = failing_client.post(f"/v1/recordings/{raw_id}/compile", headers=_headers("p1", "key-1"))
+    failed_resp = failing_client.post(f"/v1/recordings/{raw_id}/compile", headers=_headers("p1", "test-api-key-000001"))
     assert failed_resp.status_code == 502
     assert failed_resp.json()["detail"]["code"] == "compiler_failed"
 
@@ -177,7 +177,7 @@ def test_compile_raw_recording_returns_draft_and_fails_closed_without_fake_fallb
             }
 
     valid_client = TestClient(create_app(store, compiler_provider=ValidProvider()))
-    compiled = valid_client.post(f"/v1/recordings/{raw_id}/compile", headers=_headers("p1", "key-1"), json={})
+    compiled = valid_client.post(f"/v1/recordings/{raw_id}/compile", headers=_headers("p1", "test-api-key-000001"), json={})
     assert compiled.status_code == 200
     payload = compiled.json()
     assert payload["status"] == "draft"
@@ -187,9 +187,9 @@ def test_compile_raw_recording_returns_draft_and_fails_closed_without_fake_fallb
     assert payload["usage"]["total_tokens"] == 165
     assert payload["decisions"][0]["action_id"] == "fill_customer"
     # Compiling alone must not persist a saved workflow version.
-    assert valid_client.get("/v1/workflows", headers=_headers("p1", "key-1")).json()["items"] == []
+    assert valid_client.get("/v1/workflows", headers=_headers("p1", "test-api-key-000001")).json()["items"] == []
     # Cross-project compile must return 404.
-    assert valid_client.post(f"/v1/recordings/{raw_id}/compile", headers=_headers("p2", "key-2")).status_code == 404
+    assert valid_client.post(f"/v1/recordings/{raw_id}/compile", headers=_headers("p2", "test-api-key-000002")).status_code == 404
     db.close()
 
 
@@ -202,7 +202,7 @@ def test_save_version_ingests_knowledge_and_surfaces_failures_without_corrupting
 
     # Unconfigured knowledge skips ingestion cleanly.
     plain_client = TestClient(create_app(store))
-    skipped = plain_client.post("/v1/recordings", headers=_headers("p1", "key-1"), json={"workflow": _workflow("wf-1")})
+    skipped = plain_client.post("/v1/recordings", headers=_headers("p1", "test-api-key-000001"), json={"workflow": _workflow("wf-1")})
     assert skipped.status_code == 201
     assert skipped.json()["knowledge"]["status"] == "skipped"
 
@@ -240,7 +240,7 @@ def test_save_version_ingests_knowledge_and_surfaces_failures_without_corrupting
     indexed_client = TestClient(create_app(store, knowledge_service=retrieval))
     saved_v2 = indexed_client.post(
         "/v1/workflows/wf-1/versions",
-        headers=_headers("p1", "key-1"),
+        headers=_headers("p1", "test-api-key-000001"),
         json={"workflow": _workflow("wf-1", "Demo v2"), "explanations": {"fill_customer": "Fill customer name"}},
     )
     assert saved_v2.status_code == 201
@@ -249,13 +249,13 @@ def test_save_version_ingests_knowledge_and_surfaces_failures_without_corrupting
     assert retrieval.learned[0][0] == "p1"
 
     # Versions endpoint lists v1 and v2; cross-project returns 404.
-    versions = indexed_client.get("/v1/workflows/wf-1/versions", headers=_headers("p1", "key-1"))
+    versions = indexed_client.get("/v1/workflows/wf-1/versions", headers=_headers("p1", "test-api-key-000001"))
     assert versions.status_code == 200
     assert [v["version"] for v in versions.json()["items"]] == [1, 2]
-    assert indexed_client.get("/v1/workflows/wf-1/versions", headers=_headers("p2", "key-2")).status_code == 404
+    assert indexed_client.get("/v1/workflows/wf-1/versions", headers=_headers("p2", "test-api-key-000002")).status_code == 404
 
     # Search returns provenance.
-    search = indexed_client.get("/v1/capabilities/search", headers=_headers("p1", "key-1"), params={"q": "customer name"})
+    search = indexed_client.get("/v1/capabilities/search", headers=_headers("p1", "test-api-key-000001"), params={"q": "customer name"})
     assert search.status_code == 200
     item = search.json()["items"][0]
     assert item["provenance"]["prerequisites"] == ["go"]
@@ -271,13 +271,13 @@ def test_save_version_ingests_knowledge_and_surfaces_failures_without_corrupting
             raise RuntimeError("Qdrant connection refused")
 
     failing_client = TestClient(create_app(store, knowledge_service=FailingRetrieval()))
-    saved_v3 = failing_client.post("/v1/recordings", headers=_headers("p1", "key-1"), json={"workflow": _workflow("wf-1", "Demo v3")})
+    saved_v3 = failing_client.post("/v1/recordings", headers=_headers("p1", "test-api-key-000001"), json={"workflow": _workflow("wf-1", "Demo v3")})
     assert saved_v3.status_code == 201
     assert saved_v3.json()["version"] == 3
     assert saved_v3.json()["knowledge"]["status"] == "failed"
     assert "Neo4j connection refused" in saved_v3.json()["knowledge"]["error"]
-    assert failing_client.get("/v1/workflows/wf-1/versions/3", headers=_headers("p1", "key-1")).status_code == 200
-    assert failing_client.get("/v1/capabilities/search", headers=_headers("p1", "key-1"), params={"q": "customer"}).status_code == 502
+    assert failing_client.get("/v1/workflows/wf-1/versions/3", headers=_headers("p1", "test-api-key-000001")).status_code == 200
+    assert failing_client.get("/v1/capabilities/search", headers=_headers("p1", "test-api-key-000001"), params={"q": "customer"}).status_code == 502
     db.close()
 
 
@@ -289,53 +289,53 @@ def test_capability_search_rejects_unconfigured_blank_and_cross_project_evidence
     monkeypatch.delenv("WC_QDRANT_KEY", raising=False)
 
     unconfigured = TestClient(create_app(store))
-    assert unconfigured.get("/v1/capabilities/search", headers=_headers("p1", "key-1"), params={"q": "demo"}).status_code == 503
-    assert unconfigured.get("/v1/capabilities/search", headers=_headers("p1", "key-1"), params={"q": "   "}).status_code == 422
+    assert unconfigured.get("/v1/capabilities/search", headers=_headers("p1", "test-api-key-000001"), params={"q": "demo"}).status_code == 503
+    assert unconfigured.get("/v1/capabilities/search", headers=_headers("p1", "test-api-key-000001"), params={"q": "   "}).status_code == 422
 
     class LeakyRetrieval:
         def retrieve(self, project, query, *, limit=5, origin=None):
             return {"evidence": [{"key": "x", "project": "other-project"}], "vector_baseline": []}
 
     leaky_client = TestClient(create_app(store, knowledge_service=LeakyRetrieval()))
-    assert leaky_client.get("/v1/capabilities/search", headers=_headers("p1", "key-1"), params={"q": "demo"}).status_code == 502
+    assert leaky_client.get("/v1/capabilities/search", headers=_headers("p1", "test-api-key-000001"), params={"q": "demo"}).status_code == 502
     db.close()
 
 
 def test_executions_list_filter_events_and_openapi_completeness():
     store, db = _make_store()
     client = TestClient(create_app(store))
-    assert client.post("/v1/recordings", headers=_headers("p1", "key-1"), json={"workflow": _workflow("wf-a")}).status_code == 201
-    assert client.post("/v1/recordings", headers=_headers("p1", "key-1"), json={"workflow": _workflow("wf-b")}).status_code == 201
+    assert client.post("/v1/recordings", headers=_headers("p1", "test-api-key-000001"), json={"workflow": _workflow("wf-a")}).status_code == 201
+    assert client.post("/v1/recordings", headers=_headers("p1", "test-api-key-000001"), json={"workflow": _workflow("wf-b")}).status_code == 201
 
     e1 = client.post(
         "/v1/workflows/wf-a/versions/1/executions",
-        headers=_headers("p1", "key-1"),
+        headers=_headers("p1", "test-api-key-000001"),
         json={"inputs": {"customer_name": "Alpha"}},
     ).json()
     e2 = client.post(
         "/v1/workflows/wf-b/versions/1/executions",
-        headers=_headers("p1", "key-1"),
+        headers=_headers("p1", "test-api-key-000001"),
         json={"inputs": {"customer_name": "Beta"}},
     ).json()
     store.append_execution_event("p1", e1["id"], "recovery", "proposed", action_id="fill_customer", detail={"rationale": "test"})
 
-    all_execs = client.get("/v1/executions", headers=_headers("p1", "key-1"))
+    all_execs = client.get("/v1/executions", headers=_headers("p1", "test-api-key-000001"))
     assert all_execs.status_code == 200
     assert len(all_execs.json()["items"]) == 2
 
-    filtered = client.get("/v1/executions", headers=_headers("p1", "key-1"), params={"workflow_id": "wf-a", "status": "queued"})
+    filtered = client.get("/v1/executions", headers=_headers("p1", "test-api-key-000001"), params={"workflow_id": "wf-a", "status": "queued"})
     assert filtered.status_code == 200
     assert [item["id"] for item in filtered.json()["items"]] == [e1["id"]]
     assert [ev["event_type"] for ev in filtered.json()["items"][0]["events"]] == ["execution", "recovery"]
 
-    events_resp = client.get(f"/v1/executions/{e1['id']}/events", headers=_headers("p1", "key-1"))
+    events_resp = client.get(f"/v1/executions/{e1['id']}/events", headers=_headers("p1", "test-api-key-000001"))
     assert events_resp.status_code == 200
     assert events_resp.json()["items"][1]["status"] == "proposed"
 
     # Cross-project isolation
-    assert client.get("/v1/executions", headers=_headers("p2", "key-2")).json()["items"] == []
-    assert client.get(f"/v1/executions/{e2['id']}", headers=_headers("p2", "key-2")).status_code == 404
-    assert client.get(f"/v1/executions/{e2['id']}/events", headers=_headers("p2", "key-2")).status_code == 404
+    assert client.get("/v1/executions", headers=_headers("p2", "test-api-key-000002")).json()["items"] == []
+    assert client.get(f"/v1/executions/{e2['id']}", headers=_headers("p2", "test-api-key-000002")).status_code == 404
+    assert client.get(f"/v1/executions/{e2['id']}/events", headers=_headers("p2", "test-api-key-000002")).status_code == 404
 
     openapi = client.get("/openapi.json").json()
     for path in (

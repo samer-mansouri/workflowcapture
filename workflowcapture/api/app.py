@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from workflowcapture.compiler import compile_recording
 from workflowcapture.schema import Workflow
 
+from .auth import api_key_actor
 from .models import (
     AuditEventListResponse,
     CapabilityProvenance,
@@ -39,7 +40,13 @@ from .models import (
     WorkflowSaveResponse,
     WorkflowVersionResponse,
 )
-from .redaction import MAX_RAW_REQUEST_BYTES, RecordingTooLargeError, redact_raw_recording
+from .redaction import (
+    MAX_RAW_REQUEST_BYTES,
+    MAX_REQUEST_BODY_BYTES,
+    RecordingTooLargeError,
+    redact_raw_recording,
+    sanitize_validation_errors,
+)
 from .services import (
     KnowledgeService,
     ServiceUnconfiguredError,
@@ -133,7 +140,6 @@ def create_app(
             worker = JobWorker(
                 StoreJobRepository(db),
                 browser_factory,
-                approved=os.getenv("WORKFLOWCAPTURE_EXECUTION_APPROVED", "").lower() in {"1", "true", "yes"},
                 recovery_hook=recovery_hook,
             )
             stop = asyncio.Event()
@@ -156,36 +162,78 @@ def create_app(
     )
 
     @api.middleware("http")
-    async def limit_raw_recording_body(request: Request, call_next):
+    async def enforce_request_body_limit(request: Request, call_next):
         if request.method == "POST" and request.url.path == "/v1/recordings/raw":
-            body = await request.body()
-            if len(body) > MAX_RAW_REQUEST_BYTES:
+            limit = MAX_RAW_REQUEST_BYTES
+            code = "recording_too_large"
+            message = "raw recording exceeds maximum size limit"
+        else:
+            limit = MAX_REQUEST_BODY_BYTES
+            code = "payload_too_large"
+            message = "request body exceeds maximum size limit"
+
+        content_length = request.headers.get("content-length")
+        if content_length is not None:
+            try:
+                declared = int(content_length)
+            except ValueError:
                 return JSONResponse(
-                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    content={"detail": {"code": "recording_too_large", "message": "raw recording exceeds maximum size limit"}},
+                    status_code=400,
+                    content={"detail": {"code": "invalid_content_length", "message": "invalid Content-Length header"}},
                 )
+            if declared < 0:
+                return JSONResponse(
+                    status_code=400,
+                    content={"detail": {"code": "invalid_content_length", "message": "invalid Content-Length header"}},
+                )
+            if declared > limit:
+                return JSONResponse(status_code=413, content={"detail": {"code": code, "message": message}})
+
+        chunks: list[bytes] = []
+        total = 0
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > limit:
+                return JSONResponse(status_code=413, content={"detail": {"code": code, "message": message}})
+            chunks.append(chunk)
+        request._body = b"".join(chunks)
         return await call_next(request)
 
     def project(
         x_project_id: str | None = Header(None, alias="X-Project-ID"),
         authorization: str | None = Header(None),
     ) -> tuple[str, str]:
-        if not authorization or not authorization.startswith("Bearer ") or not x_project_id:
+        if (
+            not x_project_id
+            or not x_project_id.strip()
+            or not authorization
+            or not authorization.startswith("Bearer ")
+        ):
             raise HTTPException(
                 status_code=401,
                 detail={"code": "unauthorized", "message": "Bearer authentication required"},
                 headers={"WWW-Authenticate": "Bearer"},
             )
         token = authorization[7:]
+        if not token or not token.strip():
+            raise HTTPException(
+                status_code=401,
+                detail={"code": "unauthorized", "message": "Bearer authentication required"},
+                headers={"WWW-Authenticate": "Bearer"},
+            )
         if not db.project(x_project_id, token):
             raise HTTPException(status_code=403, detail={"code": "forbidden", "message": "project access denied"})
-        return x_project_id, "api-key"
+        return x_project_id, api_key_actor(token)
 
     @api.exception_handler(RequestValidationError)
     async def request_validation_error(_: Request, exc: RequestValidationError):
         return JSONResponse(
             status_code=422,
-            content={"code": "validation_error", "message": "request validation failed", "errors": exc.errors()},
+            content={
+                "code": "validation_error",
+                "message": "request validation failed",
+                "errors": sanitize_validation_errors(exc.errors()),
+            },
         )
 
     async def save_workflow_version(
@@ -255,7 +303,7 @@ def create_app(
             redacted, size_bytes = redact_raw_recording(payload.recording)
         except RecordingTooLargeError as exc:
             raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                status_code=413,
                 detail={"code": "recording_too_large", "message": str(exc)},
             ) from exc
         item = db.create_raw_recording(
@@ -454,10 +502,31 @@ def create_app(
             definition.bind_inputs(payload.inputs)
         except (ValidationError, ValueError) as exc:
             raise HTTPException(status_code=422, detail={"code": "input_invalid", "message": str(exc)}) from exc
-        if definition.risk == "write" and not payload.approved:
+        if (definition.risk == "write" or definition.review_required) and not payload.approved:
             raise HTTPException(status_code=409, detail={"code": "approval_required", "message": "write workflow requires approval"})
-        job = db.execution(project_id, workflow_id, version, payload.inputs, payload.timeout_seconds, payload.approved)
-        db.audit(project_id, actor, "execution.queued", "execution", job["id"], {"workflow_version": version})
+        approved_by = actor if payload.approved else None
+        job = db.execution(
+            project_id,
+            workflow_id,
+            version,
+            payload.inputs,
+            payload.timeout_seconds,
+            payload.approved,
+            approved_by=approved_by,
+        )
+        db.audit(
+            project_id,
+            actor,
+            "execution.queued",
+            "execution",
+            job["id"],
+            {
+                "workflow_version": version,
+                "approved": bool(payload.approved),
+                "approved_by": job["approved_by"],
+                "approved_at": job["approved_at"],
+            },
+        )
         return ExecutionResponse(**{k: v for k, v in job.items() if k != "project_id"})
 
     @api.get("/v1/executions", response_model=ExecutionListResponse, tags=["executions"])

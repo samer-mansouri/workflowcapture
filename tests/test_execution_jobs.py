@@ -62,13 +62,13 @@ def test_postgres_worker_claim_recovery_finish_and_browser_effect():
     url = os.environ["WORKFLOWCAPTURE_TEST_POSTGRES_URL"]
     project_id = f"project-{uuid.uuid4()}"
     store = PostgresStore(url)
-    store.add_project(project_id, "project", f"key-{uuid.uuid4()}")
+    base_server, base_thread, base = _server()
+    store.add_project(project_id, "project", f"key-{uuid.uuid4()}", allowed_origins=[base], allow_private_origins=True)
     store._execute(
         "UPDATE executions SET status='uncertain', error='isolated integration cleanup' WHERE project_id=? AND status='queued'",
         (project_id,),
     )
     store._conn.commit()
-    base_server, base_thread, base = _server()
     initial_hits = _Handler.hits
     initial_save_calls = _Handler.save_calls
     try:
@@ -96,6 +96,7 @@ def test_postgres_worker_claim_recovery_finish_and_browser_effect():
         store._conn.commit()
         assert repository.recover_running("new-worker") == 1
         assert repository.claim_next("new-worker") is None
+        assert store._conn.info.transaction_status.name == "IDLE"
 
         browser_job = store.execution(project_id, "job", 1, {}, 30, approved=True)
 
@@ -103,7 +104,7 @@ def test_postgres_worker_claim_recovery_finish_and_browser_effect():
             async with async_playwright() as playwright:
                 async def browser():
                     return await playwright.chromium.launch()
-                worker = JobWorker(repository, browser, approved=True, allowed_origins={base})
+                worker = JobWorker(repository, browser, allowed_origins={base}, allow_private_origins=True)
                 return await worker.run_once()
 
         result = asyncio.run(run_browser_job())
@@ -130,16 +131,16 @@ def test_worker_consumes_queued_job_with_real_browser_effect(tmp_path):
     initial_hits = _Handler.hits
     initial_save_calls = _Handler.save_calls
     store = Store(f"sqlite:///{tmp_path / 'jobs.db'}")
-    store.add_project("p", "project", "key")
+    store.add_project("p", "project", "test-api-key-jobs-1", allowed_origins=[base], allow_private_origins=True)
     store.create_workflow("p", "job", _workflow(base))
-    job = store.execution("p", "job", 1, {}, 30)
+    job = store.execution("p", "job", 1, {}, 30, approved=True)
     repository = StoreJobRepository(store)
 
     async def run():
         async with async_playwright() as playwright:
             async def browser():
                 return await playwright.chromium.launch()
-            worker = JobWorker(repository, browser, approved=True, allowed_origins={base})
+            worker = JobWorker(repository, browser)
             return await worker.run_once()
 
     try:
@@ -159,7 +160,7 @@ def test_worker_consumes_queued_job_with_real_browser_effect(tmp_path):
 
 def test_restart_recovery_marks_running_uncertain_without_requeue(tmp_path):
     store = Store(f"sqlite:///{tmp_path / 'jobs.db'}")
-    store.add_project("p", "project", "key")
+    store.add_project("p", "project", "test-api-key-jobs-2")
     store.create_workflow("p", "job", {"version": "1", "id": "job", "name": "job", "objective": "x", "risk": "read", "review_required": False, "actions": []})
     job = store.execution("p", "job", 1, {})
     repository = StoreJobRepository(store)
@@ -178,7 +179,7 @@ def test_restart_recovery_marks_running_uncertain_without_requeue(tmp_path):
 def test_worker_invokes_injectable_recovery_hook_on_failure(tmp_path):
     server, thread, base = _server()
     store = Store(f"sqlite:///{tmp_path / 'jobs.db'}")
-    store.add_project("p", "project", "key")
+    store.add_project("p", "project", "test-api-key-jobs-3", allowed_origins=[base], allow_private_origins=True)
     broken_workflow = {
         "version": "1",
         "id": "broken",
@@ -224,6 +225,7 @@ def test_worker_invokes_injectable_recovery_hook_on_failure(tmp_path):
                 repository,
                 browser,
                 allowed_origins={base},
+                allow_private_origins=True,
                 recovery_hook=RuntimeHook(),
             )
             return await worker.run_once()

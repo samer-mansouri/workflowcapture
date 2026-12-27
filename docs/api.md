@@ -8,11 +8,11 @@ All `/v1/*` endpoints are project-scoped and fail closed on authentication or pr
 Every `/v1/*` request requires both headers:
 
 - `X-Project-ID`: Nonempty project identifier.
-- `Authorization: Bearer <api_key>`: Project API key.
+- `Authorization: Bearer <api_key>`: Project API key (minimum 16 characters when provisioned; stored as a cryptographic hash and verified in constant time).
 
 Error responses:
 
-- `401 Unauthorized` (missing headers or non-Bearer `Authorization`), with `WWW-Authenticate: Bearer`:
+- `401 Unauthorized` (missing headers, empty Bearer token, or non-Bearer `Authorization`), with `WWW-Authenticate: Bearer`:
   ```json
   { "detail": { "code": "unauthorized", "message": "Bearer authentication required" } }
   ```
@@ -25,11 +25,13 @@ Cross-project resource IDs never leak data from another project and return `404 
 
 ## Standard Error Shapes
 
-- FastAPI request schema validation (`422 Unprocessable Entity`):
+- FastAPI request schema validation (`422 Unprocessable Entity`), with raw `input` values stripped from `errors`:
   ```json
   { "code": "validation_error", "message": "request validation failed", "errors": [...] }
   ```
-- Application domain/service errors (`404`, `409`, `413`, `422`, `502`, `503`):
+- Request body size limits (`413 Payload Too Large`):
+  - All endpoints enforce a `1,048,576`-byte (1 MiB) request body limit (`code: "payload_too_large"`), except `POST /v1/recordings/raw`, which enforces `1,050,000` bytes (`code: "recording_too_large"`).
+- Application domain/service errors (`400`, `404`, `409`, `413`, `422`, `502`, `503`):
   ```json
   { "detail": { "code": "<error_code>", "message": "<human_message>" } }
   ```
@@ -267,7 +269,9 @@ Search indexed workflow capabilities in the authenticated project using GraphRAG
 ## Executions and Events
 
 ### `POST /v1/workflows/{workflow_id}/versions/{version}/executions`
-Validate inputs against the workflow's parameter schema and enqueue an execution job. Write workflows (`risk: "write"`) require `approved: true`.
+Validate inputs against the workflow's parameter schema and enqueue an execution job. Write or review-required workflows (`risk: "write"` or `review_required: true`) require `approved: true`, which records `approved_by` and `approved_at` per execution.
+The background worker executes only against explicit operator-configured per-project `allowed_origins` (never derived from the workflow, failing closed when unset, and rejecting loopback/private/link-local origins unless `allow_private_origins` is explicitly opted in for the project). Any failure after a side-effect action may have been dispatched is persisted as `uncertain` with durable replay state.
+Sensitive keys and credential-like values in execution `inputs`, `outputs`, and event `detail` are redacted (`"[REDACTED]"`) in API responses and persisted outputs/events.
 
 - Request body (`ExecutionCreate`):
   ```json
@@ -290,6 +294,8 @@ Validate inputs against the workflow's parameter schema and enqueue an execution
     "error": null,
     "timeout_seconds": 300,
     "approved": true,
+    "approved_by": "api-key:9f86d081884c",
+    "approved_at": "2026-12-27T10:17:00+00:00",
     "created_at": "2026-12-27T10:17:00+00:00",
     "finished_at": null,
     "events": [
@@ -301,7 +307,7 @@ Validate inputs against the workflow's parameter schema and enqueue an execution
         "kind": null,
         "status": "queued",
         "error": null,
-        "detail": { "workflow_version": 1, "approved": true },
+        "detail": { "workflow_version": 1, "approved": true, "approved_by": "api-key:9f86d081884c", "approved_at": "2026-12-27T10:17:00+00:00" },
         "created_at": "2026-12-27T10:17:00+00:00"
       }
     ]
@@ -360,7 +366,7 @@ List project audit events, newest first.
     "items": [
       {
         "id": "...",
-        "actor": "api-key",
+        "actor": "api-key:9f86d081884c",
         "action": "recording.created",
         "resource_type": "workflow",
         "resource_id": "update-company",

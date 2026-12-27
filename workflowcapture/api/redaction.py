@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping, Sequence
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -10,6 +11,8 @@ from .models import RawRecording
 
 MAX_RAW_RECORDING_BYTES = 1_000_000
 MAX_RAW_REQUEST_BYTES = 1_050_000
+MAX_REQUEST_BODY_BYTES = 1_048_576
+REDACTED_PLACEHOLDER = "[REDACTED]"
 
 _SENSITIVE_KEY = re.compile(
     r"(?:pass(?:word|wd)?|secret|token|csrf|xsrf|auth(?:orization)?|"
@@ -110,3 +113,43 @@ def redact_raw_recording(recording: RawRecording) -> tuple[dict[str, Any], int]:
             f"raw recording exceeds maximum size limit of {MAX_RAW_RECORDING_BYTES} bytes"
         )
     return result, len(encoded)
+
+
+def redact_mapping(value: Any) -> Any:
+    """Recursively redact sensitive keys and credential-like values in JSON structures."""
+    if isinstance(value, Mapping):
+        cleaned: dict[str, Any] = {}
+        for key, item in value.items():
+            key_str = str(key)
+            if _SENSITIVE_KEY.search(key_str) and item is not None:
+                cleaned[key_str] = REDACTED_PLACEHOLDER
+            else:
+                cleaned[key_str] = redact_mapping(item)
+        return cleaned
+    if isinstance(value, list):
+        return [redact_mapping(item) for item in value]
+    if isinstance(value, str) and _SENSITIVE_VALUE.search(value):
+        return REDACTED_PLACEHOLDER
+    return value
+
+
+def sanitize_validation_errors(errors: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Strip raw input values and unsafe context objects from FastAPI validation errors."""
+    sanitized: list[dict[str, Any]] = []
+    for err in errors:
+        item: dict[str, Any] = {
+            "type": str(err.get("type", "validation_error")),
+            "loc": list(err.get("loc") or ()),
+            "msg": str(err.get("msg", "validation error")),
+        }
+        ctx = err.get("ctx")
+        if isinstance(ctx, Mapping):
+            safe_ctx = {
+                str(k): v
+                for k, v in ctx.items()
+                if isinstance(v, (int, float, bool))
+            }
+            if safe_ctx:
+                item["ctx"] = safe_ctx
+        sanitized.append(item)
+    return sanitized

@@ -155,6 +155,8 @@ class ExecutionResponse(StrictAPIModel):
     error: str | None = None
     timeout_seconds: int
     approved: bool = False
+    approved_by: str | None = None
+    approved_at: str | None = None
     created_at: str
     finished_at: str | None = None
     events: list[ExecutionEventResponse] = Field(default_factory=list)
