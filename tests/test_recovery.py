@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import asyncio
+import json
+
 import pytest
 
 from workflowcapture.recovery import (
@@ -115,13 +118,34 @@ def test_replay_keeps_failed_write_blocked_until_verification():
     assert not ledger.should_dispatch(save)
 
 
-def test_openai_provider_uses_strict_structured_output_schema():
-    from workflowcapture.recovery import _proposal_schema
+def test_openai_provider_uses_strict_structured_output_schema(monkeypatch):
+    from workflowcapture import recovery
 
-    schema = _proposal_schema()
+    captured = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return b'{"choices":[{"message":{"content":"{}"}}]}'
+
+    def fake_urlopen(request, timeout):
+        captured["body"] = json.loads(request.data)
+        return Response()
+
+    monkeypatch.setattr(recovery, "urlopen", fake_urlopen)
+    asyncio.run(recovery.OpenAIRepairProvider(api_key="test-key").propose("prompt"))
+    schema = captured["body"]["response_format"]["json_schema"]["schema"]
+    selector = schema["$defs"]["Selector"]
+    assert selector["required"] == ["kind", "value", "role"]
+    assert selector["additionalProperties"] is False
+    assert "default" not in selector["properties"]["role"]
+    assert "title" not in selector["properties"]["role"]
     assert schema["additionalProperties"] is False
-    assert "selectors" in schema["required"]
-    assert "code" not in schema["properties"]
 
 
 

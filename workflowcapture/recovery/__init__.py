@@ -121,7 +121,27 @@ class OpenAIRepairProvider:
 
 
 def _proposal_schema() -> dict[str, Any]:
-    return RepairProposal.model_json_schema()
+    """Return the strict subset of the proposal schema accepted by OpenAI."""
+    schema = RepairProposal.model_json_schema()
+
+    def sanitize(node: Any) -> Any:
+        if isinstance(node, list):
+            return [sanitize(item) for item in node]
+        if not isinstance(node, dict):
+            return node
+        result = {
+            key: sanitize(value)
+            for key, value in node.items()
+            if key not in {"default", "title", "description", "minLength", "maxLength", "minItems", "maxItems"}
+        }
+        if result.get("type") == "object":
+            properties = result.get("properties", {})
+            result["properties"] = properties
+            result["required"] = list(properties)
+            result["additionalProperties"] = False
+        return result
+
+    return sanitize(schema)
 
 
 def _selector_key(selector: Selector) -> tuple[str, str | None, str]:
