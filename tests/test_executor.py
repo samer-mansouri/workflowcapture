@@ -76,7 +76,7 @@ def test_real_browser_order_outputs_side_effects_and_evidence(loopback, tmp_path
             browser = await playwright.chromium.launch()
             page = await browser.new_page()
             result = await execute(_workflow(base), {"name": "Ada"}, page,
-                                   allowed_origins={base}, approved=True, evidence_dir=tmp_path)
+                                   allowed_origins={base}, approved=True, allow_private_origins=True, evidence_dir=tmp_path)
             await browser.close()
             return result
 
@@ -96,7 +96,7 @@ def test_inputs_are_validated_before_browser_work(loopback):
         async with async_playwright() as playwright:
             browser = await playwright.chromium.launch()
             page = await browser.new_page()
-            result = await execute(workflow, {}, page, allowed_origins={base}, approved=True)
+            result = await execute(workflow, {}, page, allowed_origins={base}, approved=True, allow_private_origins=True)
             current_url = page.url
             await browser.close()
             return result, current_url
@@ -119,7 +119,7 @@ def test_exact_origin_restriction_and_strict_selector_failure(loopback):
         async with async_playwright() as playwright:
             browser = await playwright.chromium.launch()
             page = await browser.new_page()
-            result = await execute(workflow, {}, page, allowed_origins={base + "/not-an-origin"})
+            result = await execute(workflow, {}, page, allowed_origins={base + "/not-an-origin"}, allow_private_origins=True)
             await browser.close()
             return result
 
@@ -143,7 +143,7 @@ def test_side_effect_is_not_retried(loopback):
         async with async_playwright() as playwright:
             browser = await playwright.chromium.launch()
             page = await browser.new_page()
-            result = await execute(workflow, {}, page, allowed_origins={base}, approved=True)
+            result = await execute(workflow, {}, page, allowed_origins={base}, approved=True, allow_private_origins=True)
             await browser.close()
             return result
 
@@ -173,7 +173,7 @@ def test_false_branch_and_parameterized_text_selector(loopback):
         async with async_playwright() as playwright:
             browser = await playwright.chromium.launch()
             page = await browser.new_page()
-            return await execute(workflow, {"target": "Save"}, page, allowed_origins={base})
+            return await execute(workflow, {"target": "Save"}, page, allowed_origins={base}, allow_private_origins=True)
 
     result = asyncio.run(run())
     assert result.status == "succeeded"
@@ -193,7 +193,7 @@ def test_action_waits_for_delayed_semantic_target(loopback):
         async with async_playwright() as playwright:
             browser = await playwright.chromium.launch()
             page = await browser.new_page()
-            return await execute(workflow, {"name": "Ada"}, page, allowed_origins={base}, approved=True)
+            return await execute(workflow, {"name": "Ada"}, page, allowed_origins={base}, approved=True, allow_private_origins=True)
 
     result = asyncio.run(run())
     assert result.status == "succeeded"
@@ -237,7 +237,7 @@ def test_repaired_action_waits_for_postcondition(loopback):
             browser = await playwright.chromium.launch()
             page = await browser.new_page()
             try:
-                return await execute(wf, {}, page, allowed_origins={base}, recovery_runtime=_FakeRecovery())
+                return await execute(wf, {}, page, allowed_origins={base}, allow_private_origins=True, recovery_runtime=_FakeRecovery())
             finally:
                 await browser.close()
 
@@ -312,7 +312,7 @@ def test_repaired_action_enforces_page_origin_allowlist():
         ],
     })
 
-    result = asyncio.run(execute(wf, {}, _FakePage(), allowed_origins={base}, recovery_runtime=_EscapeRecovery()))
+    result = asyncio.run(execute(wf, {}, _FakePage(), allowed_origins={base}, allow_private_origins=True, recovery_runtime=_EscapeRecovery()))
     assert result.status == "failed"
     assert any(
         event.get("status") == "repair_failed" and "origin" in event.get("error", "")
@@ -339,7 +339,7 @@ def test_replay_blocked_unresolved_write_returns_uncertain(loopback):
             browser = await playwright.chromium.launch()
             page = await browser.new_page()
             try:
-                return await execute(wf, {}, page, allowed_origins={base}, approved=True, replay_ledger=ledger)
+                return await execute(wf, {}, page, allowed_origins={base}, approved=True, allow_private_origins=True, replay_ledger=ledger)
             finally:
                 await browser.close()
 
@@ -371,7 +371,7 @@ def test_replay_completed_write_skipped_and_satisfies_depends_on(loopback):
             browser = await playwright.chromium.launch()
             page = await browser.new_page()
             try:
-                return await execute(wf, {}, page, allowed_origins={base}, approved=True, replay_ledger=ledger)
+                return await execute(wf, {}, page, allowed_origins={base}, approved=True, allow_private_origins=True, replay_ledger=ledger)
             finally:
                 await browser.close()
 
@@ -397,7 +397,7 @@ def test_workflow_postconditions_wait_up_to_bounded_timeout(loopback, monkeypatc
             browser = await playwright.chromium.launch()
             page = await browser.new_page()
             try:
-                return await execute(wf, {"name": "Ada"}, page, allowed_origins={base}, approved=True)
+                return await execute(wf, {"name": "Ada"}, page, allowed_origins={base}, approved=True, allow_private_origins=True)
             finally:
                 await browser.close()
 
@@ -417,7 +417,7 @@ def test_workflow_postconditions_wait_up_to_bounded_timeout(loopback, monkeypatc
             browser = await playwright.chromium.launch()
             page = await browser.new_page()
             try:
-                return await execute(wf_fail, {"name": "Ada"}, page, allowed_origins={base}, approved=True)
+                return await execute(wf_fail, {"name": "Ada"}, page, allowed_origins={base}, approved=True, allow_private_origins=True)
             finally:
                 await browser.close()
 
@@ -439,7 +439,7 @@ def test_workflow_postconditions_wait_up_to_bounded_timeout(loopback, monkeypatc
             browser = await playwright.chromium.launch()
             page = await browser.new_page()
             try:
-                return await execute(wf_read_fail, {}, page, allowed_origins={base})
+                return await execute(wf_read_fail, {}, page, allowed_origins={base}, allow_private_origins=True)
             finally:
                 await browser.close()
 
@@ -524,7 +524,7 @@ def test_write_without_postcondition_or_rejected_by_page_returns_uncertain_with_
                 browser = await playwright.chromium.launch()
                 try:
                     p1 = await browser.new_page()
-                    no_post_res = await execute(wf_no_post, {}, p1, allowed_origins={base}, approved=True)
+                    no_post_res = await execute(wf_no_post, {}, p1, allowed_origins={base}, approved=True, allow_private_origins=True)
 
                     # A check that already held on the form proves nothing about the write.
                     for already_true in (
@@ -537,12 +537,12 @@ def test_write_without_postcondition_or_rejected_by_page_returns_uncertain_with_
                     ):
                         weak = Workflow.model_validate({**wf_no_post.model_dump(exclude_none=True), **already_true})
                         weak_page = await browser.new_page()
-                        weak_res = await execute(weak, {}, weak_page, allowed_origins={base}, approved=True)
+                        weak_res = await execute(weak, {}, weak_page, allowed_origins={base}, approved=True, allow_private_origins=True)
                         assert weak_res.status == "uncertain", already_true
                         assert "write dispatched but not confirmed" in (weak_res.error or "")
 
                     p2 = await browser.new_page()
-                    ok_res = await execute(wf_tpl, {"email": "ok", "password": "MySecretPassword99"}, p2, allowed_origins={base}, approved=True)
+                    ok_res = await execute(wf_tpl, {"email": "ok", "password": "MySecretPassword99"}, p2, allowed_origins={base}, approved=True, allow_private_origins=True)
 
                     p3 = await browser.new_page()
                     ledger = ReplayLedger()
@@ -552,6 +552,7 @@ def test_write_without_postcondition_or_rejected_by_page_returns_uncertain_with_
                         p3,
                         allowed_origins={base},
                         approved=True,
+                        allow_private_origins=True,
                         replay_ledger=ledger,
                     )
                     # Attempting replay must not repeat the write.
@@ -562,6 +563,7 @@ def test_write_without_postcondition_or_rejected_by_page_returns_uncertain_with_
                         p4,
                         allowed_origins={base},
                         approved=True,
+                        allow_private_origins=True,
                         replay_ledger=ledger,
                     )
                     return no_post_res, ok_res, rej_res, replay_res

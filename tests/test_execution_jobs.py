@@ -208,20 +208,18 @@ def test_worker_invokes_injectable_recovery_hook_on_failure(tmp_path):
     job = store.execution("p", "broken", 1, {}, 30)
     repository = StoreJobRepository(store)
 
-    class RuntimeHook:
-        async def propose(self, workflow, action, error, *, origin=None):
-            assert workflow.id == "broken"
-            assert action.id == "click_missing"
-            assert origin == base
-            return (
-                {
-                    "action_id": action.id,
-                    "selectors": [{"kind": "css", "value": "#save"}],
-                    "rationale": "Found #save button in graph evidence.",
-                    "evidence_refs": ["rev:click_missing"],
-                },
-                [{"key": "rev:click_missing"}],
-            )
+    async def post_failure_hook(*, project_id, execution_id, workflow, action, result, origin):
+        assert project_id == "p"
+        assert execution_id == job["id"]
+        assert workflow.id == "broken"
+        assert action is not None and action.id == "click_missing"
+        assert origin == base
+        return {
+            "action_id": action.id,
+            "selectors": [{"kind": "css", "value": "#save"}],
+            "rationale": "Found #save button in graph evidence.",
+            "evidence_refs": ["rev:click_missing"],
+        }
 
     async def run():
         async with async_playwright() as playwright:
@@ -233,7 +231,7 @@ def test_worker_invokes_injectable_recovery_hook_on_failure(tmp_path):
                 browser,
                 allowed_origins={base},
                 allow_private_origins=True,
-                recovery_hook=RuntimeHook(),
+                recovery_hook=post_failure_hook,
             )
             return await worker.run_once()
 
@@ -246,7 +244,152 @@ def test_worker_invokes_injectable_recovery_hook_on_failure(tmp_path):
         assert len(recovery_events) == 1
         assert recovery_events[0]["status"] == "proposed"
         assert recovery_events[0]["action_id"] == "click_missing"
-        assert recovery_events[0]["detail"]["evidence_count"] == 1
+    finally:
+        server.shutdown()
+        thread.join()
+        store._conn.close()
+
+
+def test_worker_wires_per_project_recovery_runtime_record_outcome_and_exceptions(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from workflowcapture.api.app import create_app
+    from workflowcapture.api.services import build_recovery_hook_from_env
+    from workflowcapture.recovery import RecoveryRuntime
+
+    # 1. Recovery hook is off when Neo4j, Qdrant, or OPENAI_API_KEY is missing.
+    for missing in ("WORKFLOWCAPTURE_NEO4J_URL", "WC_NEO4J_PASSWORD", "WORKFLOWCAPTURE_QDRANT_URL", "WC_QDRANT_KEY", "OPENAI_API_KEY"):
+        monkeypatch.setenv("WORKFLOWCAPTURE_NEO4J_URL", "http://127.0.0.1:17474")
+        monkeypatch.setenv("WC_NEO4J_PASSWORD", "neo4j-pass")
+        monkeypatch.setenv("WORKFLOWCAPTURE_QDRANT_URL", "http://127.0.0.1:17333")
+        monkeypatch.setenv("WC_QDRANT_KEY", "qdrant-key")
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-test-123456789012")
+        monkeypatch.delenv(missing, raising=False)
+        assert build_recovery_hook_from_env() is None
+
+    monkeypatch.setenv("WORKFLOWCAPTURE_NEO4J_URL", "http://127.0.0.1:17474")
+    monkeypatch.setenv("WC_NEO4J_PASSWORD", "neo4j-pass")
+    monkeypatch.setenv("WORKFLOWCAPTURE_QDRANT_URL", "http://127.0.0.1:17333")
+    monkeypatch.setenv("WC_QDRANT_KEY", "qdrant-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-123456789012")
+    hook = build_recovery_hook_from_env()
+    assert hook is not None
+
+    # 2. Per-project RecoveryRuntime recovers broken selector in-flight, respects write_guard_exceptions,
+    #    persists recovery events exposed via API, and calls Neo4jKnowledge.record_outcome after each run.
+    server, thread, base = _server()
+    initial_save_calls = _Handler.save_calls
+    store = Store(f"sqlite:///{tmp_path / 'recovery_wiring.db'}")
+    api_key = "test-api-key-jobs-recovery-1"
+    store.add_project(
+        "proj-rec",
+        "Recovery Project",
+        api_key,
+        allowed_origins=[base],
+        allow_private_origins=True,
+        write_guard_exceptions=[f"POST {base}/saved"],
+    )
+    wf = {
+        "version": "1",
+        "id": "recover-in-flight",
+        "name": "recover-in-flight",
+        "objective": "click save via repaired selector",
+        "risk": "read",
+        "review_required": False,
+        "actions": [
+            {"id": "go", "kind": "navigate", "url": base},
+            {
+                "id": "click_save",
+                "kind": "click",
+                "selectors": [{"kind": "css", "value": "#broken-selector"}],
+                "timeout_ms": 200,
+                "side_effect": False,
+            },
+        ],
+    }
+    store.create_workflow("proj-rec", "recover-in-flight", wf)
+    job = store.execution("proj-rec", "recover-in-flight", 1, {}, 30, approved=False)
+    repository = StoreJobRepository(store)
+
+    class FakeRetrieval:
+        def retrieve(self, project, query, *, limit=5, origin=None):
+            assert project == "proj-rec"
+            return {
+                "evidence": [
+                    {
+                        "key": "rev1:click_save",
+                        "project": project,
+                        "action": "click_save",
+                        "kind": "click",
+                        "side_effect": False,
+                        "origin": origin,
+                        "selectors": [{"kind": "css", "value": "#save", "role": None}],
+                    }
+                ]
+            }
+
+    class FakeProvider:
+        async def propose(self, prompt):
+            return {
+                "action_id": "click_save",
+                "selectors": [{"kind": "css", "value": "#save"}],
+                "rationale": "Repaired using persisted graph evidence.",
+                "evidence_refs": ["rev1:click_save"],
+            }
+
+    recorded_outcomes: list[dict] = []
+
+    class FakeKnowledge:
+        def record_outcome(self, project, run_id, *, status, workflow_id="", action_id="", detail="", evidence=None):
+            recorded_outcomes.append(
+                {
+                    "project": project,
+                    "run_id": run_id,
+                    "status": status,
+                    "workflow_id": workflow_id,
+                    "action_id": action_id,
+                    "evidence": list(evidence or []),
+                }
+            )
+
+    class PerProjectHook:
+        def __init__(self):
+            self.graph = FakeKnowledge()
+
+        def for_project(self, project_id: str) -> RecoveryRuntime:
+            return RecoveryRuntime(project=project_id, retrieval=FakeRetrieval(), provider=FakeProvider())
+
+    async def run():
+        async with async_playwright() as playwright:
+            async def browser():
+                return await playwright.chromium.launch()
+
+            worker = JobWorker(repository, browser, recovery_hook=PerProjectHook())
+            return await worker.run_once()
+
+    try:
+        result = asyncio.run(run())
+        assert result is not None and result.status == "succeeded", result.error
+        assert _Handler.save_calls == initial_save_calls + 1
+
+        client = TestClient(create_app(store))
+        events_resp = client.get(
+            f"/v1/executions/{job['id']}/events",
+            headers={"X-Project-ID": "proj-rec", "Authorization": f"Bearer {api_key}"},
+        )
+        assert events_resp.status_code == 200
+        recovery_events = [ev for ev in events_resp.json()["items"] if ev["event_type"] == "recovery"]
+        assert len(recovery_events) == 1
+        assert recovery_events[0]["status"] == "repaired"
+        assert recovery_events[0]["action_id"] == "click_save"
+        assert recovery_events[0]["detail"]["evidence_refs"] == ["rev1:click_save"]
+
+        assert len(recorded_outcomes) == 1
+        assert recorded_outcomes[0]["project"] == "proj-rec"
+        assert recorded_outcomes[0]["run_id"] == job["id"]
+        assert recorded_outcomes[0]["status"] == "succeeded"
+        assert recorded_outcomes[0]["workflow_id"] == "recover-in-flight"
+        assert "rev1:click_save" in recorded_outcomes[0]["evidence"]
     finally:
         server.shutdown()
         thread.join()

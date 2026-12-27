@@ -52,6 +52,7 @@ def run_migrations(connection: Any, directory: Path | None = None) -> None:
         except Exception:
             connection.rollback()
             raise
+    connection.commit()
 
 
 class PostgresStore(LifecycleStoreMixin):

@@ -48,7 +48,13 @@ def _navigate_origin(url_value: str | None, current_origin: str) -> str:
 
 def _safe_url(value: str) -> str:
     parsed = urlsplit(value or "")
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username:
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or "@" in parsed.netloc
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
         return ""
     return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, "", ""))
 
@@ -92,7 +98,7 @@ def outcome_row(project: str, run_id: str, *, status: str, workflow_id: str = ""
                 observed_at: str | datetime | None = None) -> dict:
     if not project or len(project) > 128 or not run_id or len(run_id) > 256:
         raise ValueError("invalid run identity")
-    if status not in {"succeeded", "failed", "blocked", "cancelled"}:
+    if status not in {"succeeded", "failed", "blocked", "cancelled", "uncertain"}:
         raise ValueError("invalid run outcome")
     return {
         "key": _stable_key(project, run_id, action_id, status),

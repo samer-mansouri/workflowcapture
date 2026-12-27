@@ -11,6 +11,7 @@ from playwright.async_api import async_playwright
 
 from workflowcapture.api.jobs import JobWorker, StoreJobRepository
 from workflowcapture.api.postgres import PostgresStore
+from workflowcapture.api.services import build_neo4j_knowledge_from_env, build_recovery_hook_from_env
 
 HEARTBEAT_PATH = Path(os.environ.get("WORKFLOWCAPTURE_WORKER_HEARTBEAT_PATH", "/tmp/worker-heartbeat"))
 
@@ -18,6 +19,7 @@ HEARTBEAT_PATH = Path(os.environ.get("WORKFLOWCAPTURE_WORKER_HEARTBEAT_PATH", "/
 async def _heartbeat(stop: asyncio.Event, store: PostgresStore, interval: float = 5.0) -> None:
     while not stop.is_set():
         store._conn.execute("SELECT 1").fetchone()
+        store._conn.commit()
         HEARTBEAT_PATH.write_text("ok\n", encoding="utf-8")
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval)
@@ -48,6 +50,8 @@ async def _run() -> int:
         worker = JobWorker(
             StoreJobRepository(store),
             browser_factory,
+            recovery_hook=build_recovery_hook_from_env(),
+            knowledge=build_neo4j_knowledge_from_env(),
         )
         await asyncio.gather(
             worker.consume(stop),
