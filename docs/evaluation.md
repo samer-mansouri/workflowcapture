@@ -506,6 +506,9 @@ This section reports the held-out evaluation implemented in [harness.py](../benc
 > - **Knowledge transfer between applications (NOT measured):** This evaluation **does not** test or demonstrate knowledge transfer from Dolibarr or EspoCRM to Kanboard (`retrieval=None`, independent recording and compilation per workflow against Kanboard's own DOM and routes).
 > - **No manual edits or extra retries:** Each recording was compiled once with `compile_recording` (`gpt-4.1`) allowing only the product's built-in 1-retry correction loop, with zero manual edits to compiled workflows and raw results reported as observed.
 
+> - **Engine version:** The engine was frozen at `97f2cca`. The recovery fixes in section 7 were merged afterwards and were not used here. The results were not rerun.
+> - **Reading the result:** Only 3 of 12 planned runs were confirmed. Reuse on a new application is therefore partial: writes that leave the page address unchanged are applied but not confirmed, and one of four workflows did not compile.
+
 ### Held-Out Plan (`benchmarks/held_out/plan.json`)
 
 Four workflows were fixed before the first run, each with 3 unseen parameter sets disjoint from the demonstration, plus 1 schema-valid application-refused input per write workflow, all judged independently via Kanboard's JSON-RPC API (`http://127.0.0.1:18683/jsonrpc.php`):
@@ -557,3 +560,20 @@ python -m benchmarks.held_out.harness verify
 python -m benchmarks.held_out.harness summarize
 docker compose -p workflowcapture-held-out-kanboard -f benchmarks/held_out/compose.yml down -v
 ```
+
+## 7. Release Verification
+
+A verifier that built none of the product checked `97f2cca` in a fresh container deployment against live Dolibarr. Recording, compilation, two parameterised runs, a refused save, persistence across a restart, graph retrieval, project isolation and the 15 earlier security findings passed. **Selector recovery failed**: when an edited workflow version was the broken one, search returned only that version, so no usable selector was offered.
+
+After the fix (`1f0efa2`), the same scripts were rerun in a new deployment. This second run was made by the author of the fix, so it is not independent.
+
+| Check | Result after the fix |
+|---|---|
+| Record, compile (`gpt-4.1`), two runs with new values | Both `succeeded`; REST found one matching customer for each |
+| Save refused by Dolibarr (invalid email) | `uncertain`, no record |
+| Stack restart | Workflows, runs and events unchanged |
+| Broken selector in a later workflow version | Repaired from version 1, `succeeded`, one record |
+| Worker killed after the write, restarted once at once | `uncertain` after 339 seconds, one record |
+| Security findings | 15 of 15 closed |
+
+The recorder never stores passwords. In this workflow the verifier therefore added a password parameter and one password step in the web editor before running it. In the first repeat, two checks did not run because the script did not supply the login name, which the model had also made a parameter; that input was added and the script was rerun.
