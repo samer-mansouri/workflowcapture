@@ -54,15 +54,31 @@ class RecoveryRuntime:
         if not isinstance(raw_evidence, list):
             raise ValueError("recovery retrieval returned no persisted graph evidence")
         evidence = [dict(item) for item in raw_evidence if isinstance(item, Mapping)]
-        if not evidence or any(item.get("project") != self.project for item in evidence):
+        if not evidence:
+            raise ValueError("recovery retrieval returned no relevant persisted graph evidence")
+        if any(item.get("project") != self.project for item in evidence):
             raise ValueError("recovery evidence is outside the project scope")
+        allowed_evidence = _allowed_evidence_entries(evidence)
+        if not allowed_evidence:
+            raise ValueError("repair requires persisted selector evidence")
         prompt = json.dumps({
-            "workflow_id": workflow.id, "project": self.project, "action_id": action.id,
-            "action_kind": action.kind, "failure": error[:2000], "evidence": evidence,
+            "workflow_id": workflow.id,
+            "project": self.project,
+            "action_id": action.id,
+            "action_kind": action.kind,
+            "failure": error[:2000],
+            "allowed_evidence": allowed_evidence,
+            "evidence": evidence,
         }, ensure_ascii=False, sort_keys=True)
         raw = await self.provider.propose(prompt)
         proposal = raw if isinstance(raw, RepairProposal) else RepairProposal.model_validate(raw)
-        return validate_repair(workflow, proposal, evidence, failure_action_id=action.id), evidence
+        return validate_repair(
+            workflow,
+            proposal,
+            evidence,
+            failure_action_id=action.id,
+            project=self.project,
+        ), evidence
 
 
 class OpenAIRepairProvider:
@@ -84,17 +100,25 @@ class OpenAIRepairProvider:
     async def propose(self, prompt: str) -> Any:
         if not self.api_key:
             raise ValueError("an OpenAI API key is required for selector repair")
+        action_id, allowed_refs, allowed_selectors = _extract_prompt_constraints(prompt)
+        schema = _proposal_schema(
+            action_id=action_id,
+            allowed_refs=allowed_refs,
+            allowed_selectors=allowed_selectors,
+        )
         body = json.dumps({
             "model": self.model,
             "temperature": 0,
             "response_format": {
                 "type": "json_schema",
-                "json_schema": {"name": "selector_repair", "strict": True, "schema": _proposal_schema()},
+                "json_schema": {"name": "selector_repair", "strict": True, "schema": schema},
             },
             "messages": [
                 {"role": "system", "content": (
-                    "Return a selector repair proposal only. Use selectors and evidence supplied in the prompt. "
-                    "Never return code, CSS generated from guesses, or an unsupported selector."
+                    "Return a selector repair proposal only. Select action_id matching the failed action, "
+                    "choose evidence_refs strictly from allowed_evidence[].evidence_ref (or exact evidence[].key), "
+                    "and choose selectors strictly from the exact selectors paired with the cited evidence_refs. "
+                    "Never invent or modify keys or selectors, and never return code or CSS guesses."
                 )},
                 {"role": "user", "content": prompt},
             ],
@@ -120,7 +144,115 @@ class OpenAIRepairProvider:
             raise ValueError("repair provider returned invalid structured output") from exc
 
 
-def _proposal_schema() -> dict[str, Any]:
+def _allowed_evidence_entries(evidence: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Return grounded evidence keys paired with their exact validated selectors."""
+    entries: list[dict[str, Any]] = []
+    for item in evidence:
+        reference = item.get("key")
+        if not isinstance(reference, str) or not reference:
+            continue
+        selectors: list[dict[str, Any]] = []
+        seen: set[tuple[str, str | None, str]] = set()
+        for raw in item.get("selectors", []):
+            if not isinstance(raw, Mapping):
+                continue
+            try:
+                selector = Selector.model_validate({
+                    "kind": raw.get("kind"),
+                    "value": raw.get("value"),
+                    "role": raw.get("role"),
+                })
+            except Exception:
+                continue
+            key = _selector_key(selector)
+            if key in seen:
+                continue
+            seen.add(key)
+            selectors.append(selector.model_dump())
+        if selectors:
+            entry: dict[str, Any] = {"evidence_ref": reference, "selectors": selectors}
+            if isinstance(item.get("action"), str) and item["action"]:
+                entry["action"] = item["action"]
+            entries.append(entry)
+    return entries
+
+
+def _extract_prompt_constraints(prompt: str) -> tuple[str | None, list[str], list[dict[str, Any]]]:
+    """Extract action_id, allowed evidence refs, and exact selectors from a JSON prompt."""
+    try:
+        payload = json.loads(prompt)
+    except (TypeError, ValueError):
+        return None, [], []
+    if not isinstance(payload, Mapping):
+        return None, [], []
+    raw_action_id = payload.get("action_id")
+    target_action = raw_action_id if isinstance(raw_action_id, str) and raw_action_id else None
+
+    entries: list[dict[str, Any]] = []
+    raw_allowed = payload.get("allowed_evidence")
+    if isinstance(raw_allowed, list):
+        for item in raw_allowed:
+            if not isinstance(item, Mapping):
+                continue
+            ref = item.get("evidence_ref")
+            if not isinstance(ref, str) or not ref:
+                continue
+            selectors: list[dict[str, Any]] = []
+            for raw in item.get("selectors", []):
+                if not isinstance(raw, Mapping):
+                    continue
+                try:
+                    selector = Selector.model_validate({
+                        "kind": raw.get("kind"),
+                        "value": raw.get("value"),
+                        "role": raw.get("role"),
+                    })
+                except Exception:
+                    continue
+                selectors.append(selector.model_dump())
+            if selectors:
+                entries.append({"evidence_ref": ref, "selectors": selectors})
+    elif isinstance(payload.get("evidence"), list):
+        entries = _allowed_evidence_entries([item for item in payload["evidence"] if isinstance(item, Mapping)])
+
+    refs: list[str] = []
+    seen_refs: set[str] = set()
+    selectors_out: list[dict[str, Any]] = []
+    seen_selectors: set[tuple[str, str | None, str]] = set()
+    for entry in entries:
+        ref = entry["evidence_ref"]
+        if ref not in seen_refs:
+            seen_refs.add(ref)
+            refs.append(ref)
+        for sel in entry["selectors"]:
+            key = (sel["kind"], sel["role"], sel["value"])
+            if key not in seen_selectors:
+                seen_selectors.add(key)
+                selectors_out.append(sel)
+    return target_action, refs, selectors_out
+
+
+def _exact_selector_schema(selector: Mapping[str, Any]) -> dict[str, Any]:
+    role = selector.get("role")
+    role_schema: dict[str, Any] = {"type": "string", "enum": [role]} if isinstance(role, str) else {"type": "null"}
+    return {
+        "type": "object",
+        "properties": {
+            "kind": {"type": "string", "enum": [selector["kind"]]},
+            "value": {"type": "string", "enum": [selector["value"]]},
+            "role": role_schema,
+        },
+        "required": ["kind", "value", "role"],
+        "additionalProperties": False,
+    }
+
+
+def _proposal_schema(
+    *,
+    action_id: str | None = None,
+    allowed_refs: list[str] | None = None,
+    allowed_selectors: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """Return the strict subset of the proposal schema accepted by OpenAI."""
     schema = RepairProposal.model_json_schema()
 
@@ -141,7 +273,20 @@ def _proposal_schema() -> dict[str, Any]:
             result["additionalProperties"] = False
         return result
 
-    return sanitize(schema)
+    sanitized = sanitize(schema)
+    if action_id:
+        sanitized["properties"]["action_id"] = {"type": "string", "enum": [action_id]}
+    if allowed_refs:
+        sanitized["properties"]["evidence_refs"]["items"] = {"type": "string", "enum": list(allowed_refs)}
+    if allowed_selectors:
+        if len(allowed_selectors) == 1:
+            sanitized["properties"]["selectors"]["items"] = _exact_selector_schema(allowed_selectors[0])
+        else:
+            sanitized["properties"]["selectors"]["items"] = {
+                "anyOf": [_exact_selector_schema(sel) for sel in allowed_selectors]
+            }
+        sanitized.pop("$defs", None)
+    return sanitized
 
 
 def _selector_key(selector: Selector) -> tuple[str, str | None, str]:
@@ -173,8 +318,16 @@ def validate_repair(
     evidence: list[Mapping[str, Any]],
     *,
     failure_action_id: str,
+    project: str | None = None,
 ) -> RepairProposal:
     """Validate a proposal statically, without opening a page or dispatching an action."""
+    if project is not None:
+        if not evidence or any(item.get("project") != project for item in evidence):
+            raise ValueError("recovery evidence is outside the project scope")
+    else:
+        projects = {item.get("project") for item in evidence if "project" in item}
+        if len(projects) > 1 or any(item is not None and not isinstance(item, str) for item in projects):
+            raise ValueError("recovery evidence spans multiple projects")
     actions = {action.id: action for action in workflow.actions}
     action = actions.get(proposal.action_id)
     if action is None or proposal.action_id != failure_action_id:

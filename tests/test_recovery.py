@@ -186,3 +186,203 @@ def test_runtime_rejects_cross_project_graph_evidence():
         __import__("asyncio").run(RecoveryRuntime(
             project="tenant-a", retrieval=Retrieval(), provider=Provider(),
         ).propose(workflow(), workflow().actions[0], "selector failure"))
+
+
+def test_openai_provider_constrains_allowed_refs_and_selectors_by_enum(monkeypatch):
+    from workflowcapture import recovery
+
+    captured = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return b'{"choices":[{"message":{"content":"{}"}}]}'
+
+    def fake_urlopen(request, timeout):
+        captured["body"] = json.loads(request.data)
+        return Response()
+
+    monkeypatch.setattr(recovery, "urlopen", fake_urlopen)
+    prompt = json.dumps({
+        "action_id": "fill",
+        "allowed_evidence": [
+            {
+                "evidence_ref": "rev1:fill",
+                "action": "fill",
+                "selectors": [{"kind": "label", "value": "Company name", "role": None}],
+            },
+            {
+                "evidence_ref": "rev1:save",
+                "action": "save",
+                "selectors": [{"kind": "role", "value": "Save", "role": "button"}],
+            },
+        ],
+    })
+    asyncio.run(recovery.OpenAIRepairProvider(api_key="test-key").propose(prompt))
+    schema = captured["body"]["response_format"]["json_schema"]["schema"]
+    assert schema["additionalProperties"] is False
+    assert schema["properties"]["action_id"] == {"type": "string", "enum": ["fill"]}
+    assert schema["properties"]["evidence_refs"]["items"] == {
+        "type": "string",
+        "enum": ["rev1:fill", "rev1:save"],
+    }
+    selector_items = schema["properties"]["selectors"]["items"]["anyOf"]
+    assert selector_items == [
+        {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string", "enum": ["label"]},
+                "value": {"type": "string", "enum": ["Company name"]},
+                "role": {"type": "null"},
+            },
+            "required": ["kind", "value", "role"],
+            "additionalProperties": False,
+        },
+        {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string", "enum": ["role"]},
+                "value": {"type": "string", "enum": ["Save"]},
+                "role": {"type": "string", "enum": ["button"]},
+            },
+            "required": ["kind", "value", "role"],
+            "additionalProperties": False,
+        },
+    ]
+
+
+def test_runtime_supplies_explicit_allowed_evidence_and_refuses_empty_selectors():
+    seen_prompts = []
+
+    class Retrieval:
+        def retrieve(self, project, query, *, limit, origin=None):
+            return {
+                "evidence": [
+                    {"key": "rev1:nav", "project": project, "action": "nav", "selectors": []},
+                    {
+                        "key": "rev1:fill",
+                        "project": project,
+                        "action": "fill",
+                        "selectors": [{"kind": "label", "value": "Company name", "role": None}],
+                    },
+                ]
+            }
+
+    class Provider:
+        async def propose(self, prompt):
+            seen_prompts.append(json.loads(prompt))
+            return {
+                "action_id": "fill",
+                "selectors": [{"kind": "label", "value": "Company name"}],
+                "rationale": "Uses paired allowed evidence.",
+                "evidence_refs": ["rev1:fill"],
+            }
+
+    proposal, _ = asyncio.run(RecoveryRuntime(
+        project="tenant-a", retrieval=Retrieval(), provider=Provider(),
+    ).propose(workflow(), workflow().actions[0], "selector failure"))
+    assert proposal.evidence_refs == ["rev1:fill"]
+    assert seen_prompts[0]["allowed_evidence"] == [{
+        "evidence_ref": "rev1:fill",
+        "action": "fill",
+        "selectors": [{"kind": "label", "value": "Company name", "role": None}],
+    }]
+
+    class EmptySelectorRetrieval:
+        def retrieve(self, project, query, *, limit, origin=None):
+            return {"evidence": [{"key": "rev1:nav", "project": project, "selectors": []}]}
+
+    class FailingProvider:
+        async def propose(self, prompt):
+            raise AssertionError("provider must not be called when evidence has no selectors")
+
+    with pytest.raises(ValueError, match="persisted selector evidence"):
+        asyncio.run(RecoveryRuntime(
+            project="tenant-a", retrieval=EmptySelectorRetrieval(), provider=FailingProvider(),
+        ).propose(workflow(), workflow().actions[0], "selector failure"))
+
+
+def test_validate_repair_negative_cases_for_refs_selectors_and_projects():
+    scoped_evidence = [
+        {
+            "key": "rev1:fill",
+            "project": "tenant-a",
+            "selectors": [{"kind": "label", "value": "Company name", "role": None}],
+        },
+        {
+            "key": "rev1:other",
+            "project": "tenant-a",
+            "selectors": [{"kind": "css", "value": "#other", "role": None}],
+        },
+        {
+            "key": "rev1:nav",
+            "project": "tenant-a",
+            "selectors": [],
+        },
+    ]
+
+    # Invented ref
+    invented_ref = RepairProposal.model_validate({
+        "action_id": "fill",
+        "selectors": [{"kind": "label", "value": "Company name"}],
+        "rationale": "invented ref",
+        "evidence_refs": ["rev1:invented"],
+    })
+    with pytest.raises(ValueError, match="not grounded"):
+        validate_repair(workflow(), invented_ref, scoped_evidence, failure_action_id="fill", project="tenant-a")
+
+    # Ref without selectors
+    empty_selector_ref = RepairProposal.model_validate({
+        "action_id": "fill",
+        "selectors": [{"kind": "label", "value": "Company name"}],
+        "rationale": "empty selector ref",
+        "evidence_refs": ["rev1:nav"],
+    })
+    with pytest.raises(ValueError, match="not grounded"):
+        validate_repair(workflow(), empty_selector_ref, scoped_evidence, failure_action_id="fill", project="tenant-a")
+
+    # Invented selector
+    invented_selector = RepairProposal.model_validate({
+        "action_id": "fill",
+        "selectors": [{"kind": "css", "value": "#invented"}],
+        "rationale": "invented selector",
+        "evidence_refs": ["rev1:fill"],
+    })
+    with pytest.raises(ValueError, match="present in cited evidence"):
+        validate_repair(workflow(), invented_selector, scoped_evidence, failure_action_id="fill", project="tenant-a")
+
+    # Selector from another uncited evidence item
+    mismatched_selector = RepairProposal.model_validate({
+        "action_id": "fill",
+        "selectors": [{"kind": "css", "value": "#other"}],
+        "rationale": "uncited item selector",
+        "evidence_refs": ["rev1:fill"],
+    })
+    with pytest.raises(ValueError, match="present in cited evidence"):
+        validate_repair(workflow(), mismatched_selector, scoped_evidence, failure_action_id="fill", project="tenant-a")
+
+    # Cross-project evidence rejected by explicit project check and mixed-project check
+    valid_proposal = RepairProposal.model_validate({
+        "action_id": "fill",
+        "selectors": [{"kind": "label", "value": "Company name"}],
+        "rationale": "grounded",
+        "evidence_refs": ["rev1:fill"],
+    })
+    with pytest.raises(ValueError, match="project scope"):
+        validate_repair(workflow(), valid_proposal, scoped_evidence, failure_action_id="fill", project="tenant-b")
+
+    mixed_evidence = [
+        scoped_evidence[0],
+        {
+            "key": "rev2:other",
+            "project": "tenant-b",
+            "selectors": [{"kind": "css", "value": "#other", "role": None}],
+        },
+    ]
+    with pytest.raises(ValueError, match="multiple projects"):
+        validate_repair(workflow(), valid_proposal, mixed_evidence, failure_action_id="fill")
