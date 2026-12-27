@@ -31,8 +31,15 @@ def test_postgres_store_migrates_idempotently_and_persists_json():
     second = _store(url)
     assert second.get_workflow(project_id, "workflow", 1)["definition"] == {"steps": ["one"]}
     assert second.get_execution(project_id, execution["id"])["inputs"] == {"input": 1}
+    assert second.get_execution(project_id, execution["id"])["events"][0]["status"] == "queued"
     assert second.audit_events(project_id, 10)[0]["detail"] == {"version": 1}
-    assert second._execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 3
+    assert second._execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 4
+
+    raw = second.create_raw_recording(project_id, "rec-pg", "1", "PG Rec", 1, 120, {"version": "1", "id": "rec-pg", "events": []})
+    assert second.get_raw_recording(project_id, raw["id"])["recording_id"] == "rec-pg"
+    assert second.get_raw_recording("other-project", raw["id"]) is None
+    assert len(second.list_workflow_versions(project_id, "workflow")) == 1
+    assert len(second.list_executions(project_id, workflow_id="workflow", status="queued")) == 1
     second.close()
 
 

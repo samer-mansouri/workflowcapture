@@ -1,0 +1,112 @@
+"""Redaction and size enforcement for untrusted raw browser recordings."""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+from .models import RawRecording
+
+MAX_RAW_RECORDING_BYTES = 1_000_000
+MAX_RAW_REQUEST_BYTES = 1_050_000
+
+_SENSITIVE_KEY = re.compile(
+    r"(?:pass(?:word|wd)?|secret|token|csrf|xsrf|auth(?:orization)?|"
+    r"api[_-]?key|credential|credit|card|cvv|cvc|ssn)",
+    re.IGNORECASE,
+)
+_SENSITIVE_VALUE = re.compile(
+    r"(?:^bearer\s+\S+|^sk-[A-Za-z0-9_-]{12,}|^ghp_[A-Za-z0-9]{20,}|^AIza[0-9A-Za-z_-]{20,})",
+    re.IGNORECASE,
+)
+
+
+class RecordingTooLargeError(ValueError):
+    """Raised when a raw recording exceeds the configured byte limit."""
+
+
+def _sanitize_url(url: str) -> str:
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    netloc = f"{host}:{port}" if port is not None else host
+    query_pairs = [
+        (key, value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if not _SENSITIVE_KEY.search(key) and not _SENSITIVE_VALUE.search(value)
+    ]
+    return urlunsplit((parts.scheme, netloc, parts.path, urlencode(query_pairs), ""))
+
+
+def _sanitize_selectors(raw_selectors: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    if raw_selectors is None:
+        return None
+    cleaned: list[dict[str, Any]] = []
+    for selector in raw_selectors:
+        value = str(selector.get("value", ""))
+        if _SENSITIVE_VALUE.search(value):
+            continue
+        item = {"kind": selector["kind"], "value": value}
+        if selector.get("role") is not None:
+            item["role"] = selector["role"]
+        cleaned.append(item)
+    return cleaned
+
+
+def _has_sensitive_selector(selectors: list[dict[str, Any]] | None) -> bool:
+    if not selectors:
+        return False
+    for selector in selectors:
+        if _SENSITIVE_KEY.search(str(selector.get("value", ""))):
+            return True
+        if selector.get("role") and _SENSITIVE_KEY.search(str(selector["role"])):
+            return True
+    return False
+
+
+def redact_raw_recording(recording: RawRecording) -> tuple[dict[str, Any], int]:
+    """Return a redacted recording dictionary and its UTF-8 JSON byte size."""
+    raw = recording.model_dump(mode="json", exclude_none=True)
+    redacted_events: list[dict[str, Any]] = []
+    for event in raw["events"]:
+        sanitized_event: dict[str, Any] = {
+            "kind": event["kind"],
+            "url": _sanitize_url(event["url"]),
+            "timestamp": event["timestamp"],
+        }
+        selectors = _sanitize_selectors(event.get("selectors"))
+        if selectors is not None:
+            sanitized_event["selectors"] = selectors
+        value = event.get("value")
+        if value is not None:
+            sensitive_field = _has_sensitive_selector(event.get("selectors")) or _SENSITIVE_VALUE.search(str(value))
+            if not sensitive_field:
+                sanitized_event["value"] = value
+        context = event.get("context")
+        if isinstance(context, dict):
+            clean_context = {
+                key: val
+                for key, val in context.items()
+                if not _SENSITIVE_KEY.search(str(key)) and not _SENSITIVE_VALUE.search(str(val))
+            }
+            if clean_context:
+                sanitized_event["context"] = clean_context
+        redacted_events.append(sanitized_event)
+
+    result = {
+        "version": raw["version"],
+        "id": raw["id"],
+        "events": redacted_events,
+    }
+    encoded = json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    if len(encoded) > MAX_RAW_RECORDING_BYTES:
+        raise RecordingTooLargeError(
+            f"raw recording exceeds maximum size limit of {MAX_RAW_RECORDING_BYTES} bytes"
+        )
+    return result, len(encoded)

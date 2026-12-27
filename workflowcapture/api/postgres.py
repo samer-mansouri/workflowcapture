@@ -4,26 +4,33 @@ from __future__ import annotations
 import json
 import os
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime  # noqa: F401 - kept for backward compatibility
 from pathlib import Path
 from typing import Any
+
+from ._persistence import (
+    LifecycleStoreMixin,
+    decode_json,
+    format_timestamp,
+    row_to_execution,
+    row_to_workflow,
+    utc_now,
+)
 
 _DEFAULT_TIMEOUT_SECONDS = 300
 _MIGRATIONS = Path(__file__).resolve().parents[2] / "infrastructure" / "api"
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return utc_now()
 
 
 def _json(value: Any) -> Any:
-    return json.loads(value) if isinstance(value, str) else value
+    return decode_json(value)
 
 
 def _text(value: Any) -> Any:
-    if isinstance(value, (datetime, date)):
-        return value.isoformat()
-    return value
+    return format_timestamp(value)
 
 
 def run_migrations(connection: Any, directory: Path | None = None) -> None:
@@ -51,7 +58,7 @@ def run_migrations(connection: Any, directory: Path | None = None) -> None:
             raise
 
 
-class PostgresStore:
+class PostgresStore(LifecycleStoreMixin):
     """Persistent PostgreSQL implementation of the API Store interface."""
 
     def __init__(self, url: str | None = None, connection: Any | None = None):
@@ -106,21 +113,20 @@ class PostgresStore:
             "SELECT id, version, definition, created_at FROM workflows "
             "WHERE project_id=%s ORDER BY id, version", (project_id,)
         ).fetchall()
-        return [
-            {"id": r[0], "version": r[1], "definition": _json(r[2]), "created_at": _text(r[3])}
-            for r in rows
-        ]
+        return [row_to_workflow(r) for r in rows]
 
     def get_workflow(self, project_id: str, workflow_id: str, version: int) -> dict[str, Any] | None:
         row = self._execute(
             "SELECT id, version, definition, created_at FROM workflows "
             "WHERE project_id=%s AND id=%s AND version=%s", (project_id, workflow_id, version)
         ).fetchone()
-        return None if row is None else {
-            "id": row[0], "version": row[1], "definition": _json(row[2]), "created_at": _text(row[3])
-        }
+        return None if row is None else row_to_workflow(row)
 
     def get_execution(self, project_id: str, execution_id: str) -> dict[str, Any] | None:
+        try:
+            uuid.UUID(execution_id)
+        except ValueError:
+            return None
         row = self._execute(
             "SELECT id, workflow_id, workflow_version, status, inputs, outputs, error, "
             "timeout_seconds, approved, created_at, finished_at FROM executions "
@@ -128,11 +134,8 @@ class PostgresStore:
         ).fetchone()
         if row is None:
             return None
-        return {
-            "id": str(row[0]), "workflow_id": row[1], "workflow_version": row[2], "status": row[3],
-            "inputs": _json(row[4]), "outputs": _json(row[5]), "error": row[6],
-            "timeout_seconds": row[7], "approved": bool(row[8]), "created_at": _text(row[9]), "finished_at": _text(row[10]),
-        }
+        events = self.list_execution_events(project_id, execution_id)
+        return row_to_execution(row, events)
 
     def audit_events(self, project_id: str, limit: int) -> list[dict[str, Any]]:
         rows = self._execute(
@@ -146,21 +149,30 @@ class PostgresStore:
         ]
 
     def execution(self, project_id: str, workflow_id: str, version: int, inputs: dict[str, Any], timeout_seconds: int = _DEFAULT_TIMEOUT_SECONDS, approved: bool = False) -> dict[str, Any]:
-
+        exec_id = str(uuid.uuid4())
+        created = _now()
         item = {
-            "id": str(uuid.uuid4()), "project_id": project_id, "workflow_id": workflow_id,
+            "id": exec_id, "project_id": project_id, "workflow_id": workflow_id,
             "workflow_version": version, "status": "queued", "inputs": inputs, "outputs": {},
-            "error": None, "timeout_seconds": timeout_seconds, "approved": approved, "created_at": _now(), "finished_at": None,
-
+            "error": None, "timeout_seconds": timeout_seconds, "approved": bool(approved),
+            "created_at": created, "finished_at": None,
         }
         self._execute(
             "INSERT INTO executions(id, project_id, workflow_id, workflow_version, status, inputs, outputs, "
             "error, timeout_seconds, approved, created_at, finished_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (item["id"], project_id, workflow_id, version, "queued", json.dumps(inputs), json.dumps({}),
-             None, timeout_seconds, approved, item["created_at"], None),
+            (exec_id, project_id, workflow_id, version, "queued", json.dumps(inputs), json.dumps({}),
+             None, timeout_seconds, approved, created, None),
+        )
+        initial_event = self._insert_execution_event(
+            project_id,
+            exec_id,
+            "execution",
+            "queued",
+            detail={"workflow_version": version, "approved": bool(approved)},
         )
         self._conn.commit()
-        item["created_at"] = item["created_at"].isoformat()
+        item["created_at"] = created.isoformat()
+        item["events"] = [initial_event]
         return item
 
     def audit(self, project_id: str, actor: str, action: str, resource_type: str, resource_id: str | None, detail: dict[str, Any]) -> None:
