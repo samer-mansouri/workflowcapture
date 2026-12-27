@@ -233,6 +233,9 @@ def test_extension_does_not_record_without_host_permission() -> None:
                     await page.goto(origin)
                     tab_info = await sw.evaluate(
                         """async (url) => {
+                            for (let i = 0; i < 40 && (!chrome || !chrome.tabs); i++) {
+                                await new Promise(r => setTimeout(r, 50));
+                            }
                             const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
                             const tab = tabs.find(t => t.url === url) || tabs[0];
                             try {

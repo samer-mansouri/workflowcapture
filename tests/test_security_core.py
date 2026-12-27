@@ -273,9 +273,9 @@ def test_sec_009_recorder_and_compiler_scrub_shared_sensitive_data():
             await page.goto(f"{origin}/?session_id=SYNTH_SESSION&code=SYNTH_CODE&token=STRIP_ME&state=active")
             await page.locator("#customer").fill("Acme")
             await page.locator("#zipcode").fill("12345")
-            await page.locator("#cvc_code").fill("999")
-            await page.locator("#pin_code").fill("7391")
-            await page.locator("#otp_code").fill("654321")
+            await page.locator("#cvc_code").fill("SYNTH_CVC_999")
+            await page.locator("#pin_code").fill("SYNTH_PIN_7391")
+            await page.locator("#otp_code").fill("SYNTH_OTP_654321")
             await page.get_by_role("link", name="Next").click()
             recording = await recorder.stop()
             await browser.close()
@@ -292,7 +292,7 @@ def test_sec_009_recorder_and_compiler_scrub_shared_sensitive_data():
             thread.join()
 
     serialized = repr(recording)
-    for secret in ("SYNTH_SESSION", "SYNTH_CODE", "STRIP_ME", "999", "7391", "654321"):
+    for secret in ("SYNTH_SESSION", "SYNTH_CODE", "STRIP_ME", "SYNTH_CVC_999", "SYNTH_PIN_7391", "SYNTH_OTP_654321"):
         assert secret not in serialized
     assert "state=active" in serialized
     assert "Acme" in serialized
@@ -305,9 +305,9 @@ def test_sec_009_recorder_and_compiler_scrub_shared_sensitive_data():
         "events": [
             {"kind": "navigate", "url": "https://user:pw@example.test/form?session_id=SYNTH_SESSION&code=SYNTH_CODE&token=STRIP_ME&state=active", "timestamp": 1},
             {"kind": "fill", "url": "https://example.test/form", "timestamp": 2,
-             "selectors": [{"kind": "css", "value": "#cvc_code"}], "value": "999"},
+             "selectors": [{"kind": "css", "value": "#cvc_code"}], "value": "SYNTH_CVC_999"},
             {"kind": "fill", "url": "https://example.test/form", "timestamp": 3,
-             "selectors": [{"kind": "css", "value": "#pin_code"}], "value": "7391"},
+             "selectors": [{"kind": "css", "value": "#pin_code"}], "value": "SYNTH_PIN_7391"},
             {"kind": "fill", "url": "https://example.test/form", "timestamp": 4,
              "selectors": [{"kind": "css", "value": "#zipcode"}], "value": "12345"},
         ],
@@ -326,7 +326,7 @@ def test_sec_009_recorder_and_compiler_scrub_shared_sensitive_data():
     })
     asyncio.run(compile_recording(unredacted, provider))
     prompt = provider.calls[0]
-    for secret in ("SYNTH_SESSION", "SYNTH_CODE", "STRIP_ME", "999", "7391", "user:pw"):
+    for secret in ("SYNTH_SESSION", "SYNTH_CODE", "STRIP_ME", "SYNTH_CVC_999", "SYNTH_PIN_7391", "user:pw"):
         assert secret not in prompt
     assert "state=active" in prompt
     assert "12345" in prompt
