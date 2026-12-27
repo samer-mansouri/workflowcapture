@@ -104,7 +104,7 @@ def test_compose_config_core_stack_contract(tmp_path):
     assert api_env["OPENAI_API_KEY"] == ""
     assert api_env["WORKFLOWCAPTURE_OPENAI_BASE_URL"] == ""
     assert api_env["OPENAI_BASE_URL"] == ""
-    assert api_env["WORKFLOWCAPTURE_COMPILER_MODEL"] == "gpt-4o"
+    assert api_env["WORKFLOWCAPTURE_COMPILER_MODEL"] == "gpt-4.1"
     assert str(api_env["WORKFLOWCAPTURE_COMPILER_TIMEOUT"]) == "60"
     assert api_env["WORKFLOWCAPTURE_EMBEDDING_MODEL"] == "text-embedding-3-small"
     assert str(api_env["WORKFLOWCAPTURE_EMBEDDING_DIMENSIONS"]) == "256"
@@ -120,6 +120,11 @@ def test_compose_config_core_stack_contract(tmp_path):
     worker_env = services["worker"]["environment"]
     assert worker_env["WORKFLOWCAPTURE_WORKER_HEARTBEAT_PATH"] == "/tmp/worker-heartbeat"
     assert worker_env["WORKFLOWCAPTURE_CHROMIUM_ARGS"] == ""
+    # Recovery is silently disabled when any of these is missing, so the worker needs the same values as the API.
+    for name in ("OPENAI_API_KEY", "WORKFLOWCAPTURE_NEO4J_URL", "WC_NEO4J_PASSWORD",
+                 "WORKFLOWCAPTURE_QDRANT_URL", "WC_QDRANT_KEY", "WORKFLOWCAPTURE_EMBEDDING_MODEL",
+                 "WORKFLOWCAPTURE_EMBEDDING_DIMENSIONS"):
+        assert worker_env[name] == api_env[name], name
     assert set(services["worker"].get("networks", {})) == {"default"}
     assert "target_app" not in config.get("networks", {})
 
