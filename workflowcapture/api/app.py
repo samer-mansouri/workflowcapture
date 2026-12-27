@@ -50,6 +50,8 @@ from .redaction import (
 from .services import (
     KnowledgeService,
     ServiceUnconfiguredError,
+    build_neo4j_knowledge_from_env,
+    build_recovery_hook_from_env,
     resolve_compiler_provider,
     safe_service_error,
 )
@@ -137,10 +139,15 @@ def create_app(
             async def browser_factory():
                 return await playwright.chromium.launch()
 
+            worker_recovery_hook = recovery_hook if recovery_hook is not None else build_recovery_hook_from_env()
+            worker_knowledge = build_neo4j_knowledge_from_env()
+            if worker_knowledge is None and fixed_knowledge is not None:
+                worker_knowledge = getattr(getattr(fixed_knowledge, "_retrieval", None), "graph", None)
             worker = JobWorker(
                 StoreJobRepository(db),
                 browser_factory,
-                recovery_hook=recovery_hook,
+                recovery_hook=worker_recovery_hook,
+                knowledge=worker_knowledge,
             )
             stop = asyncio.Event()
             task = asyncio.create_task(worker.consume(stop))

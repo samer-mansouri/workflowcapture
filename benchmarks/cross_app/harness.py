@@ -641,7 +641,7 @@ async def record_demonstration(
             else:
                 await _login_espocrm(auth_page, base, espo_config)
 
-            recorder = Recorder({base})
+            recorder = Recorder({base}, allow_private_origins=True)
             await recorder.start(context)
             page = await context.new_page()
             page.set_default_timeout(timeout_ms)
@@ -839,7 +839,7 @@ async def verify_workflow(
                 workflow,
                 invalid_input_for(workflow),
                 page,
-                allowed_origins={base},
+                allowed_origins={base}, allow_private_origins=True,
                 approved=(workflow.risk == "write"),
             )
             invalid_dur = round(time.monotonic() - t0, 3)
@@ -881,7 +881,7 @@ async def verify_workflow(
                     workflow,
                     valid_inputs,
                     page,
-                    allowed_origins={base},
+                    allowed_origins={base}, allow_private_origins=True,
                     approved=False,
                 )
                 unapproved_dur = round(time.monotonic() - t0, 3)
@@ -936,7 +936,7 @@ async def verify_workflow(
                     workflow,
                     rejected_inputs,
                     page,
-                    allowed_origins={base},
+                    allowed_origins={base}, allow_private_origins=True,
                     approved=True,
                 )
                 rejected_dur = round(time.monotonic() - t0, 3)
@@ -993,7 +993,7 @@ async def verify_workflow(
                     workflow,
                     inputs,
                     page,
-                    allowed_origins={base},
+                    allowed_origins={base}, allow_private_origins=True,
                     approved=(workflow.risk == "write"),
                 )
                 duration = round(time.monotonic() - t0, 3)

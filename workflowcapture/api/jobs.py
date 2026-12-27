@@ -13,15 +13,19 @@ import json
 import re
 import socket
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from datetime import datetime, timezone
 from typing import Any, Protocol
 
 from workflowcapture.executor import ExecutionResult, execute
+from workflowcapture.origins import (
+    extract_url_origin,
+    validate_allowed_origins,
+    validate_write_guard_exceptions,
+)
 from workflowcapture.schema import Action, Workflow
 
 from ._persistence import format_timestamp
-from .origins import extract_url_origin, validate_allowed_origins
 from .redaction import redact_mapping
 
 _TERMINAL = {"succeeded", "failed", "uncertain"}
@@ -134,11 +138,36 @@ class StoreJobRepository:
     def _ensure_columns(self) -> None:
         conn = self.store._conn
         if self.store._postgres:
-            conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS worker_id TEXT")
-            conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ")
-            conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS approved_by TEXT")
-            conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ")
+            proj_cols = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = current_schema() AND table_name = 'projects'"
+                ).fetchall()
+            }
+            if "write_guard_exceptions" not in proj_cols:
+                conn.execute(
+                    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS write_guard_exceptions JSONB NOT NULL DEFAULT '[]'::jsonb"
+                )
+            exec_cols = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = current_schema() AND table_name = 'executions'"
+                ).fetchall()
+            }
+            if "worker_id" not in exec_cols:
+                conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS worker_id TEXT")
+            if "claimed_at" not in exec_cols:
+                conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ")
+            if "approved_by" not in exec_cols:
+                conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS approved_by TEXT")
+            if "approved_at" not in exec_cols:
+                conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ")
         else:
+            project_cols = {row[1] for row in conn.execute("PRAGMA table_info(projects)")}
+            if "write_guard_exceptions" not in project_cols:
+                conn.execute("ALTER TABLE projects ADD COLUMN write_guard_exceptions TEXT NOT NULL DEFAULT '[]'")
             columns = {row[1] for row in conn.execute("PRAGMA table_info(executions)")}
             if "worker_id" not in columns:
                 conn.execute("ALTER TABLE executions ADD COLUMN worker_id TEXT")
@@ -153,6 +182,13 @@ class StoreJobRepository:
     def project_origins(self, project_id: str) -> tuple[set[str], bool]:
         """Return operator-configured (allowed_origins, allow_private_origins) for a project."""
         return self.store.get_project_origins(project_id)
+
+    def project_write_guard_exceptions(self, project_id: str) -> set[str]:
+        """Return operator-configured narrow write-guard exceptions for a project."""
+        getter = getattr(self.store, "get_project_write_guard_exceptions", None)
+        if getter is None:
+            return set()
+        return set(getter(project_id))
 
     def record_replay_state(
         self,
@@ -377,14 +413,18 @@ class JobWorker:
         worker_id: str | None = None,
         allowed_origins: set[str] | None = None,
         allow_private_origins: bool = False,
+        write_guard_exceptions: Iterable[str] | None = None,
         recovery_hook: Any | None = None,
+        knowledge: Any | None = None,
     ) -> None:
         self.repository = repository
         self.browser_factory = browser_factory
         self.worker_id = worker_id or f"{socket.gethostname()}:{uuid.uuid4()}"
         self.allowed_origins = allowed_origins
         self.allow_private_origins = allow_private_origins
+        self.write_guard_exceptions = set(write_guard_exceptions) if write_guard_exceptions is not None else None
         self.recovery_hook = recovery_hook
+        self.knowledge = knowledge if knowledge is not None else getattr(recovery_hook, "graph", None)
 
     def recover(self) -> int:
         return self.repository.recover_running(self.worker_id)
@@ -414,7 +454,7 @@ class JobWorker:
                 detail=detail,
             )
 
-    def _resolve_project_origins(self, project_id: str, workflow: Workflow) -> set[str]:
+    def _resolve_project_origin_settings(self, project_id: str, workflow: Workflow) -> tuple[set[str], bool]:
         if self.allowed_origins is not None:
             raw_origins = self.allowed_origins
             allow_private = self.allow_private_origins
@@ -429,7 +469,78 @@ class JobWorker:
                 action_origin = extract_url_origin(action.url)
                 if action_origin not in origins:
                     raise RuntimeError(f"navigation origin {action_origin!r} is not in project allowed_origins")
+        return origins, allow_private
+
+    def _resolve_project_origins(self, project_id: str, workflow: Workflow) -> set[str]:
+        origins, _ = self._resolve_project_origin_settings(project_id, workflow)
         return origins
+
+    def _resolve_write_guard_exceptions(self, project_id: str, origins: set[str]) -> set[str]:
+        if self.write_guard_exceptions is not None:
+            raw = self.write_guard_exceptions
+        else:
+            loader = getattr(self.repository, "project_write_guard_exceptions", None)
+            raw = loader(project_id) if loader is not None else set()
+        return validate_write_guard_exceptions(raw, allowed_origins=origins)
+
+    async def _resolve_recovery_hook(self, project_id: str) -> tuple[Any | None, Any | None]:
+        """Resolve (in_flight_recovery_runtime, post_failure_hook) for a project."""
+        hook = self.recovery_hook
+        if hook is None:
+            return None, None
+        if hasattr(hook, "for_project"):
+            runtime = await asyncio.to_thread(hook.for_project, project_id)
+            return runtime, None
+        if hasattr(hook, "propose"):
+            return hook, None
+        if callable(hook):
+            params = inspect.signature(hook).parameters
+            if "execution_id" in params or len(params) > 1:
+                return None, hook
+            runtime = hook(project_id)
+            if inspect.isawaitable(runtime):
+                runtime = await runtime
+            if runtime is None:
+                return None, None
+            if hasattr(runtime, "propose"):
+                return runtime, None
+            return None, runtime
+        raise TypeError("recovery_hook must expose .for_project(...), .propose(...), or be callable")
+
+    async def _record_knowledge_outcome(
+        self,
+        project_id: str,
+        execution_id: str,
+        *,
+        status: str,
+        workflow_id: str,
+        action_id: str = "",
+        detail: str = "",
+        evidence: list[str] | None = None,
+    ) -> None:
+        if self.knowledge is None:
+            return
+        try:
+            await asyncio.to_thread(
+                self.knowledge.record_outcome,
+                project_id,
+                execution_id,
+                status=status,
+                workflow_id=workflow_id,
+                action_id=action_id,
+                detail=(detail or "")[:2000],
+                evidence=evidence or [],
+            )
+        except Exception as exc:
+            self._emit_event(
+                project_id,
+                execution_id,
+                "knowledge",
+                "failed",
+                action_id=action_id or None,
+                error=str(exc)[:300],
+                detail={"operation": "record_outcome"},
+            )
 
     def _persist_replay_from_events(
         self,
@@ -471,18 +582,19 @@ class JobWorker:
 
     async def _run_recovery_hook(
         self,
+        hook: Any,
         project_id: str,
         execution_id: str,
         workflow: Workflow,
         result: ExecutionResult,
         origin: str | None,
     ) -> None:
-        if self.recovery_hook is None:
+        if hook is None:
             return
         failed = _failed_action(workflow, result.events)
         try:
             action_id, detail = await _invoke_recovery_hook(
-                self.recovery_hook,
+                hook,
                 project_id=project_id,
                 execution_id=execution_id,
                 workflow=workflow,
@@ -522,12 +634,15 @@ class JobWorker:
         workflow: Workflow | None = None
         entered_execute = False
         succeeded_actions: set[str] = set()
+        workflow_id = str(job["workflow_id"])
         try:
-            item = self.repository.workflow(project_id, str(job["workflow_id"]), int(job["workflow_version"]))
+            item = self.repository.workflow(project_id, workflow_id, int(job["workflow_version"]))
             if item is None:
                 raise RuntimeError("workflow version not found")
             workflow = Workflow.model_validate(item["definition"])
-            origins = self._resolve_project_origins(project_id, workflow)
+            origins, allow_private = self._resolve_project_origin_settings(project_id, workflow)
+            write_exceptions = self._resolve_write_guard_exceptions(project_id, origins)
+            runtime_hook, post_hook = await self._resolve_recovery_hook(project_id)
 
             is_approved = bool(job.get("approved"))
             if workflow.risk == "write" or workflow.review_required:
@@ -547,6 +662,29 @@ class JobWorker:
             def on_event(event: dict[str, Any]) -> None:
                 aid = event.get("action_id")
                 ev_status = str(event.get("status", "succeeded"))
+                ev_type = str(event.get("event_type", "action"))
+                if ev_type == "recovery":
+                    detail: dict[str, Any] = {}
+                    if "evidence_refs" in event:
+                        detail["evidence_refs"] = list(event.get("evidence_refs") or [])
+                    if isinstance(event.get("graph_evidence"), list):
+                        detail["evidence_count"] = len(event["graph_evidence"])
+                    if event.get("rationale"):
+                        detail["rationale"] = event["rationale"]
+                    if event.get("selectors"):
+                        detail["selectors"] = event["selectors"]
+                    persisted_status = "failed" if ev_status == "repair_failed" else ev_status
+                    self._emit_event(
+                        project_id,
+                        execution_id,
+                        "recovery",
+                        persisted_status,
+                        action_id=aid,
+                        kind=event.get("kind"),
+                        error=event.get("error"),
+                        detail=detail,
+                    )
+                    return
                 if isinstance(aid, str) and ev_status == "succeeded":
                     succeeded_actions.add(aid)
                     for act in workflow.actions:
@@ -572,14 +710,17 @@ class JobWorker:
                     page,
                     allowed_origins=origins,
                     approved=is_approved,
+                    allow_private_origins=allow_private,
+                    write_guard_exceptions=write_exceptions,
                     on_event=on_event,
+                    recovery_runtime=runtime_hook,
                 ),
                 timeout=max(1, int(job["timeout_seconds"])),
             )
             self._persist_replay_from_events(project_id, execution_id, workflow, result.events)
             final_status = result.status
+            failed = _failed_action(workflow, result.events) if result.status == "failed" else None
             if result.status == "failed":
-                failed = _failed_action(workflow, result.events)
                 self._emit_event(
                     project_id,
                     execution_id,
@@ -601,28 +742,71 @@ class JobWorker:
                         error=result.error,
                         detail={"reason": "failure after side-effect dispatch"},
                     )
-                await self._run_recovery_hook(
-                    project_id,
-                    execution_id,
-                    workflow,
-                    result,
-                    _first_origin(origins),
-                )
+                if post_hook is not None:
+                    await self._run_recovery_hook(
+                        post_hook,
+                        project_id,
+                        execution_id,
+                        workflow,
+                        result,
+                        _first_origin(origins),
+                    )
             self.repository.finish(execution_id, final_status, result.outputs, result.error)
+            outcome_evidence = [
+                str(ref)
+                for ev in result.events
+                if ev.get("status") == "repaired"
+                for ref in (ev.get("evidence_refs") or [])
+            ] or [
+                str(ev["action_id"])
+                for ev in result.events
+                if ev.get("status") == "succeeded" and isinstance(ev.get("action_id"), str)
+            ]
+            await self._record_knowledge_outcome(
+                project_id,
+                execution_id,
+                status=final_status,
+                workflow_id=workflow.id,
+                action_id=failed.id if failed is not None else "",
+                detail=result.error or "",
+                evidence=outcome_evidence[:20],
+            )
             if final_status != result.status:
                 return ExecutionResult(final_status, result.outputs, result.events, result.error)
             return result
         except asyncio.TimeoutError:
             if workflow is not None:
                 self._mark_unfinished_side_effects_unresolved(project_id, execution_id, workflow, succeeded_actions)
-            self.repository.finish(execution_id, "uncertain", {}, "execution timed out; dispatch outcome is unknown")
-            return ExecutionResult("uncertain", {}, [], "execution timed out; dispatch outcome is unknown")
+            reason = "execution timed out; dispatch outcome is unknown"
+            self.repository.finish(execution_id, "uncertain", {}, reason)
+            await self._record_knowledge_outcome(
+                project_id,
+                execution_id,
+                status="uncertain",
+                workflow_id=workflow.id if workflow is not None else workflow_id,
+                detail=reason,
+            )
+            return ExecutionResult("uncertain", {}, [], reason)
         except Exception as exc:
             if entered_execute and workflow is not None and any(a.side_effect for a in workflow.actions):
                 self._mark_unfinished_side_effects_unresolved(project_id, execution_id, workflow, succeeded_actions)
                 self.repository.finish(execution_id, "uncertain", {}, str(exc))
+                await self._record_knowledge_outcome(
+                    project_id,
+                    execution_id,
+                    status="uncertain",
+                    workflow_id=workflow.id,
+                    detail=str(exc),
+                )
                 return ExecutionResult("uncertain", {}, [], str(exc))
             self.repository.finish(execution_id, "failed", {}, str(exc))
+            await self._record_knowledge_outcome(
+                project_id,
+                execution_id,
+                status="failed",
+                workflow_id=workflow.id if workflow is not None else workflow_id,
+                detail=str(exc),
+            )
             return ExecutionResult("failed", {}, [], str(exc))
         finally:
             if context is not None:
