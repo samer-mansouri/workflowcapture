@@ -18,7 +18,7 @@ COPY pyproject.toml ./
 COPY workflowcapture ./workflowcapture
 COPY infrastructure ./infrastructure
 
-RUN pip install --no-cache-dir -e . psycopg[binary]==3.3.11 \
+RUN pip install --no-cache-dir -e '.[postgres]' \
     && chmod -R a+rX /app
 
 USER 10001:10001
