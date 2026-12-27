@@ -310,6 +310,33 @@ class Neo4jKnowledge:
             """, project=project, run_id=run_id, limit=limit,
         )
 
+    def action_history(self, project: str, workflow_id: str, action_id: str, origin: str, limit: int = 10):
+        """Return every stored version of one workflow action, newest first, for selector repair.
+
+        Search results keep only the latest version, which is the broken one when an edit
+        introduced the failure.
+        """
+        if not project or not workflow_id or not action_id or not origin or not 1 <= limit <= 20:
+            raise ValueError("action history limits exceeded")
+        return self.query(
+            """
+            MATCH (revision:WorkflowRevision {project:$project, workflow_id:$workflow_id})-[:CONTAINS]->
+                  (cap:Capability {project:$project, action_id:$action_id, origin:$origin})
+            WITH cap, max(coalesce(revision.learned_order, 0)) AS learned_order
+            ORDER BY learned_order DESC, cap.key
+            LIMIT $limit
+            OPTIONAL MATCH (cap)-[:SUPPORTED_BY]->(evidence:Evidence)
+            WITH cap, learned_order, collect(DISTINCT evidence.reference)[..5] AS references
+            OPTIONAL MATCH (cap)-[:OBSERVED_SELECTOR]->(selector:ObservedSelector)
+            WITH cap, learned_order, references, collect(DISTINCT selector {.kind, .value, .role})[..5] AS selectors
+            RETURN cap.key AS key, cap.action_id AS action, cap.kind AS kind,
+                   cap.side_effect AS side_effect, cap.description AS description,
+                   cap.origin AS origin, cap.project AS project, $workflow_id AS workflow_id,
+                   learned_order, references, selectors
+            ORDER BY learned_order DESC, key
+            """, project=project, workflow_id=workflow_id, action_id=action_id, origin=origin, limit=limit,
+        )
+
     def evidence(self, project: str, seeds: list[str], limit: int = 8, traversal_depth: int = 2):
         if not project or not 1 <= limit <= 20 or len(seeds) > 20:
             raise ValueError("graph retrieval limits exceeded")
