@@ -82,6 +82,8 @@ class RecoveryRuntime:
             for item in evidence
             if _is_safe_repair_evidence(item, action_kind=action.kind, origin=expected_origin)
         ]
+        failed_keys = {_selector_key(sel) for sel in (action.selectors or [])}
+        safe_evidence = _strip_failed_selectors(safe_evidence, failed_keys)
         allowed_evidence = _allowed_evidence_entries(safe_evidence)
         if not allowed_evidence:
             raise ValueError("repair requires safe, same-origin, compatible non-side-effect persisted selector evidence")
@@ -206,6 +208,32 @@ def _normalize_origin(value: Any) -> str:
     if port and not ((parts.scheme == "http" and port == 80) or (parts.scheme == "https" and port == 443)):
         host = f"{host}:{port}"
     return f"{parts.scheme}://{host}"
+
+
+def _strip_failed_selectors(
+    evidence: list[dict[str, Any]],
+    failed_keys: set[tuple[str, str | None, str]],
+) -> list[dict[str, Any]]:
+    """Drop selectors matching the already-failed action selectors so repair never retries a broken selector."""
+    if not failed_keys:
+        return evidence
+    cleaned: list[dict[str, Any]] = []
+    for item in evidence:
+        kept: list[Mapping[str, Any]] = []
+        for raw in item.get("selectors", []):
+            if not isinstance(raw, Mapping):
+                continue
+            try:
+                sel = Selector.model_validate({"kind": raw.get("kind"), "value": raw.get("value"), "role": raw.get("role")})
+            except Exception:
+                continue
+            if _selector_key(sel) not in failed_keys:
+                kept.append(raw)
+        if kept:
+            updated = dict(item)
+            updated["selectors"] = kept
+            cleaned.append(updated)
+    return cleaned
 
 
 def _is_compatible_kind(action_kind: str, capability_kind: Any) -> bool:

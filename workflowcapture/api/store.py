@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS projects (
     name TEXT NOT NULL,
     api_key_hash TEXT NOT NULL UNIQUE,
     allowed_origins TEXT NOT NULL DEFAULT '[]',
-    allow_private_origins INTEGER NOT NULL DEFAULT 0
+    allow_private_origins INTEGER NOT NULL DEFAULT 0,
+    write_guard_exceptions TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS workflows (id TEXT NOT NULL, project_id TEXT NOT NULL, version INTEGER NOT NULL, definition TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(project_id,id,version));
 CREATE TABLE IF NOT EXISTS executions (
@@ -95,12 +96,13 @@ class Store(LifecycleStoreMixin):
                 "name TEXT NOT NULL, "
                 "api_key_hash TEXT NOT NULL UNIQUE, "
                 "allowed_origins TEXT NOT NULL DEFAULT '[]', "
-                "allow_private_origins INTEGER NOT NULL DEFAULT 0)"
+                "allow_private_origins INTEGER NOT NULL DEFAULT 0, "
+                "write_guard_exceptions TEXT NOT NULL DEFAULT '[]')"
             )
             for pid, name, raw_key in rows:
                 self._conn.execute(
-                    "INSERT INTO projects(id, name, api_key_hash, allowed_origins, allow_private_origins) "
-                    "VALUES (?, ?, ?, '[]', 0)",
+                    "INSERT INTO projects(id, name, api_key_hash, allowed_origins, allow_private_origins, write_guard_exceptions) "
+                    "VALUES (?, ?, ?, '[]', 0, '[]')",
                     (pid, name, hash_api_key(str(raw_key))),
                 )
             self._conn.execute("DROP TABLE projects_legacy")
@@ -109,6 +111,8 @@ class Store(LifecycleStoreMixin):
                 self._conn.execute("ALTER TABLE projects ADD COLUMN allowed_origins TEXT NOT NULL DEFAULT '[]'")
             if "allow_private_origins" not in project_cols:
                 self._conn.execute("ALTER TABLE projects ADD COLUMN allow_private_origins INTEGER NOT NULL DEFAULT 0")
+            if "write_guard_exceptions" not in project_cols:
+                self._conn.execute("ALTER TABLE projects ADD COLUMN write_guard_exceptions TEXT NOT NULL DEFAULT '[]'")
 
         columns = {row[1] for row in self._conn.execute("PRAGMA table_info(executions)")}
         if "timeout_seconds" not in columns:

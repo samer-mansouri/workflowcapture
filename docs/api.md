@@ -344,7 +344,8 @@ Fetch only the persisted event log for `{execution_id}` ordered by `seq` ascendi
 - Event `event_type` values:
   - `"execution"`: lifecycle transitions (`queued`, `running`, `succeeded`, `failed`, `uncertain`)
   - `"action"`: action step progress (`started`, `skipped`, `succeeded`, `failed`)
-  - `"recovery"`: crash/stale-job recovery (`uncertain`) or recovery hook proposals (`proposed`, `failed`)
+  - `"recovery"`: crash/stale-job recovery (`uncertain`), in-flight selector repair (`repaired`, `failed`), or recovery hook proposals (`proposed`, `failed`)
+  - `"knowledge"`: knowledge outcome recording failure notices (`failed`) when `Neo4jKnowledge.record_outcome` errors without rolling back execution status
 - Response `200 OK` (`ExecutionEventListResponse`):
   ```json
   { "items": [ /* ExecutionEventResponse */ ] }
