@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from typing import Annotated, Any, Literal
+from urllib.parse import parse_qsl, urlencode
 
 import re2
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -34,6 +35,61 @@ SENSITIVE_KEY_PATTERN = (
 SENSITIVE_KEY_RE = re.compile(SENSITIVE_KEY_PATTERN, re.IGNORECASE)
 # Bare "code" is only scrubbed when it is an exact URL query parameter name.
 SENSITIVE_QUERY_KEY_RE = re.compile(r"^(?:code)$|" + SENSITIVE_KEY_PATTERN, re.IGNORECASE)
+SENSITIVE_VALUE_RE = re.compile(
+    r"(?:bearer\s+[A-Za-z0-9._~+/-]+=*|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----)",
+    re.IGNORECASE,
+)
+
+
+def sanitize_fragment(fragment: str) -> str:
+    """Preserve hash-routed SPA paths while stripping sensitive keys, segments, or tokens."""
+    if not fragment:
+        return ""
+    if SENSITIVE_VALUE_RE.search(fragment):
+        return ""
+
+    def _clean_query_pairs(raw_query: str) -> str:
+        kept = [
+            (key, val)
+            for key, val in parse_qsl(raw_query, keep_blank_values=True)
+            if not SENSITIVE_QUERY_KEY_RE.search(key)
+            and not SENSITIVE_VALUE_RE.search(val)
+            and not SENSITIVE_KEY_RE.search(val)
+        ]
+        return urlencode(kept)
+
+    def _clean_path(raw_path: str) -> str:
+        if not raw_path:
+            return ""
+        segments = raw_path.split("/")
+        cleaned: list[str] = []
+        skip_next = False
+        for seg in segments:
+            if skip_next:
+                skip_next = False
+                if seg:
+                    continue
+            if seg and (SENSITIVE_KEY_RE.search(seg) or SENSITIVE_VALUE_RE.search(seg)):
+                skip_next = True
+                continue
+            cleaned.append(seg)
+        result = "/".join(cleaned)
+        if result in {"/", "//"} and raw_path not in {"/", "//"}:
+            return ""
+        return result
+
+    if "?" in fragment:
+        path_part, _, query_part = fragment.partition("?")
+        clean_path = _clean_path(path_part)
+        clean_query = _clean_query_pairs(query_part)
+        if clean_path and clean_query:
+            return f"{clean_path}?{clean_query}"
+        if clean_query:
+            return f"?{clean_query}"
+        return clean_path
+    if "=" in fragment and ("/" not in fragment.split("=", 1)[0] or "&" in fragment):
+        return _clean_query_pairs(fragment)
+    return _clean_path(fragment)
 
 EvidenceItem = Annotated[str, Field(min_length=1, max_length=MAX_EVIDENCE_LENGTH)]
 IdentifierItem = Annotated[str, Field(min_length=1, max_length=256)]

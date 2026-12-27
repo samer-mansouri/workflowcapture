@@ -370,3 +370,46 @@ def test_replay_completed_write_skipped_and_satisfies_depends_on(loopback):
     assert result.status == "succeeded"
     assert result.outputs == {"status": "ready"}
     assert any(event.get("action_id") == "save" and event.get("status") == "replay_blocked" and event.get("satisfied") is True for event in result.events)
+
+
+def test_workflow_postconditions_wait_up_to_bounded_timeout(loopback, monkeypatch):
+    import workflowcapture.executor as executor_mod
+
+    base, _ = loopback
+    wf = _workflow(base)
+    wf.postconditions = [
+        {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "verified"}
+    ]
+
+    async def run():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            try:
+                return await execute(wf, {"name": "Ada"}, page, allowed_origins={base}, approved=True)
+            finally:
+                await browser.close()
+
+    # #status transitions from 'saved' to 'verified' after 120ms; postcondition must wait and succeed.
+    ok_res = asyncio.run(run())
+    assert ok_res.status == "succeeded"
+
+    # When postcondition never holds, it must fail after the bounded timeout.
+    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 250)
+    wf_fail = _workflow(base)
+    wf_fail.postconditions = [
+        {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "never_arrives"}
+    ]
+
+    async def run_fail():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            try:
+                return await execute(wf_fail, {"name": "Ada"}, page, allowed_origins={base}, approved=True)
+            finally:
+                await browser.close()
+
+    fail_res = asyncio.run(run_fail())
+    assert fail_res.status == "failed"
+    assert "timed out" in (fail_res.error or "")

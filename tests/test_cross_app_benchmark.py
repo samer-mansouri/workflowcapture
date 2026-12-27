@@ -230,19 +230,22 @@ def test_observed_cross_app_artifacts_are_valid_and_free_of_credentials():
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     assert summary["totals"]["workflow_count"] == 8
     assert summary["totals"]["compile_succeeded"] == 8
+    assert summary["totals"]["corrections_count"] == 0
+    assert summary["totals"]["raw_total_passed_runs"] == 40
     assert summary["totals"]["total_passed_runs"] == 40
     assert summary["totals"]["total_runs"] == 40
     for wf_id in WORKFLOW_IDS:
         wf_dir = observed_root / wf_id
         compiled = json.loads((wf_dir / "compiled.json").read_text(encoding="utf-8"))
-        wf_data = (
-            json.loads((wf_dir / "corrected-workflow.json").read_text(encoding="utf-8"))
-            if (wf_dir / "corrected-workflow.json").exists()
-            else compiled["workflow"]
-        )
+        wf_data = compiled["workflow"]
         wf = Workflow.model_validate(wf_data)
-        mapped = map_parameters(wf, execution_parameter_sets(wf_id, "CA02")[0])
+        mapped = map_parameters(wf, execution_parameter_sets(wf_id, "CA03")[0])
         assert wf.bind_inputs(mapped) == mapped
     raw_text = "\n".join(p.read_text(encoding="utf-8") for p in observed_root.rglob("*.json"))
     for forbidden in ("DOLI_ADMIN_PASSWORD", "ESPO_ADMIN_PASSWORD", "OPENAI_API_KEY", "sk-"):
         assert forbidden not in raw_text
+
+
+def test_harness_uses_product_openai_provider_without_wrapper():
+    assert not hasattr(harness, "SchemaGuidedOpenAI")
+    assert harness.OpenAICompatibleProvider.__module__ == "workflowcapture.compiler"

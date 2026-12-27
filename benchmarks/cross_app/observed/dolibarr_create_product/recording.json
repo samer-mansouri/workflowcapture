@@ -1,11 +1,11 @@
 {
   "version": "1",
-  "id": "4fa02e62-b456-4d17-abe9-03636ce59711",
+  "id": "722d34fb-0cb5-4910-b025-251d6610aaa4",
   "events": [
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18681/admin/index.php?mainmenu=home&leftmenu=setup&mesg=setupnotcomplete",
-      "timestamp": 1798363663.3219712,
+      "timestamp": 1798382630.3396366,
       "context": {
         "navigation_source": "existing_tab"
       }
@@ -13,7 +13,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
-      "timestamp": 1798363663.3995676,
+      "timestamp": 1798382630.3870642,
       "context": {
         "navigation_source": "native"
       }
@@ -21,35 +21,35 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
-      "timestamp": 1798363663.7402747,
+      "timestamp": 1798382630.5620065,
       "selectors": [
         {
           "kind": "css",
           "value": "#ref"
         }
       ],
-      "value": "CA-CA01-DEMO"
+      "value": "CA-CA03-DEMO"
     },
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
-      "timestamp": 1798363663.7509062,
+      "timestamp": 1798382630.5697951,
       "selectors": [
         {
           "kind": "css",
           "value": "#label"
         }
       ],
-      "value": "CrossApp Demo Sensor CA01"
+      "value": "CrossApp Demo Sensor CA03"
     },
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
-      "timestamp": 1798363663.8012588,
+      "timestamp": 1798382630.6016507,
       "selectors": [
         {
           "kind": "css",
-          "value": "tbody > tr:nth-of-type(1) > td:nth-of-type(2) > input.maxwidth50"
+          "value": "input[name=\"price\"]"
         }
       ],
       "value": "19.50"
@@ -57,18 +57,23 @@
     {
       "kind": "click",
       "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
-      "timestamp": 1798363663.8025959,
+      "timestamp": 1798382630.6029866,
       "selectors": [
         {
+          "kind": "role",
+          "value": "Create",
+          "role": "button"
+        },
+        {
           "kind": "css",
-          "value": "div.fiche > form > div.center:nth-of-type(2) > input.button.button-add:nth-of-type(1)"
+          "value": "input[name=\"add\"]"
         }
       ]
     },
     {
       "kind": "navigate",
-      "url": "http://127.0.0.1:18681/product/card.php?id=3&productid=3",
-      "timestamp": 1798363663.8620265,
+      "url": "http://127.0.0.1:18681/product/card.php?id=16&productid=16",
+      "timestamp": 1798382630.6435673,
       "context": {
         "navigation_source": "ui"
       }

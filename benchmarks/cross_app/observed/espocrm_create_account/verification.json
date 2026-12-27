@@ -3,13 +3,13 @@
   "app": "espocrm",
   "risk": "write",
   "title": "EspoCRM: Create account",
-  "correction_used": true,
+  "correction_used": false,
   "passed_runs": 5,
   "total_runs": 5,
   "success_rate": 1.0,
   "invalid_input_check": {
     "status": "failed",
-    "error": "missing required input: account_name",
+    "error": "missing required input: name",
     "rejected_before_browser_activity": true,
     "duration_seconds": 0.0
   },
@@ -24,162 +24,167 @@
     {
       "run": 1,
       "inputs": {
-        "account_name": "CrossApp Espo Create CA02 01",
-        "phone_number": "+12025550411",
-        "email_address": "eval.espo.create.ca02.1@example.test",
-        "description": "Eval account CA02 run 1"
+        "name": "CrossApp Espo Create CA03 01",
+        "phone": "+12025550411",
+        "email": "eval.espo.create.ca03.1@example.test",
+        "description": "Eval account CA03 run 1"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
-      "events_count": 22,
-      "duration_seconds": 1.174,
+      "events_count": 16,
+      "duration_seconds": 0.701,
       "passed": true,
-      "target_key": "CrossApp Espo Create CA02 01",
+      "target_key": "CrossApp Espo Create CA03 01",
       "expected": {
-        "name": "CrossApp Espo Create CA02 01",
-        "description": "Eval account CA02 run 1",
+        "name": "CrossApp Espo Create CA03 01",
+        "description": "Eval account CA03 run 1",
         "phoneNumber": "+12025550411",
-        "emailAddress": "eval.espo.create.ca02.1@example.test"
+        "emailAddress": "eval.espo.create.ca03.1@example.test"
       },
       "before": null,
       "after": {
-        "name": "CrossApp Espo Create CA02 01",
-        "description": "Eval account CA02 run 1",
+        "name": "CrossApp Espo Create CA03 01",
+        "description": "Eval account CA03 run 1",
         "phoneNumber": "+12025550411",
-        "emailAddress": "eval.espo.create.ca02.1@example.test"
+        "emailAddress": "eval.espo.create.ca03.1@example.test"
       },
       "changed": true,
       "matches_expected": true,
-      "unrelated_records_unchanged": true
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
     },
     {
       "run": 2,
       "inputs": {
-        "account_name": "CrossApp Espo Create CA02 02",
-        "phone_number": "+12025550412",
-        "email_address": "eval.espo.create.ca02.2@example.test",
-        "description": "Eval account CA02 run 2"
+        "name": "CrossApp Espo Create CA03 02",
+        "phone": "+12025550412",
+        "email": "eval.espo.create.ca03.2@example.test",
+        "description": "Eval account CA03 run 2"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
-      "events_count": 22,
-      "duration_seconds": 1.054,
+      "events_count": 16,
+      "duration_seconds": 0.701,
       "passed": true,
-      "target_key": "CrossApp Espo Create CA02 02",
+      "target_key": "CrossApp Espo Create CA03 02",
       "expected": {
-        "name": "CrossApp Espo Create CA02 02",
-        "description": "Eval account CA02 run 2",
+        "name": "CrossApp Espo Create CA03 02",
+        "description": "Eval account CA03 run 2",
         "phoneNumber": "+12025550412",
-        "emailAddress": "eval.espo.create.ca02.2@example.test"
+        "emailAddress": "eval.espo.create.ca03.2@example.test"
       },
       "before": null,
       "after": {
-        "name": "CrossApp Espo Create CA02 02",
-        "description": "Eval account CA02 run 2",
+        "name": "CrossApp Espo Create CA03 02",
+        "description": "Eval account CA03 run 2",
         "phoneNumber": "+12025550412",
-        "emailAddress": "eval.espo.create.ca02.2@example.test"
+        "emailAddress": "eval.espo.create.ca03.2@example.test"
       },
       "changed": true,
       "matches_expected": true,
-      "unrelated_records_unchanged": true
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
     },
     {
       "run": 3,
       "inputs": {
-        "account_name": "CrossApp Espo Create CA02 03",
-        "phone_number": "+12025550413",
-        "email_address": "eval.espo.create.ca02.3@example.test",
-        "description": "Eval account CA02 run 3"
+        "name": "CrossApp Espo Create CA03 03",
+        "phone": "+12025550413",
+        "email": "eval.espo.create.ca03.3@example.test",
+        "description": "Eval account CA03 run 3"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
-      "events_count": 22,
-      "duration_seconds": 1.108,
+      "events_count": 16,
+      "duration_seconds": 0.736,
       "passed": true,
-      "target_key": "CrossApp Espo Create CA02 03",
+      "target_key": "CrossApp Espo Create CA03 03",
       "expected": {
-        "name": "CrossApp Espo Create CA02 03",
-        "description": "Eval account CA02 run 3",
+        "name": "CrossApp Espo Create CA03 03",
+        "description": "Eval account CA03 run 3",
         "phoneNumber": "+12025550413",
-        "emailAddress": "eval.espo.create.ca02.3@example.test"
+        "emailAddress": "eval.espo.create.ca03.3@example.test"
       },
       "before": null,
       "after": {
-        "name": "CrossApp Espo Create CA02 03",
-        "description": "Eval account CA02 run 3",
+        "name": "CrossApp Espo Create CA03 03",
+        "description": "Eval account CA03 run 3",
         "phoneNumber": "+12025550413",
-        "emailAddress": "eval.espo.create.ca02.3@example.test"
+        "emailAddress": "eval.espo.create.ca03.3@example.test"
       },
       "changed": true,
       "matches_expected": true,
-      "unrelated_records_unchanged": true
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
     },
     {
       "run": 4,
       "inputs": {
-        "account_name": "CrossApp Espo Create CA02 04",
-        "phone_number": "+12025550414",
-        "email_address": "eval.espo.create.ca02.4@example.test",
-        "description": "Eval account CA02 run 4"
+        "name": "CrossApp Espo Create CA03 04",
+        "phone": "+12025550414",
+        "email": "eval.espo.create.ca03.4@example.test",
+        "description": "Eval account CA03 run 4"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
-      "events_count": 22,
-      "duration_seconds": 1.147,
+      "events_count": 16,
+      "duration_seconds": 0.68,
       "passed": true,
-      "target_key": "CrossApp Espo Create CA02 04",
+      "target_key": "CrossApp Espo Create CA03 04",
       "expected": {
-        "name": "CrossApp Espo Create CA02 04",
-        "description": "Eval account CA02 run 4",
+        "name": "CrossApp Espo Create CA03 04",
+        "description": "Eval account CA03 run 4",
         "phoneNumber": "+12025550414",
-        "emailAddress": "eval.espo.create.ca02.4@example.test"
+        "emailAddress": "eval.espo.create.ca03.4@example.test"
       },
       "before": null,
       "after": {
-        "name": "CrossApp Espo Create CA02 04",
-        "description": "Eval account CA02 run 4",
+        "name": "CrossApp Espo Create CA03 04",
+        "description": "Eval account CA03 run 4",
         "phoneNumber": "+12025550414",
-        "emailAddress": "eval.espo.create.ca02.4@example.test"
+        "emailAddress": "eval.espo.create.ca03.4@example.test"
       },
       "changed": true,
       "matches_expected": true,
-      "unrelated_records_unchanged": true
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
     },
     {
       "run": 5,
       "inputs": {
-        "account_name": "CrossApp Espo Create CA02 05",
-        "phone_number": "+12025550415",
-        "email_address": "eval.espo.create.ca02.5@example.test",
-        "description": "Eval account CA02 run 5"
+        "name": "CrossApp Espo Create CA03 05",
+        "phone": "+12025550415",
+        "email": "eval.espo.create.ca03.5@example.test",
+        "description": "Eval account CA03 run 5"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
-      "events_count": 22,
-      "duration_seconds": 1.196,
+      "events_count": 16,
+      "duration_seconds": 0.698,
       "passed": true,
-      "target_key": "CrossApp Espo Create CA02 05",
+      "target_key": "CrossApp Espo Create CA03 05",
       "expected": {
-        "name": "CrossApp Espo Create CA02 05",
-        "description": "Eval account CA02 run 5",
+        "name": "CrossApp Espo Create CA03 05",
+        "description": "Eval account CA03 run 5",
         "phoneNumber": "+12025550415",
-        "emailAddress": "eval.espo.create.ca02.5@example.test"
+        "emailAddress": "eval.espo.create.ca03.5@example.test"
       },
       "before": null,
       "after": {
-        "name": "CrossApp Espo Create CA02 05",
-        "description": "Eval account CA02 run 5",
+        "name": "CrossApp Espo Create CA03 05",
+        "description": "Eval account CA03 run 5",
         "phoneNumber": "+12025550415",
-        "emailAddress": "eval.espo.create.ca02.5@example.test"
+        "emailAddress": "eval.espo.create.ca03.5@example.test"
       },
       "changed": true,
       "matches_expected": true,
-      "unrelated_records_unchanged": true
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
     }
   ]
 }

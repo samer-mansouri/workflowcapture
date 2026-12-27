@@ -155,8 +155,9 @@ def seed_record_names(app: str, run_tag: str) -> list[str]:
     return [f"{prefix} {run_tag} {index:02d}" for index in range(6)]
 
 
-def baseline_update_values(app: str, name: str, index: int) -> dict[str, str]:
+def baseline_update_values(app: str, name: str, index: int, run_tag: str = "") -> dict[str, str]:
     """Return initial baseline values before update runs so changes are observable."""
+    tag_part = f"{run_tag.lower()}." if run_tag else ""
     if app == "dolibarr":
         return {
             "name": name,
@@ -164,13 +165,13 @@ def baseline_update_values(app: str, name: str, index: int) -> dict[str, str]:
             "zip": f"1000{index}",
             "town": f"Baseline Town {index}",
             "phone": f"+1202555000{index}",
-            "email": f"baseline.doli.{index}@example.test",
+            "email": f"baseline.doli.{tag_part}{index}@example.test",
         }
     return {
         "name": name,
         "description": f"Baseline account {index}",
         "phoneNumber": f"+1202555100{index}",
-        "emailAddress": f"baseline.espo.{index}@example.test",
+        "emailAddress": f"baseline.espo.{tag_part}{index}@example.test",
     }
 
 
@@ -429,25 +430,6 @@ def compute_workflow_diff(raw_workflow: Mapping[str, Any], corrected_workflow: M
     return "".join(difflib.unified_diff(left, right, fromfile="compiled.json", tofile="corrected-workflow.json"))
 
 
-class SchemaGuidedOpenAI(OpenAICompatibleProvider):
-    """OpenAI provider passing Workflow v1 JSON Schema as additional guidance."""
-
-    async def complete(self, prompt: str) -> Any:
-        schema = json.dumps(Workflow.model_json_schema(), separators=(",", ":"))
-        guidance = (
-            "\nAuthoritative JSON Schema:\n"
-            + schema
-            + "\nUse exact dynamic role/text selectors for business record links. "
-            "Infer required string parameters for demonstrated fills. "
-            'Use evidence arrays of strings, for example "evidence": ["event 7"]. '
-            "Treat navigation_source ui as an effect of the preceding action. "
-            "Never navigate to, wait for, assign, or assert exact equality with observed record-specific URLs "
-            "or partial URL paths. Use visible text conditions rather than url_equals for dynamic record pages. "
-            "Every decision needs a nonempty explanation and optional evidence array of strings."
-        )
-        return await super().complete(prompt + guidance)
-
-
 async def _login_dolibarr(page: Any, base_url: str, config: Mapping[str, str]) -> None:
     await page.goto(base_url)
     await page.locator("#username").fill(config["DOLI_ADMIN_LOGIN"])
@@ -545,7 +527,7 @@ async def seed_and_reset(
             resp = await doli_api.get("/api/index.php/thirdparties", params={"limit": 250})
             existing = {row["name"]: int(row["id"]) for row in (await resp.json())} if resp.ok else {}
             for idx, name in enumerate(seed_record_names("dolibarr", run_tag)):
-                vals = baseline_update_values("dolibarr", name, idx)
+                vals = baseline_update_values("dolibarr", name, idx, run_tag)
                 if name not in existing:
                     r = await doli_api.post(
                         "/api/index.php/thirdparties",
@@ -573,7 +555,7 @@ async def seed_and_reset(
                 raise RuntimeError(f"EspoCRM Account listing failed with HTTP {resp.status}")
             existing_espo = {row["name"]: row["id"] for row in (await resp.json()).get("list", [])}
             for idx, name in enumerate(seed_record_names("espocrm", run_tag)):
-                vals = baseline_update_values("espocrm", name, idx)
+                vals = baseline_update_values("espocrm", name, idx, run_tag)
                 if name not in existing_espo:
                     r = await espo_api.post("/api/v1/Account", data=vals)
                     if not r.ok:
@@ -734,14 +716,12 @@ async def compile_demonstration(
     output_dir: Path,
     model: str = DEFAULT_MODEL,
     api_key: str,
-    schema_guided: bool = True,
     timeout: float = 90.0,
 ) -> dict[str, Any]:
-    """Compile a recorded demonstration using OpenAICompatibleProvider."""
+    """Compile a recorded demonstration using the product OpenAICompatibleProvider."""
     wf_dir = output_dir / workflow_id
     recording = json.loads((wf_dir / "recording.json").read_text(encoding="utf-8"))
-    provider_cls = SchemaGuidedOpenAI if schema_guided else OpenAICompatibleProvider
-    provider = provider_cls(api_key=api_key, model=model, timeout=timeout)
+    provider = OpenAICompatibleProvider(api_key=api_key, model=model, timeout=timeout)
     started = time.monotonic()
     try:
         comp = await compile_recording(recording, provider)
@@ -749,7 +729,6 @@ async def compile_demonstration(
         payload = {
             "status": "succeeded",
             "model": model,
-            "schema_guided": schema_guided,
             "duration_seconds": duration,
             "usage": comp.usage,
             "usage_records": list(provider.usage_records),
@@ -763,7 +742,6 @@ async def compile_demonstration(
         payload = {
             "status": "failed",
             "model": model,
-            "schema_guided": schema_guided,
             "duration_seconds": duration,
             "usage": provider.usage_records[-1] if provider.usage_records else None,
             "usage_records": list(provider.usage_records),
@@ -1068,8 +1046,7 @@ def parser() -> argparse.ArgumentParser:
     sub = root.add_subparsers(dest="command", required=True)
     sub.add_parser("seed")
     sub.add_parser("record")
-    c = sub.add_parser("compile")
-    c.add_argument("--unguided", action="store_true")
+    sub.add_parser("compile")
     v = sub.add_parser("verify")
     v.add_argument("--raw-only", action="store_true")
     sub.add_parser("summarize")
@@ -1126,7 +1103,7 @@ def main(argv: list[str] | None = None) -> int:
         for wf_id in _selected(args):
             results.append(asyncio.run(compile_demonstration(
                 wf_id, output_dir=args.output_dir, model=args.model,
-                api_key=api_key, schema_guided=not args.unguided,
+                api_key=api_key,
             )))
         print(json.dumps([
             {k: v for k, v in r.items() if k != "workflow"}

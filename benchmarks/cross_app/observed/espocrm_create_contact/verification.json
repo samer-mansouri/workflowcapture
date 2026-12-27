@@ -9,7 +9,7 @@
   "success_rate": 1.0,
   "invalid_input_check": {
     "status": "failed",
-    "error": "missing required input: name",
+    "error": "missing required input: lastName",
     "rejected_before_browser_activity": true,
     "duration_seconds": 0.0
   },
@@ -24,162 +24,167 @@
     {
       "run": 1,
       "inputs": {
-        "name": "EvalContact_CA02_01",
-        "email": "eval.contact.ca02.1@example.test",
+        "lastName": "EvalContact_CA03_01",
+        "email": "eval.contact.ca03.1@example.test",
         "phone": "+12025550431",
-        "description": "Eval contact CA02 run 1"
+        "description": "Eval contact CA03 run 1"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 16,
-      "duration_seconds": 1.162,
+      "duration_seconds": 0.653,
       "passed": true,
-      "target_key": "EvalContact_CA02_01",
+      "target_key": "EvalContact_CA03_01",
       "expected": {
-        "lastName": "EvalContact_CA02_01",
-        "emailAddress": "eval.contact.ca02.1@example.test",
+        "lastName": "EvalContact_CA03_01",
+        "emailAddress": "eval.contact.ca03.1@example.test",
         "phoneNumber": "+12025550431",
-        "description": "Eval contact CA02 run 1"
+        "description": "Eval contact CA03 run 1"
       },
       "before": null,
       "after": {
-        "lastName": "EvalContact_CA02_01",
-        "emailAddress": "eval.contact.ca02.1@example.test",
+        "lastName": "EvalContact_CA03_01",
+        "emailAddress": "eval.contact.ca03.1@example.test",
         "phoneNumber": "+12025550431",
-        "description": "Eval contact CA02 run 1"
+        "description": "Eval contact CA03 run 1"
       },
       "changed": true,
       "matches_expected": true,
-      "unrelated_records_unchanged": true
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
     },
     {
       "run": 2,
       "inputs": {
-        "name": "EvalContact_CA02_02",
-        "email": "eval.contact.ca02.2@example.test",
+        "lastName": "EvalContact_CA03_02",
+        "email": "eval.contact.ca03.2@example.test",
         "phone": "+12025550432",
-        "description": "Eval contact CA02 run 2"
+        "description": "Eval contact CA03 run 2"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 16,
-      "duration_seconds": 1.037,
+      "duration_seconds": 0.668,
       "passed": true,
-      "target_key": "EvalContact_CA02_02",
+      "target_key": "EvalContact_CA03_02",
       "expected": {
-        "lastName": "EvalContact_CA02_02",
-        "emailAddress": "eval.contact.ca02.2@example.test",
+        "lastName": "EvalContact_CA03_02",
+        "emailAddress": "eval.contact.ca03.2@example.test",
         "phoneNumber": "+12025550432",
-        "description": "Eval contact CA02 run 2"
+        "description": "Eval contact CA03 run 2"
       },
       "before": null,
       "after": {
-        "lastName": "EvalContact_CA02_02",
-        "emailAddress": "eval.contact.ca02.2@example.test",
+        "lastName": "EvalContact_CA03_02",
+        "emailAddress": "eval.contact.ca03.2@example.test",
         "phoneNumber": "+12025550432",
-        "description": "Eval contact CA02 run 2"
+        "description": "Eval contact CA03 run 2"
       },
       "changed": true,
       "matches_expected": true,
-      "unrelated_records_unchanged": true
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
     },
     {
       "run": 3,
       "inputs": {
-        "name": "EvalContact_CA02_03",
-        "email": "eval.contact.ca02.3@example.test",
+        "lastName": "EvalContact_CA03_03",
+        "email": "eval.contact.ca03.3@example.test",
         "phone": "+12025550433",
-        "description": "Eval contact CA02 run 3"
+        "description": "Eval contact CA03 run 3"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 16,
-      "duration_seconds": 0.808,
+      "duration_seconds": 0.698,
       "passed": true,
-      "target_key": "EvalContact_CA02_03",
+      "target_key": "EvalContact_CA03_03",
       "expected": {
-        "lastName": "EvalContact_CA02_03",
-        "emailAddress": "eval.contact.ca02.3@example.test",
+        "lastName": "EvalContact_CA03_03",
+        "emailAddress": "eval.contact.ca03.3@example.test",
         "phoneNumber": "+12025550433",
-        "description": "Eval contact CA02 run 3"
+        "description": "Eval contact CA03 run 3"
       },
       "before": null,
       "after": {
-        "lastName": "EvalContact_CA02_03",
-        "emailAddress": "eval.contact.ca02.3@example.test",
+        "lastName": "EvalContact_CA03_03",
+        "emailAddress": "eval.contact.ca03.3@example.test",
         "phoneNumber": "+12025550433",
-        "description": "Eval contact CA02 run 3"
+        "description": "Eval contact CA03 run 3"
       },
       "changed": true,
       "matches_expected": true,
-      "unrelated_records_unchanged": true
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
     },
     {
       "run": 4,
       "inputs": {
-        "name": "EvalContact_CA02_04",
-        "email": "eval.contact.ca02.4@example.test",
+        "lastName": "EvalContact_CA03_04",
+        "email": "eval.contact.ca03.4@example.test",
         "phone": "+12025550434",
-        "description": "Eval contact CA02 run 4"
+        "description": "Eval contact CA03 run 4"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 16,
-      "duration_seconds": 0.73,
+      "duration_seconds": 0.697,
       "passed": true,
-      "target_key": "EvalContact_CA02_04",
+      "target_key": "EvalContact_CA03_04",
       "expected": {
-        "lastName": "EvalContact_CA02_04",
-        "emailAddress": "eval.contact.ca02.4@example.test",
+        "lastName": "EvalContact_CA03_04",
+        "emailAddress": "eval.contact.ca03.4@example.test",
         "phoneNumber": "+12025550434",
-        "description": "Eval contact CA02 run 4"
+        "description": "Eval contact CA03 run 4"
       },
       "before": null,
       "after": {
-        "lastName": "EvalContact_CA02_04",
-        "emailAddress": "eval.contact.ca02.4@example.test",
+        "lastName": "EvalContact_CA03_04",
+        "emailAddress": "eval.contact.ca03.4@example.test",
         "phoneNumber": "+12025550434",
-        "description": "Eval contact CA02 run 4"
+        "description": "Eval contact CA03 run 4"
       },
       "changed": true,
       "matches_expected": true,
-      "unrelated_records_unchanged": true
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
     },
     {
       "run": 5,
       "inputs": {
-        "name": "EvalContact_CA02_05",
-        "email": "eval.contact.ca02.5@example.test",
+        "lastName": "EvalContact_CA03_05",
+        "email": "eval.contact.ca03.5@example.test",
         "phone": "+12025550435",
-        "description": "Eval contact CA02 run 5"
+        "description": "Eval contact CA03 run 5"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 16,
-      "duration_seconds": 0.7,
+      "duration_seconds": 0.664,
       "passed": true,
-      "target_key": "EvalContact_CA02_05",
+      "target_key": "EvalContact_CA03_05",
       "expected": {
-        "lastName": "EvalContact_CA02_05",
-        "emailAddress": "eval.contact.ca02.5@example.test",
+        "lastName": "EvalContact_CA03_05",
+        "emailAddress": "eval.contact.ca03.5@example.test",
         "phoneNumber": "+12025550435",
-        "description": "Eval contact CA02 run 5"
+        "description": "Eval contact CA03 run 5"
       },
       "before": null,
       "after": {
-        "lastName": "EvalContact_CA02_05",
-        "emailAddress": "eval.contact.ca02.5@example.test",
+        "lastName": "EvalContact_CA03_05",
+        "emailAddress": "eval.contact.ca03.5@example.test",
         "phoneNumber": "+12025550435",
-        "description": "Eval contact CA02 run 5"
+        "description": "Eval contact CA03 run 5"
       },
       "changed": true,
       "matches_expected": true,
-      "unrelated_records_unchanged": true
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
     }
   ]
 }

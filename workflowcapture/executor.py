@@ -271,9 +271,9 @@ async def execute(
             else:
                 index += 1
 
+        postcondition_timeout_ms = min(_DEFAULT_TIMEOUT_MS, _MAX_TIMEOUT_MS)
         for condition in workflow.postconditions:
-            if not await _condition(condition, page, variables):
-                raise _ExecutionError("postcondition failed")
+            await _wait_condition(condition, page, variables, postcondition_timeout_ms)
         return ExecutionResult("succeeded", {name: variables.get(name) for name in workflow.outputs}, events)
     except Exception as exc:
         events.append({"status": "failed", "error": str(exc)})

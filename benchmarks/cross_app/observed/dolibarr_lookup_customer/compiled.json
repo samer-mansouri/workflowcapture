@@ -1,12 +1,11 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "schema_guided": true,
-  "duration_seconds": 5.229,
+  "duration_seconds": 12.277,
   "usage": {
-    "prompt_tokens": 2855,
-    "completion_tokens": 816,
-    "total_tokens": 3671,
+    "prompt_tokens": 2540,
+    "completion_tokens": 848,
+    "total_tokens": 3388,
     "prompt_tokens_details": {
       "cached_tokens": 0,
       "audio_tokens": 0
@@ -20,9 +19,24 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 2855,
-      "completion_tokens": 816,
-      "total_tokens": 3671,
+      "prompt_tokens": 2506,
+      "completion_tokens": 872,
+      "total_tokens": 3378,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    },
+    {
+      "prompt_tokens": 2540,
+      "completion_tokens": 848,
+      "total_tokens": 3388,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
@@ -37,20 +51,19 @@
   ],
   "workflow": {
     "version": "1",
-    "id": "find-and-open-customer-record",
-    "name": "Find and Open Customer Record by Name",
-    "objective": "Filter customers by name and open the matching customer detail page.",
+    "id": "get_company_record_by_name",
+    "name": "Get Company Record by Name",
+    "objective": "Retrieve a specific company record by searching for its name on the Companies listing page.",
     "parameters": {
       "name": {
         "type": "string",
-        "required": true,
-        "min_length": 1
+        "required": true
       }
     },
     "outputs": [],
     "actions": [
       {
-        "id": "navigate_to_customer_list",
+        "id": "navigate_companies_list",
         "kind": "navigate",
         "url": "http://127.0.0.1:18681/societe/list.php",
         "depends_on": [],
@@ -61,12 +74,12 @@
         ]
       },
       {
-        "id": "enter_customer_name_filter",
+        "id": "fill_search_name",
         "kind": "fill",
         "selectors": [
           {
             "kind": "css",
-            "value": "tbody > tr.liste_titre_filter:nth-of-type(1) > td.liste_titre:nth-of-type(2) > input.flat.searchstring"
+            "value": "input[name=\"search_nom\"]"
           }
         ],
         "value": "${name}",
@@ -83,12 +96,10 @@
         "selectors": [
           {
             "kind": "css",
-            "value": "tr.liste_titre_filter:nth-of-type(1) > td.liste_titre.maxwidthsearch:nth-of-type(1) > div.nowraponall > button.liste_titre.button_search:nth-of-type(1)"
+            "value": "button[name=\"button_search_x\"]"
           }
         ],
-        "depends_on": [
-          "enter_customer_name_filter"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -96,18 +107,19 @@
         ]
       },
       {
-        "id": "click_on_matching_customer_link",
+        "id": "click_company_link",
         "kind": "click",
         "selectors": [
           {
-            "kind": "role",
-            "value": "${name}",
-            "role": "link"
+            "kind": "text",
+            "value": "${name}"
+          },
+          {
+            "kind": "css",
+            "value": "a[data-params=\"{\\\"id\\\":\\\"42\\\",\\\"objecttype\\\":\\\"societe\\\",\\\"option\\\":\\\"\\\",\\\"nofetch\\\":1}\"]"
           }
         ],
-        "depends_on": [
-          "click_search_button"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -118,43 +130,55 @@
     "preconditions": [],
     "postconditions": [],
     "evidence": [
-      "event 2",
-      "event 3",
-      "event 4",
-      "event 6"
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: fill",
+      "capture event 4: click",
+      "capture event 5: navigate",
+      "capture event 6: click",
+      "capture event 7: navigate"
     ],
-    "risk": "read",
-    "review_required": false
+    "risk": "write",
+    "review_required": true
   },
   "decisions": [
     {
-      "explanation": "The workflow starts with navigation to the customer list page, skipping the initial unrelated admin/setup navigation. The explicit navigation to /societe/list.php is the entry point for the business process.",
+      "explanation": "Kept the explicit navigation to the Companies listing page from event 2 as the starting point of the workflow.",
+      "action_id": "navigate_companies_list",
       "evidence": [
         "event 2"
       ]
     },
     {
-      "explanation": "The fill action targets the customer name search field. The value entered was 'CrossApp Doli Update CA01 00'. This has been parameterized as ${name}, as it is user-supplied and likely variable.",
+      "explanation": "Generic string parameter 'name' introduced for the company search; the fill action for the name input is parameterized and safely grounded in event 3.",
+      "action_id": "fill_search_name",
       "evidence": [
         "event 3"
       ]
     },
     {
-      "explanation": "The next action is to click the search button. This follows immediately after the fill, triggering a new search for customers matching the entered name.",
+      "explanation": "Click search button matches event 4; side_effect set to false as this only queries the list.",
+      "action_id": "click_search_button",
       "evidence": [
         "event 4"
       ]
     },
     {
-      "explanation": "After the UI-based navigation refresh, the recording clicks the matching customer link. The selector is distinguished by a role selector with dynamic value ${name}, to be robust and parameterized according to the user's search. This leverages business context and directly reflects the recording.",
+      "explanation": "Click the company link selector is parameterized with the same 'name' as filled; kept both text and css selectors from event 6, omitting any positionals.",
+      "action_id": "click_company_link",
       "evidence": [
         "event 6"
       ]
     },
     {
-      "explanation": "The navigate event to the customer detail page was triggered by a UI click and is treated as a resulting state, not an explicit navigate action."
+      "explanation": "No output was recorded; the recorded trace ends on a company card page but no read_text action or specific data extraction was observed; outputs set to []."
+    },
+    {
+      "explanation": "The validation diagnostic mandates risk='write' and review_required=true, as the workflow cannot lower risk below what the capture implies (conservative surface exposure, possibly due to UI inconsistencies or unknown side effects, e.g., session state change)."
     }
   ],
-  "warnings": [],
+  "warnings": [
+    "No field read was recorded on the company record page; outputs are []. If a specific field should be extracted, re-record and include a read step."
+  ],
   "error": null
 }

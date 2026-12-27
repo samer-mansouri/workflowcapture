@@ -1,11 +1,11 @@
 {
   "version": "1",
-  "id": "b48a06e7-a290-4e44-bfa3-d32de231732d",
+  "id": "59e6e638-69d9-48f5-8033-93aa2864b53c",
   "events": [
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798363667.715089,
+      "timestamp": 1798382632.9119768,
       "context": {
         "navigation_source": "existing_tab"
       }
@@ -13,7 +13,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798363667.7756433,
+      "timestamp": 1798382632.9413788,
       "context": {
         "navigation_source": "native"
       }
@@ -21,39 +21,34 @@
     {
       "kind": "click",
       "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798363668.3672504,
+      "timestamp": 1798382633.3222477,
       "selectors": [
-        {
-          "kind": "role",
-          "value": "Accounts",
-          "role": "link"
-        },
         {
           "kind": "text",
           "value": "Accounts"
         },
         {
           "kind": "css",
-          "value": "div.navbar-left-container:nth-of-type(1) > ul.nav.navbar-nav > li.not-in-more.tab:nth-of-type(3) > a.nav-link"
+          "value": "li[data-name=\"Account\"] > a.nav-link"
         }
       ]
     },
     {
       "kind": "navigate",
-      "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798363668.368952,
+      "url": "http://127.0.0.1:18682/#Account",
+      "timestamp": 1798382633.3238416,
       "context": {
         "navigation_source": "ui"
       }
     },
     {
       "kind": "click",
-      "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798363668.563092,
+      "url": "http://127.0.0.1:18682/#Account",
+      "timestamp": 1798382633.4870863,
       "selectors": [
         {
           "kind": "role",
-          "value": "Create Account",
+          "value": "+ Create Account",
           "role": "link"
         },
         {
@@ -62,70 +57,70 @@
         },
         {
           "kind": "css",
-          "value": "div.page-header-row > div.page-header-column-2:nth-of-type(2) > div.header-buttons.btn-group > a.btn.btn-default"
+          "value": "a[data-name=\"create\"]"
         }
       ]
     },
     {
       "kind": "navigate",
-      "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798363668.564053,
+      "url": "http://127.0.0.1:18682/#Account/create",
+      "timestamp": 1798382633.4877958,
       "context": {
         "navigation_source": "ui"
       }
     },
     {
       "kind": "fill",
-      "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798363668.7783742,
+      "url": "http://127.0.0.1:18682/#Account/create",
+      "timestamp": 1798382633.6088831,
       "selectors": [
         {
           "kind": "css",
-          "value": "div.row:nth-of-type(1) > div.cell.col-sm-6:nth-of-type(1) > div.field > input.main-element.form-control"
+          "value": "input[data-name=\"name\"]"
         }
       ],
-      "value": "CrossApp Espo Create CA01 Demo"
+      "value": "CrossApp Espo Create CA03 Demo"
     },
     {
       "kind": "fill",
-      "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798363668.7999625,
+      "url": "http://127.0.0.1:18682/#Account/create",
+      "timestamp": 1798382633.6158187,
       "selectors": [
         {
           "kind": "css",
-          "value": "div.input-group.phone-number-block > span.input-group-item.input-group-item-middle:nth-of-type(2) > div.iti.iti--allow-dropdown > input.form-control.phone-number"
+          "value": "input[data-intl-tel-input-id=\"0\"]"
         }
       ],
       "value": "+12025550200"
     },
     {
       "kind": "fill",
-      "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798363668.848165,
+      "url": "http://127.0.0.1:18682/#Account/create",
+      "timestamp": 1798382633.6250503,
       "selectors": [
         {
           "kind": "css",
-          "value": "div.field > div > div.input-group.email-address-block > input.form-control.email-address"
+          "value": "input.form-control.email-address"
         }
       ],
-      "value": "demo.espo.create.ca01@example.test"
+      "value": "demo.espo.create.ca03@example.test"
     },
     {
       "kind": "fill",
-      "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798363668.946683,
+      "url": "http://127.0.0.1:18682/#Account/create",
+      "timestamp": 1798382633.6678853,
       "selectors": [
         {
           "kind": "css",
-          "value": "div.row:nth-of-type(2) > div.cell.col-sm-12 > div.field > textarea.main-element.form-control"
+          "value": "textarea[data-name=\"description\"]"
         }
       ],
-      "value": "Demo account creation CA01"
+      "value": "Demo account creation CA03"
     },
     {
       "kind": "click",
-      "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798363668.9540527,
+      "url": "http://127.0.0.1:18682/#Account/create",
+      "timestamp": 1798382633.6692848,
       "selectors": [
         {
           "kind": "role",
@@ -138,14 +133,14 @@
         },
         {
           "kind": "css",
-          "value": "div.detail-button-container.button-container:nth-of-type(1) > div.sub-container.clearfix > div.btn-group.actions-btn-group > button.btn.action:nth-of-type(1)"
+          "value": "button[data-action=\"save\"]"
         }
       ]
     },
     {
       "kind": "navigate",
-      "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798363669.0361514,
+      "url": "http://127.0.0.1:18682/#Account/view/6b312429a9573fa69",
+      "timestamp": 1798382633.7267685,
       "context": {
         "navigation_source": "ui"
       }

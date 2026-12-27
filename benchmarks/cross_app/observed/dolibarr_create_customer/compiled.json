@@ -1,12 +1,11 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "schema_guided": true,
-  "duration_seconds": 13.936,
+  "duration_seconds": 7.144,
   "usage": {
-    "prompt_tokens": 3047,
-    "completion_tokens": 1146,
-    "total_tokens": 4193,
+    "prompt_tokens": 2701,
+    "completion_tokens": 1352,
+    "total_tokens": 4053,
     "prompt_tokens_details": {
       "cached_tokens": 0,
       "audio_tokens": 0
@@ -20,24 +19,9 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 2966,
-      "completion_tokens": 1246,
-      "total_tokens": 4212,
-      "prompt_tokens_details": {
-        "cached_tokens": 0,
-        "audio_tokens": 0
-      },
-      "completion_tokens_details": {
-        "reasoning_tokens": 0,
-        "audio_tokens": 0,
-        "accepted_prediction_tokens": 0,
-        "rejected_prediction_tokens": 0
-      }
-    },
-    {
-      "prompt_tokens": 3047,
-      "completion_tokens": 1146,
-      "total_tokens": 4193,
+      "prompt_tokens": 2701,
+      "completion_tokens": 1352,
+      "total_tokens": 4053,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
@@ -52,52 +36,46 @@
   ],
   "workflow": {
     "version": "1",
-    "id": "create_customer_ca01",
-    "name": "Create Customer Record CA01",
-    "objective": "Create a new customer with contact and address information.",
+    "id": "create_third_party_dolibarr",
+    "name": "Create Third Party in Dolibarr",
+    "objective": "Create a new third party (company/client) in Dolibarr ERP by filling core fields and submitting the creation form.",
     "parameters": {
       "name": {
         "type": "string",
-        "required": true,
-        "min_length": 1
+        "required": true
       },
       "address": {
         "type": "string",
-        "required": true,
-        "min_length": 1
+        "required": true
       },
       "zipcode": {
         "type": "string",
-        "required": true,
-        "min_length": 1
+        "required": true
       },
       "town": {
         "type": "string",
-        "required": true,
-        "min_length": 1
+        "required": true
       },
       "phone": {
         "type": "string",
-        "required": true,
-        "min_length": 1
+        "required": true
       },
       "email": {
         "type": "string",
-        "required": true,
-        "min_length": 1
+        "required": true
       }
     },
     "outputs": [],
     "actions": [
       {
-        "id": "goto_customer_create",
+        "id": "navigate_create_third_party",
         "kind": "navigate",
         "url": "http://127.0.0.1:18681/societe/card.php?action=create&type=c",
         "depends_on": [],
         "retries": 0,
         "side_effect": false,
         "evidence": [
-          "event 1"
+          "event 2"
         ]
       },
       {
@@ -114,7 +92,7 @@
         "retries": 0,
         "side_effect": false,
         "evidence": [
-          "event 2"
+          "event 3"
         ]
       },
       {
@@ -131,7 +109,7 @@
         "retries": 0,
         "side_effect": false,
         "evidence": [
-          "event 3"
+          "event 4"
         ]
       },
       {
@@ -148,7 +126,7 @@
         "retries": 0,
         "side_effect": false,
         "evidence": [
-          "event 4"
+          "event 5"
         ]
       },
       {
@@ -165,7 +143,7 @@
         "retries": 0,
         "side_effect": false,
         "evidence": [
-          "event 5"
+          "event 6"
         ]
       },
       {
@@ -182,7 +160,7 @@
         "retries": 0,
         "side_effect": false,
         "evidence": [
-          "event 6"
+          "event 7"
         ]
       },
       {
@@ -199,70 +177,114 @@
         "retries": 0,
         "side_effect": false,
         "evidence": [
-          "event 7"
+          "event 8"
         ]
       },
       {
-        "id": "save_customer",
+        "id": "submit_create",
         "kind": "click",
         "selectors": [
           {
+            "kind": "role",
+            "value": "Create third party",
+            "role": "button"
+          },
+          {
             "kind": "css",
-            "value": "div.fiche > form > div.center:nth-of-type(2) > input.button.button-save:nth-of-type(1)"
+            "value": "input[name=\"save\"]"
           }
         ],
         "depends_on": [],
         "retries": 0,
         "side_effect": true,
         "evidence": [
-          "event 8"
+          "event 9"
         ]
       }
     ],
     "preconditions": [],
     "postconditions": [],
     "evidence": [
-      "event 1: Navigation to create customer form.",
-      "event 2: Fill customer name field.",
-      "event 3: Fill address field.",
-      "event 4: Fill zipcode field.",
-      "event 5: Fill town field.",
-      "event 6: Fill phone field.",
-      "event 7: Fill email field.",
-      "event 8: Click save to create customer.",
-      "event 9: UI navigation to resulting customer card (effect of save)."
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: fill",
+      "capture event 4: fill",
+      "capture event 5: fill",
+      "capture event 6: fill",
+      "capture event 7: fill",
+      "capture event 8: fill",
+      "capture event 9: click",
+      "capture event 10: navigate"
     ],
     "risk": "write",
     "review_required": true
   },
   "decisions": [
     {
-      "explanation": "Navigate to the customer creation form, since the user wants to create a new customer. The form URL is parameterized and inferred from event 1 (ignore initial admin/home navigation as unrelated).",
+      "explanation": "The initial navigate to the admin page is context, not part of the workflow. The actual workflow starts with the navigation to the 'create third party' page.",
       "evidence": [
-        "event 1"
+        "event 2"
       ]
     },
     {
-      "explanation": "Each fill action specifies a string parameter for business-relevant fields, making input dynamic and safe for workflow reuse.",
+      "explanation": "A required string parameter 'name' is inferred for the third party/company name field as filled in event 3.",
+      "action_id": "fill_name",
       "evidence": [
-        "events 2-7"
+        "event 3"
       ]
     },
     {
-      "explanation": "The click action on the save button causes a write and record to be created. side_effect is set to true and review_required is marked, since this action cannot be safely retried.",
+      "explanation": "A required string parameter 'address' is inferred from the address field fill in event 4.",
+      "action_id": "fill_address",
+      "evidence": [
+        "event 4"
+      ]
+    },
+    {
+      "explanation": "A required string parameter 'zipcode' is inferred from the fill in event 5.",
+      "action_id": "fill_zipcode",
+      "evidence": [
+        "event 5"
+      ]
+    },
+    {
+      "explanation": "A required string parameter 'town' is inferred from the fill in event 6.",
+      "action_id": "fill_town",
+      "evidence": [
+        "event 6"
+      ]
+    },
+    {
+      "explanation": "A required string parameter 'phone' is inferred from the fill in event 7.",
+      "action_id": "fill_phone",
+      "evidence": [
+        "event 7"
+      ]
+    },
+    {
+      "explanation": "A required string parameter 'email' is inferred from the fill in event 8.",
+      "action_id": "fill_email",
       "evidence": [
         "event 8"
       ]
     },
     {
-      "explanation": "No hard-coded assertion or wait for an exact post-navigation URL is included, as the resulting record URL is dynamic and prohibited by schema; resulting navigation is evidenced for side effect instead.",
+      "explanation": "Setting side_effect: false for all fill actions, since they only enter data and do not trigger database writes or state changes by themselves.",
+      "action_id": "fill_name"
+    },
+    {
+      "explanation": "The click on the 'Create third party' button is a mutating, state-changing operation that triggers record creation. It must be marked side_effect: true and is classified as write risk, requiring review.",
+      "action_id": "submit_create",
       "evidence": [
         "event 9"
       ]
+    },
+    {
+      "explanation": "No output selectors were recorded and the workflow ends on a record-specific page without recorded field reads, so outputs are set to empty and a warning is given."
     }
   ],
   "warnings": [
-    "No selectors for a business-unique confirmation or customer link were available after submission, so observable postconditions are not asserted. Manual review of actual creation result may be required."
+    "No field or element was read on the resulting third party record page, so outputs: [] was set. If you need to capture output fields, please record reading the desired fields."
   ],
   "error": null
 }
