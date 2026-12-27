@@ -495,3 +495,85 @@ Both reruns used fresh data, new recordings, new compilations, the product compi
 - **`CA06`: 8 / 8 compiled (9 attempts, 35,307 tokens) and 35 / 40 runs confirmed.** All 6 application-refused writes returned `uncertain` with no record change, and all invalid or unapproved runs were refused. The five unconfirmed runs are again `espocrm_update_account`, whose inline save does not change the URL.
 
 These are the same eight workflows used to develop the engine, so they are not held-out evidence.
+
+## 6. Held-Out Application Evaluation (Kanboard)
+
+This section reports the held-out evaluation implemented in [harness.py](../benchmarks/held_out/harness.py) against live **Kanboard (`kanboard/kanboard:latest`, v1.2.60)** running in an isolated Compose project (`workflowcapture-held-out-kanboard` on `http://127.0.0.1:18683`), with the pre-committed [plan.json](../benchmarks/held_out/plan.json), persisted artifacts under [observed/](../benchmarks/held_out/observed/summary.json), and unit tests in [test_held_out_benchmark.py](../tests/test_held_out_benchmark.py).
+
+> **Scope & Claims:**
+> - **Frozen engine:** Evaluated against `workflowcapture/`, `apps/`, and `infrastructure/` frozen at `origin/integration` with zero engine modifications.
+> - **Reuse of the generic engine (measured here):** All four workflows ran through the unmodified generic engine (`Recorder`, `OpenAICompatibleProvider(model="gpt-4.1")` + `compile_recording`, `Workflow`, and `execute`) with zero application-specific logic inside `workflowcapture/`. Kanboard was never used during engine development.
+> - **Knowledge transfer between applications (NOT measured):** This evaluation **does not** test or demonstrate knowledge transfer from Dolibarr or EspoCRM to Kanboard (`retrieval=None`, independent recording and compilation per workflow against Kanboard's own DOM and routes).
+> - **No manual edits or extra retries:** Each recording was compiled once with `compile_recording` (`gpt-4.1`) allowing only the product's built-in 1-retry correction loop, with zero manual edits to compiled workflows and raw results reported as observed.
+
+> - **Engine version:** The engine was frozen at `97f2cca`. The recovery fixes in section 7 were merged afterwards and were not used here. The results were not rerun.
+> - **Reading the result:** Only 3 of 12 planned runs were confirmed. Reuse on a new application is therefore partial: writes that leave the page address unchanged are applied but not confirmed, and one of four workflows did not compile.
+
+### Held-Out Plan (`benchmarks/held_out/plan.json`)
+
+Four workflows were fixed before the first run, each with 3 unseen parameter sets disjoint from the demonstration, plus 1 schema-valid application-refused input per write workflow, all judged independently via Kanboard's JSON-RPC API (`http://127.0.0.1:18683/jsonrpc.php`):
+
+| Workflow ID | Category | Spec Risk | Demonstration Flow | Application-Refused Input (Writes) | JSON-RPC Criteria |
+|---|---|---|---|---|---|
+| `kanboard_create_project` | Create project | `write` | Dashboard -> `New project` -> fill `name`, `identifier` -> `Save` | `identifier="BAD-IDENT!"` (`This value must be alphanumeric`) | `getAllProjects` adds project with exact fields; unrelated projects unchanged |
+| `kanboard_create_task` | Create task | `write` | `/board/1` -> `+` add-task modal -> fill `title`, `description`, `time_estimated` -> `Save` | `time_estimated="not-a-number"` (`This value must be numeric`) | `getAllTasks` adds task with exact fields; unrelated tasks unchanged |
+| `kanboard_edit_task` | Edit task | `write` | `/list/1` -> open task -> `Edit the task` modal -> update `description`, `time_estimated` -> `Save` | `time_estimated="not-a-number"` (`This value must be numeric`) | `getAllTasks` updates target task; all other tasks unchanged |
+| `kanboard_find_task` | Find task | `read` | `/list/1` -> fill `#form-search`, press `Enter` -> open matching task link | n/a (`read`) | `getAllTasks` unchanged; browser lands on `/task/<id>` |
+
+### Raw Held-Out Results (`gpt-4.1`, Frozen Engine, Zero Manual Edits)
+
+| Workflow ID | Spec Risk | Compiled Risk | Recorded Events | Compile Status | Attempts | Compile Duration (s) | Tokens (Total / Final) | Postcondition | Product-Confirmed Passed | JSON-RPC State Applied | Invalid Rejected | Unapproved Refused | Rejected-by-App Check |
+|---|---|---|---:|---|---:|---:|---:|---|---:|---:|---|---|---|
+| `kanboard_create_project` | `write` | `write` | 7 | `succeeded` | 1 | 6.414 | 3,538 / 3,538 | `url_template`: `http://127.0.0.1:18683/project/*` | **3 / 3** (`100%`) | 3 / 3 | yes | yes | `uncertain` (`jsonrpc_unchanged=True`, passed) |
+| `kanboard_create_task` | `write` | `write` | 8 | `succeeded` | 1 | 6.658 | 3,764 / 3,764 | `none` (warning: form URL indistinguishable) | **0 / 3** (`3/3 uncertain`) | 3 / 3 | yes | yes | `uncertain` (`jsonrpc_unchanged=True`, passed) |
+| `kanboard_edit_task` | `write` | `write` | 9 | `succeeded` | 1 | 8.917 | 4,027 / 4,027 | `none` (warning: form URL indistinguishable) | **0 / 3** (`3/3 uncertain`) | 3 / 3 | yes | yes | `uncertain` (`jsonrpc_unchanged=True`, passed) |
+| `kanboard_find_task` | `read` | n/a | 6 | **`failed`** | 2 | 8.821 | 6,370 / 3,292 | n/a | **0 / 3** (not run) | n/a | n/a | n/a | n/a |
+| **Total** | **3W / 1R** | **3W / 0R** | **30** | **3 / 4** | **5** | **30.810** | **17,699 / 14,621** | **1 / 3 writes templated** | **3 / 12 (25.0%)** | **9 / 9 executed** | **3 / 3** | **3 / 3** | **3 / 3 passed** |
+
+### Raw Failures and Root Causes
+
+1. **`kanboard_create_task` (`0 / 3` product-confirmed; `3 / 3` JSON-RPC verified) and `kanboard_edit_task` (`0 / 3` product-confirmed; `3 / 3` JSON-RPC verified):**
+   - Both workflows compiled on attempt 1 with `postconditions: []` and emitted `"Could not derive URL postcondition: resulting URL cannot be told apart from the form URL."`
+   - Kanboard opens task creation (`#modal-content` over `/board/1`) and task editing (`#modal-content` over `/task/<id>`) in AJAX modals whose submission closes the modal without transitioning to a distinct URL. Because the frozen engine only derives deterministic postconditions from post-write `navigation_source="ui"` URL transitions, `execute()` observed no satisfied postcondition after `Save`, honestly returned `status="uncertain"` (`"write dispatched but not confirmed"`) on all `6 / 6` positive runs even though JSON-RPC `getAllTasks` confirmed every write applied cleanly with all unrelated tasks unchanged.
+   - This reproduces on a held-out application the exact modal/inline-save postcondition gap previously seen on `espocrm_update_account`.
+2. **`kanboard_find_task` (compilation failed after 2 product attempts):**
+   - Kanboard's `#form-search` filter box is pre-populated with `"status:open"`. During demonstration recording, `Recorder` captured event 3 (`fill` on `#form-search`) with `"value": "status:openHeldOut Lookup Task 00"`, followed by a `native` navigation triggered by `Enter` (which `Recorder` does not record as an explicit action) and event 5 (`click` on link `"HeldOut Lookup Task 00"`).
+   - When `gpt-4.1` parameterized event 3's `fill` as `"${name}"`, the compiler's `_collect_param_literals` bound `${name}` to `"status:openHeldOut Lookup Task 00"`, which failed `_match_selector_to_recorded` against event 5's link selector `"HeldOut Lookup Task 00"` across both of `compile_recording`'s attempts (`action 'click_task_link' selector(s) ... not recorded in cited capture event [5]`).
+
+### Reproducibility (Held-Out Kanboard)
+
+Run deterministic unit tests (no live Kanboard or OpenAI key required):
+
+```sh
+python -m pytest -q tests/test_held_out_benchmark.py
+```
+
+Run the live held-out Kanboard evaluation:
+
+```sh
+docker compose -p workflowcapture-held-out-kanboard -f benchmarks/held_out/compose.yml up -d --wait
+export KANBOARD_USERNAME=<user> KANBOARD_PASSWORD=<pass>
+python -m benchmarks.held_out.harness seed
+python -m benchmarks.held_out.harness record
+python -m benchmarks.held_out.harness --openai-env <PRIVATE_ENV_DIR>/openai.env --model gpt-4.1 compile
+python -m benchmarks.held_out.harness verify
+python -m benchmarks.held_out.harness summarize
+docker compose -p workflowcapture-held-out-kanboard -f benchmarks/held_out/compose.yml down -v
+```
+
+## 7. Release Verification
+
+A verifier that built none of the product checked `97f2cca` in a fresh container deployment against live Dolibarr. Recording, compilation, two parameterised runs, a refused save, persistence across a restart, graph retrieval, project isolation and the 15 earlier security findings passed. **Selector recovery failed**: when an edited workflow version was the broken one, search returned only that version, so no usable selector was offered.
+
+After the fix (`1f0efa2`), the same scripts were rerun in a new deployment. This second run was made by the author of the fix, so it is not independent.
+
+| Check | Result after the fix |
+|---|---|
+| Record, compile (`gpt-4.1`), two runs with new values | Both `succeeded`; REST found one matching customer for each |
+| Save refused by Dolibarr (invalid email) | `uncertain`, no record |
+| Stack restart | Workflows, runs and events unchanged |
+| Broken selector in a later workflow version | Repaired from version 1, `succeeded`, one record |
+| Worker killed after the write, restarted once at once | `uncertain` after 339 seconds, one record |
+| Security findings | 15 of 15 closed |
+
+The recorder never stores passwords. In this workflow the verifier therefore added a password parameter and one password step in the web editor before running it. In the first repeat, two checks did not run because the script did not supply the login name, which the model had also made a parameter; that input was added and the script was rerun.
