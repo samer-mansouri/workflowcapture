@@ -1,0 +1,1488 @@
+[
+  {
+    "name": "doli_create_contact",
+    "source": "recorded_live_and_openai_compiled",
+    "recording_id": "0f7824b9-8a40-411a-85de-8d1ac08ec66a",
+    "workflow": {
+      "version": "1",
+      "id": "create_contact_card",
+      "name": "Create Contact Card",
+      "objective": "Automate the process of creating a new contact card with user-supplied details.",
+      "parameters": {
+        "last_name": {
+          "type": "string",
+          "required": true
+        },
+        "first_name": {
+          "type": "string",
+          "required": true
+        },
+        "job_position": {
+          "type": "string",
+          "required": true
+        },
+        "phone": {
+          "type": "string",
+          "required": true
+        },
+        "email": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "outputs": [],
+      "actions": [
+        {
+          "id": "navigate_to_create_card",
+          "kind": "navigate",
+          "url": "http://127.0.0.1:18681/contact/card.php?action=create",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "kind: navigate, url: http://127.0.0.1:18681/contact/card.php?action=create"
+          ]
+        },
+        {
+          "id": "fill_last_name",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "label",
+              "value": "Last name / Label"
+            }
+          ],
+          "value": "${last_name}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "kind: fill, selectors: [\"Last name / Label\"], value: Kestrel"
+          ]
+        },
+        {
+          "id": "fill_first_name",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "label",
+              "value": "First name"
+            }
+          ],
+          "value": "${first_name}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "kind: fill, selectors: [\"First name\"], value: Morgan"
+          ]
+        },
+        {
+          "id": "fill_job_position",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "label",
+              "value": "Job position"
+            }
+          ],
+          "value": "${job_position}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "kind: fill, selectors: [\"Job position\"], value: Operations Lead"
+          ]
+        },
+        {
+          "id": "fill_phone",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "#phone_pro"
+            }
+          ],
+          "value": "${phone}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "kind: fill, selectors: [\"#phone_pro\"], value: +12025550182"
+          ]
+        },
+        {
+          "id": "fill_email",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "#email"
+            }
+          ],
+          "value": "${email}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "kind: fill, selectors: [\"#email\"], value: morgan.kestrel@grapheval.example.test"
+          ]
+        },
+        {
+          "id": "click_save",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.fiche > form > div.center:nth-of-type(2) > input.button.button-add:nth-of-type(1)"
+            }
+          ],
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": true,
+          "evidence": [
+            "kind: click, selectors: [\"div.fiche > form > div.center:nth-of-type(2) > input.button.button-add:nth-of-type(1)\"]"
+          ]
+        }
+      ],
+      "preconditions": [],
+      "postconditions": [
+        {
+          "kind": "url_equals",
+          "value": "http://127.0.0.1:18681/contact/card.php?id=2"
+        }
+      ],
+      "evidence": [
+        "kind: navigate, url: http://127.0.0.1:18681/contact/card.php?id=2, source: ui"
+      ],
+      "risk": "write",
+      "review_required": true
+    },
+    "decisions": [
+      {
+        "explanation": "Parameters were defined for dynamic values like last name, first name, job position, phone, and email to ensure flexibility and reuse."
+      },
+      {
+        "explanation": "The navigate action was included to establish the workflow starting point."
+      },
+      {
+        "explanation": "Each fill action was parameterized to replace user inputs with variable placeholders for dynamic operation."
+      },
+      {
+        "explanation": "The final click was marked with a side effect to denote the creation of a contact card."
+      },
+      {
+        "explanation": "Postcondition checks the expected URL after saving, which confirms the creation was completed."
+      }
+    ],
+    "warnings": [],
+    "usage": {
+      "prompt_tokens": 2867,
+      "completion_tokens": 1013,
+      "total_tokens": 3880,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "doli_create_product",
+    "source": "recorded_live_and_openai_compiled",
+    "recording_id": "e1f0a71c-90f3-4d66-9bde-d804c4346ed2",
+    "workflow": {
+      "version": "1",
+      "id": "create_product_workflow",
+      "name": "Create Product Workflow",
+      "objective": "Automate the creation of new product entries with user-defined fields.",
+      "parameters": {
+        "product_reference": {
+          "type": "string",
+          "required": true
+        },
+        "product_label": {
+          "type": "string",
+          "required": true
+        },
+        "product_price": {
+          "type": "number",
+          "required": true
+        }
+      },
+      "outputs": [],
+      "actions": [
+        {
+          "id": "navigate_to_create_product",
+          "kind": "navigate",
+          "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Initial navigation to create product page."
+          ]
+        },
+        {
+          "id": "fill_product_reference",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "#ref"
+            }
+          ],
+          "value": "${product_reference}",
+          "depends_on": [
+            "navigate_to_create_product"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filling the product reference field with user-supplied data."
+          ]
+        },
+        {
+          "id": "fill_product_label",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "#label"
+            }
+          ],
+          "value": "${product_label}",
+          "depends_on": [
+            "fill_product_reference"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filling the product label field with user-supplied data."
+          ]
+        },
+        {
+          "id": "fill_product_price",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "tbody > tr:nth-of-type(1) > td:nth-of-type(2) > input.maxwidth50"
+            }
+          ],
+          "value": "${product_price}",
+          "depends_on": [
+            "fill_product_label"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filling the product price field with user-supplied data."
+          ]
+        },
+        {
+          "id": "click_create_product",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.fiche > form > div.center:nth-of-type(2) > input.button.button-add:nth-of-type(1)"
+            }
+          ],
+          "depends_on": [
+            "fill_product_price"
+          ],
+          "retries": 0,
+          "postcondition": {
+            "kind": "url_equals",
+            "value": "http://127.0.0.1:18681/product/card.php?id=2&productid=2"
+          },
+          "side_effect": true,
+          "evidence": [
+            "Clicking the create button to submit the new product details."
+          ]
+        }
+      ],
+      "preconditions": [],
+      "postconditions": [],
+      "evidence": [
+        "Initial navigation to create product page.",
+        "Filling the product reference field with user-supplied data.",
+        "Filling the product label field with user-supplied data.",
+        "Filling the product price field with user-supplied data.",
+        "Clicking the create button to submit the new product details."
+      ],
+      "risk": "write",
+      "review_required": true
+    },
+    "decisions": [
+      {
+        "explanation": "The initial navigation URL was preserved as it was explicitly captured in the recording."
+      },
+      {
+        "explanation": "Parameters for product reference, label, and price were added based on observed user inputs."
+      },
+      {
+        "explanation": "A postcondition was added to verify successful navigation after product creation, using the URL observed post-action."
+      },
+      {
+        "explanation": "The side effect flag is set to true on submitting the product creation form, requiring review due to the risk of data modification."
+      }
+    ],
+    "warnings": [],
+    "usage": {
+      "prompt_tokens": 2648,
+      "completion_tokens": 867,
+      "total_tokens": 3515,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "doli_create_thirdparty",
+    "source": "recorded_live_and_openai_compiled",
+    "recording_id": "d2a946c1-71c3-4c9f-82f7-ea9f5a6bd04b",
+    "workflow": {
+      "version": "1",
+      "id": "create_partner_record",
+      "name": "Create Partner Record",
+      "objective": "To create a new partner record in the system.",
+      "parameters": {
+        "partner_name": {
+          "type": "string",
+          "required": true
+        },
+        "address": {
+          "type": "string",
+          "required": true
+        },
+        "zipcode": {
+          "type": "string",
+          "required": true
+        },
+        "town": {
+          "type": "string",
+          "required": true
+        },
+        "phone": {
+          "type": "string",
+          "required": true
+        },
+        "email": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "outputs": [],
+      "actions": [
+        {
+          "id": "navigate_create_form",
+          "kind": "navigate",
+          "url": "http://127.0.0.1:18681/societe/card.php?action=create",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "navigate URL to form page"
+          ]
+        },
+        {
+          "id": "fill_partner_name",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "#name"
+            }
+          ],
+          "value": "${partner_name}",
+          "depends_on": [
+            "navigate_create_form"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "fill name with parameter"
+          ]
+        },
+        {
+          "id": "fill_address",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "#address"
+            }
+          ],
+          "value": "${address}",
+          "depends_on": [
+            "navigate_create_form"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "fill address with parameter"
+          ]
+        },
+        {
+          "id": "fill_zipcode",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "#zipcode"
+            }
+          ],
+          "value": "${zipcode}",
+          "depends_on": [
+            "navigate_create_form"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "fill zipcode with parameter"
+          ]
+        },
+        {
+          "id": "fill_town",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "#town"
+            }
+          ],
+          "value": "${town}",
+          "depends_on": [
+            "navigate_create_form"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "fill town with parameter"
+          ]
+        },
+        {
+          "id": "fill_phone",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "#phone"
+            }
+          ],
+          "value": "${phone}",
+          "depends_on": [
+            "navigate_create_form"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "fill phone with parameter"
+          ]
+        },
+        {
+          "id": "fill_email",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "#email"
+            }
+          ],
+          "value": "${email}",
+          "depends_on": [
+            "navigate_create_form"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "fill email with parameter"
+          ]
+        },
+        {
+          "id": "click_save",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.fiche > form > div.center:nth-of-type(2) > input.button.button-save:nth-of-type(1)"
+            }
+          ],
+          "depends_on": [
+            "fill_email"
+          ],
+          "retries": 0,
+          "side_effect": true,
+          "evidence": [
+            "click save button"
+          ]
+        },
+        {
+          "id": "confirm_creation",
+          "kind": "navigate",
+          "url": "http://127.0.0.1:18681/societe/card.php?id=__ID__&socid=14",
+          "depends_on": [
+            "click_save"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "navigation source indicated UI completion"
+          ]
+        }
+      ],
+      "preconditions": [],
+      "postconditions": [],
+      "evidence": [
+        "All actions based on the timestamps and context of the captured events with no unrelated context included"
+      ],
+      "risk": "write",
+      "review_required": true
+    },
+    "decisions": [
+      {
+        "explanation": "Generated navigation action to open the creation form based on the initial URL navigation."
+      },
+      {
+        "explanation": "Each fill action uses a parameterized reference for user-supplied data, ensuring flexibility and safety."
+      },
+      {
+        "explanation": "Click action saved as having a side effect based on the nature of form submissions that write to the database."
+      },
+      {
+        "explanation": "Navigate action after click is an observable postcondition providing evidence of form submission."
+      }
+    ],
+    "warnings": [],
+    "usage": {
+      "prompt_tokens": 2831,
+      "completion_tokens": 959,
+      "total_tokens": 3790,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "espo_create_account",
+    "source": "recorded_live_and_openai_compiled",
+    "recording_id": "f388b4a8-e421-44b8-8694-bbd3a8bb4f32",
+    "workflow": {
+      "version": "1",
+      "id": "account_creation_workflow",
+      "name": "Create New Account",
+      "objective": "Automate the process of creating a new account on the platform.",
+      "parameters": {
+        "account_name": {
+          "type": "string",
+          "required": true
+        },
+        "website_url": {
+          "type": "string",
+          "required": true
+        },
+        "email_address": {
+          "type": "string",
+          "required": true
+        },
+        "phone_number": {
+          "type": "string",
+          "required": true
+        },
+        "account_description": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "outputs": [],
+      "actions": [
+        {
+          "id": "navigate_to_homepage",
+          "kind": "navigate",
+          "url": "http://127.0.0.1:18682/",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Initial navigation to homepage."
+          ]
+        },
+        {
+          "id": "click_create_account",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "role",
+              "value": "Create Account",
+              "role": "link"
+            }
+          ],
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Clicked 'Create Account' link."
+          ]
+        },
+        {
+          "id": "fill_account_name",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.row:nth-of-type(1) > div.cell.col-sm-6:nth-of-type(1) > div.field > input.main-element.form-control"
+            }
+          ],
+          "value": "${account_name}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filled account name."
+          ]
+        },
+        {
+          "id": "fill_website_url",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.row:nth-of-type(1) > div.cell.col-sm-6:nth-of-type(2) > div.field > input.main-element.form-control"
+            }
+          ],
+          "value": "${website_url}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filled website URL."
+          ]
+        },
+        {
+          "id": "fill_email_address",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.field > div > div.input-group.email-address-block > input.form-control.email-address"
+            }
+          ],
+          "value": "${email_address}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filled email address."
+          ]
+        },
+        {
+          "id": "fill_phone_number",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.input-group.phone-number-block > span.input-group-item.input-group-item-middle:nth-of-type(2) > div.iti.iti--allow-dropdown > input.form-control.phone-number"
+            }
+          ],
+          "value": "${phone_number}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filled phone number."
+          ]
+        },
+        {
+          "id": "fill_account_description",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.row:nth-of-type(2) > div.cell.col-sm-12 > div.field > textarea.main-element.form-control"
+            }
+          ],
+          "value": "${account_description}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filled account description."
+          ]
+        },
+        {
+          "id": "click_save",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "role",
+              "value": "Save",
+              "role": "button"
+            }
+          ],
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": true,
+          "evidence": [
+            "Clicked 'Save' button."
+          ]
+        }
+      ],
+      "preconditions": [],
+      "postconditions": [],
+      "evidence": [
+        "Initial navigation to homepage.",
+        "Clicked 'Create Account' link.",
+        "Filled account name.",
+        "Filled website URL.",
+        "Filled email address.",
+        "Filled phone number.",
+        "Filled account description.",
+        "Clicked 'Save' button."
+      ],
+      "risk": "write",
+      "review_required": true
+    },
+    "decisions": [
+      {
+        "explanation": "Account creation involves modification of data; hence risk marked as 'write' and review required."
+      },
+      {
+        "explanation": "Parameterization is used for inputs like account name, ensuring flexibility."
+      },
+      {
+        "explanation": "Avoided retries on Save to prevent multiple account creation attempts."
+      },
+      {
+        "explanation": "Selectors are chosen based on roles and text to ensure reliability."
+      }
+    ],
+    "warnings": [],
+    "usage": {
+      "prompt_tokens": 3027,
+      "completion_tokens": 1052,
+      "total_tokens": 4079,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "espo_create_contact",
+    "source": "recorded_live_and_openai_compiled",
+    "recording_id": "bdcdead2-2a08-4058-a62c-38fe500b402e",
+    "workflow": {
+      "version": "1",
+      "id": "create_contact_workflow",
+      "name": "Create New Contact",
+      "objective": "Automate the process of creating a new contact in the system.",
+      "parameters": {
+        "first_name": {
+          "type": "string",
+          "required": true
+        },
+        "last_name": {
+          "type": "string",
+          "required": true
+        },
+        "email": {
+          "type": "string",
+          "required": true,
+          "pattern": "^[\\w+.-]+@[\\w.-]+\\.[a-zA-Z]{2,}$"
+        },
+        "phone": {
+          "type": "string",
+          "required": true,
+          "pattern": "^\\+[0-9]{11,15}$"
+        },
+        "city": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "outputs": [],
+      "actions": [
+        {
+          "id": "navigate_to_home",
+          "kind": "navigate",
+          "url": "http://127.0.0.1:18682/",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Timestamp: 1798363257.5536113 - Navigate to home"
+          ]
+        },
+        {
+          "id": "click_create_contact",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "role",
+              "value": "Create Contact",
+              "role": "link"
+            }
+          ],
+          "url": "http://127.0.0.1:18682/",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Timestamp: 1798363258.8227122 - Click on Create Contact"
+          ]
+        },
+        {
+          "id": "fill_first_name",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.field > div.row > div.col-sm-4.col-xs-4:nth-of-type(2) > input.form-control"
+            }
+          ],
+          "value": "${first_name}",
+          "url": "http://127.0.0.1:18682/",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Timestamp: 1798363259.076013 - Fill first name: ${first_name}"
+          ]
+        },
+        {
+          "id": "fill_last_name",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.field > div.row > div.col-sm-5.col-xs-5:nth-of-type(3) > input.form-control"
+            }
+          ],
+          "value": "${last_name}",
+          "url": "http://127.0.0.1:18682/",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Timestamp: 1798363259.0885484 - Fill last name: ${last_name}"
+          ]
+        },
+        {
+          "id": "fill_email",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.field > div > div.input-group.email-address-block > input.form-control.email-address"
+            }
+          ],
+          "value": "${email}",
+          "url": "http://127.0.0.1:18682/",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Timestamp: 1798363259.1004317 - Fill email: ${email}"
+          ]
+        },
+        {
+          "id": "fill_phone",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.input-group.phone-number-block > span.input-group-item.input-group-item-middle:nth-of-type(2) > div.iti.iti--allow-dropdown > input.form-control.phone-number"
+            }
+          ],
+          "value": "${phone}",
+          "url": "http://127.0.0.1:18682/",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Timestamp: 1798363259.114341 - Fill phone: ${phone}"
+          ]
+        },
+        {
+          "id": "fill_city",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.field > div.row > div.col-sm-4.col-xs-4:nth-of-type(1) > input.form-control"
+            }
+          ],
+          "value": "${city}",
+          "url": "http://127.0.0.1:18682/",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Timestamp: 1798363259.1602476 - Fill city: ${city}"
+          ]
+        },
+        {
+          "id": "click_save",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "role",
+              "value": "Save",
+              "role": "button"
+            }
+          ],
+          "url": "http://127.0.0.1:18682/",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": true,
+          "evidence": [
+            "Timestamp: 1798363259.1618674 - Click Save"
+          ]
+        }
+      ],
+      "preconditions": [],
+      "postconditions": [],
+      "evidence": [
+        "Initial navigation to http://127.0.0.1:18682/",
+        "Clicked Create Contact",
+        "Filled first name: ${first_name}",
+        "Filled last name: ${last_name}",
+        "Filled email: ${email}",
+        "Filled phone: ${phone}",
+        "Filled city: ${city}",
+        "Clicked Save"
+      ],
+      "risk": "write",
+      "review_required": true
+    },
+    "decisions": [
+      {
+        "explanation": "Parameters are created for the customer details to ensure that the workflow is flexible and reusable for different inputs.",
+        "evidence": [
+          "Recorded fill actions with specific values converted to parameters."
+        ]
+      },
+      {
+        "explanation": "The risk is marked as write due to data being entered and saved in the system, requiring careful review.",
+        "evidence": [
+          "Fill and click actions imply data entry and persistence."
+        ]
+      },
+      {
+        "explanation": "Side effects are noted on the save action as it results in the data being saved in the system.",
+        "evidence": [
+          "Click Save action triggers a data write operation."
+        ]
+      }
+    ],
+    "warnings": [],
+    "usage": {
+      "prompt_tokens": 3012,
+      "completion_tokens": 1358,
+      "total_tokens": 4370,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "espo_create_lead",
+    "source": "recorded_live_and_openai_compiled",
+    "recording_id": "b31974db-377c-4b85-bbe2-2bf013436099",
+    "workflow": {
+      "version": "1",
+      "id": "b31974db_377c_4b85_bbe2_2bf013436099",
+      "name": "create_lead_workflow",
+      "objective": "Automate the process of creating a new lead in the system.",
+      "parameters": {
+        "first_name": {
+          "type": "string",
+          "required": true
+        },
+        "last_name": {
+          "type": "string",
+          "required": true
+        },
+        "company_name": {
+          "type": "string",
+          "required": true
+        },
+        "email": {
+          "type": "string",
+          "required": true
+        },
+        "position": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "outputs": [],
+      "actions": [
+        {
+          "id": "navigate_homepage",
+          "kind": "navigate",
+          "url": "http://127.0.0.1:18682/",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Initial navigation to homepage confirmed by URL."
+          ]
+        },
+        {
+          "id": "click_create_lead",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "role",
+              "value": "Create Lead",
+              "role": "link"
+            },
+            {
+              "kind": "text",
+              "value": "Create Lead"
+            }
+          ],
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Clicked on 'Create Lead' link."
+          ]
+        },
+        {
+          "id": "fill_first_name",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.field > div.row > div.col-sm-4.col-xs-4:nth-of-type(2) > input.form-control"
+            }
+          ],
+          "value": "${first_name}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filled first name input with provided parameter."
+          ]
+        },
+        {
+          "id": "fill_last_name",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.field > div.row > div.col-sm-5.col-xs-5:nth-of-type(3) > input.form-control"
+            }
+          ],
+          "value": "${last_name}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filled last name input with provided parameter."
+          ]
+        },
+        {
+          "id": "fill_company_name",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.row:nth-of-type(1) > div.cell.col-sm-6:nth-of-type(2) > div.field > input.main-element.form-control"
+            }
+          ],
+          "value": "${company_name}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filled company name input with provided parameter."
+          ]
+        },
+        {
+          "id": "fill_email",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.field > div > div.input-group.email-address-block > input.form-control.email-address"
+            }
+          ],
+          "value": "${email}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filled email input with provided parameter."
+          ]
+        },
+        {
+          "id": "fill_position",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.row:nth-of-type(3) > div.cell.col-sm-6:nth-of-type(1) > div.field > input.main-element.form-control"
+            }
+          ],
+          "value": "${position}",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "Filled position input with provided parameter."
+          ]
+        },
+        {
+          "id": "click_save",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "role",
+              "value": "Save",
+              "role": "button"
+            },
+            {
+              "kind": "text",
+              "value": "Save"
+            }
+          ],
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": true,
+          "evidence": [
+            "Clicked on 'Save' button to save the lead details."
+          ]
+        }
+      ],
+      "preconditions": [],
+      "postconditions": [],
+      "evidence": [
+        "Navigation to the homepage was confirmed by checking the URL.",
+        "The 'Create Lead' link was clicked using a role selector.",
+        "All required fields were filled using the provided parameters.",
+        "The 'Save' button was clicked, indicating an attempt to write data."
+      ],
+      "risk": "write",
+      "review_required": true
+    },
+    "decisions": [
+      {
+        "explanation": "Parameter names were derived from the values filled in the form fields."
+      },
+      {
+        "explanation": "The 'Save' action was marked as having a side effect since it attempts to write data, requiring review."
+      },
+      {
+        "explanation": "Redundant CSS selectors were omitted to prioritize unique and stable role/text selectors."
+      }
+    ],
+    "warnings": [],
+    "usage": {
+      "prompt_tokens": 3087,
+      "completion_tokens": 1049,
+      "total_tokens": 4136,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "espo_update_account_ui",
+    "source": "recorded_live_and_openai_compiled",
+    "recording_id": "31238861-1450-4c3c-b64d-be06b74fa0a2",
+    "workflow": {
+      "version": "1",
+      "id": "automate_account_update",
+      "name": "Automate Account Update",
+      "objective": "Update account information in a web application.",
+      "parameters": {
+        "account_name": {
+          "type": "string",
+          "required": true
+        },
+        "account_notes": {
+          "type": "string",
+          "required": true
+        },
+        "phone_number": {
+          "type": "string",
+          "required": true,
+          "pattern": "^\\+\\d{11}$"
+        }
+      },
+      "outputs": [],
+      "actions": [
+        {
+          "id": "navigate_to_homepage",
+          "kind": "navigate",
+          "url": "http://127.0.0.1:18682/",
+          "depends_on": [],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": []
+        },
+        {
+          "id": "fill_account_search",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.row.search-row:nth-of-type(1) > div.form-group.col-lg-7:nth-of-type(1) > div.input-group > input.form-control.text-filter"
+            }
+          ],
+          "value": "${account_name}",
+          "depends_on": [
+            "navigate_to_homepage"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "http://127.0.0.1:18682/"
+          ]
+        },
+        {
+          "id": "click_search_button",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.form-group.col-lg-7:nth-of-type(1) > div.input-group > div.input-group-btn:nth-of-type(2) > button.btn.btn-default"
+            }
+          ],
+          "depends_on": [
+            "fill_account_search"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "http://127.0.0.1:18682/"
+          ]
+        },
+        {
+          "id": "click_account_link",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "role",
+              "value": "link",
+              "role": "link"
+            },
+            {
+              "kind": "text",
+              "value": "${account_name}"
+            }
+          ],
+          "depends_on": [
+            "click_search_button"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "http://127.0.0.1:18682/"
+          ]
+        },
+        {
+          "id": "click_edit_button",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "role",
+              "value": "Edit",
+              "role": "button"
+            }
+          ],
+          "depends_on": [
+            "click_account_link"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "http://127.0.0.1:18682/"
+          ]
+        },
+        {
+          "id": "fill_account_notes",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.row:nth-of-type(2) > div.cell.col-sm-12 > div.field > textarea.main-element.form-control"
+            }
+          ],
+          "value": "${account_notes}",
+          "depends_on": [
+            "click_edit_button"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "http://127.0.0.1:18682/"
+          ]
+        },
+        {
+          "id": "fill_phone_number",
+          "kind": "fill",
+          "selectors": [
+            {
+              "kind": "css",
+              "value": "div.input-group.phone-number-block > span.input-group-item.input-group-item-middle:nth-of-type(2) > div.iti.iti--allow-dropdown > input.form-control.phone-number"
+            }
+          ],
+          "value": "${phone_number}",
+          "depends_on": [
+            "fill_account_notes"
+          ],
+          "retries": 0,
+          "side_effect": false,
+          "evidence": [
+            "http://127.0.0.1:18682/"
+          ]
+        },
+        {
+          "id": "click_save_button",
+          "kind": "click",
+          "selectors": [
+            {
+              "kind": "role",
+              "value": "Save",
+              "role": "button"
+            }
+          ],
+          "depends_on": [
+            "fill_phone_number"
+          ],
+          "retries": 0,
+          "side_effect": true,
+          "evidence": [
+            "http://127.0.0.1:18682/"
+          ]
+        }
+      ],
+      "preconditions": [],
+      "postconditions": [],
+      "evidence": [
+        "http://127.0.0.1:18682/"
+      ],
+      "risk": "write",
+      "review_required": true
+    },
+    "decisions": [
+      {
+        "explanation": "Navigation to the homepage was the initial user action to open the application.",
+        "action_id": "navigate_to_homepage",
+        "evidence": [
+          "http://127.0.0.1:18682/"
+        ]
+      },
+      {
+        "explanation": "The search input is filled with the parameterized account name to locate the account.",
+        "action_id": "fill_account_search",
+        "evidence": [
+          "http://127.0.0.1:18682/"
+        ]
+      },
+      {
+        "explanation": "Search button was clicked to execute the account search.",
+        "action_id": "click_search_button",
+        "evidence": [
+          "http://127.0.0.1:18682/"
+        ]
+      },
+      {
+        "explanation": "Account link was clicked to open the account details page.",
+        "action_id": "click_account_link",
+        "evidence": [
+          "http://127.0.0.1:18682/"
+        ]
+      },
+      {
+        "explanation": "Edit button was clicked to allow modifications to the account details.",
+        "action_id": "click_edit_button",
+        "evidence": [
+          "http://127.0.0.1:18682/"
+        ]
+      },
+      {
+        "explanation": "Note field is filled with new notes using parameterized input.",
+        "action_id": "fill_account_notes",
+        "evidence": [
+          "http://127.0.0.1:18682/"
+        ]
+      },
+      {
+        "explanation": "Phone number field is filled with the new phone number using parameterized input.",
+        "action_id": "fill_phone_number",
+        "evidence": [
+          "http://127.0.0.1:18682/"
+        ]
+      },
+      {
+        "explanation": "Save button was clicked to save changes to the account, indicating a write action.",
+        "action_id": "click_save_button",
+        "evidence": [
+          "http://127.0.0.1:18682/"
+        ]
+      }
+    ],
+    "warnings": [],
+    "usage": {
+      "prompt_tokens": 3005,
+      "completion_tokens": 1380,
+      "total_tokens": 4385,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  }
+]

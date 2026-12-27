@@ -3,11 +3,70 @@
 import base64
 import hashlib
 import json
+import re
+from datetime import datetime, timezone
 from urllib.error import HTTPError
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from workflowcapture.schema import Workflow
+
+
+def _safe_url(value: str) -> str:
+    parsed = urlsplit(value or "")
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username:
+        return ""
+    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, "", ""))
+
+
+def _stable_key(*parts: str) -> str:
+    return hashlib.sha256("\0".join(parts).encode()).hexdigest()
+
+
+def _timestamp(value: str | datetime | None) -> str:
+    if value is None:
+        return datetime.now(timezone.utc).isoformat()
+    if isinstance(value, datetime):
+        return value.astimezone(timezone.utc).isoformat()
+    return value
+
+
+def observation_rows(project: str, observations: list[dict]) -> list[dict]:
+    if not project or len(project) > 128 or len(observations) > 1000:
+        raise ValueError("observation limits exceeded")
+    rows = []
+    for item in observations:
+        url = _safe_url(str(item.get("url", "")))
+        if not url:
+            raise ValueError("observations require a safe HTTP URL")
+        selector = str(item.get("selector", ""))[:4096]
+        kind = str(item.get("kind", "unknown"))[:64]
+        text = re.sub(r"\s+", " ", str(item.get("text", ""))).strip()[:2000]
+        rows.append({
+            "key": _stable_key(project, url, selector, kind), "project": project,
+            "url": url, "origin": f"{urlsplit(url).scheme}://{urlsplit(url).netloc}",
+            "selector": selector, "kind": kind, "text": text,
+            "observed_at": _timestamp(item.get("observed_at")),
+            "source": str(item.get("source", "real_observation"))[:128],
+            "capability_key": str(item.get("capability_key", ""))[:256],
+        })
+    return rows
+
+
+def outcome_row(project: str, run_id: str, *, status: str, workflow_id: str = "",
+                action_id: str = "", detail: str = "", evidence: list[str] | None = None,
+                observed_at: str | datetime | None = None) -> dict:
+    if not project or len(project) > 128 or not run_id or len(run_id) > 256:
+        raise ValueError("invalid run identity")
+    if status not in {"succeeded", "failed", "blocked", "cancelled"}:
+        raise ValueError("invalid run outcome")
+    return {
+        "key": _stable_key(project, run_id, action_id, status),
+        "project": project, "run_id": run_id[:256], "workflow_id": workflow_id[:128],
+        "action_id": action_id[:128], "status": status, "detail": detail[:2000],
+        "evidence": [str(value)[:4096] for value in (evidence or [])[:20]],
+        "observed_at": _timestamp(observed_at),
+    }
 
 
 class _RejectRedirects(HTTPRedirectHandler):
@@ -83,7 +142,7 @@ class Neo4jKnowledge:
         return [dict(zip(data["fields"], row, strict=True)) for row in data["values"]]
 
     def initialize(self):
-        for label in ("WorkflowRevision", "Capability", "ObservedSelector", "Evidence", "Application"):
+        for label in ("WorkflowRevision", "Capability", "ObservedSelector", "Evidence", "Application", "Page", "UIElement", "Run", "RunOutcome"):
             self.query(f"CREATE CONSTRAINT IF NOT EXISTS FOR (n:{label}) REQUIRE n.key IS UNIQUE")
 
     def learn(self, project: str, workflow: Workflow, explanations: dict[str, str] | None = None):
@@ -124,6 +183,71 @@ class Neo4jKnowledge:
         )
         return revision, rows
 
+    def observe_pages(self, project: str, observations: list[dict]):
+        rows = observation_rows(project, observations)
+        self.query(
+            """
+            UNWIND $rows AS row
+            MERGE (page:Page {key:row.project + ':' + row.origin + ':' + row.url})
+            SET page.project=row.project, page.url=row.url, page.origin=row.origin,
+                page.last_observed_at=row.observed_at
+            MERGE (element:UIElement {key:row.key})
+            SET element.project=row.project, element.selector=row.selector,
+                element.kind=row.kind, element.text=row.text, element.last_observed_at=row.observed_at,
+                element.source=row.source
+            MERGE (page)-[:CONTAINS]->(element)
+            RETURN count(element) AS observed
+            """, rows=rows,
+        )
+        self.query(
+            """
+            UNWIND $rows AS row
+            MATCH (element:UIElement {key:row.key, project:row.project})
+            MATCH (cap:Capability {key:row.capability_key, project:row.project})
+            MERGE (element)-[:OBSERVED_FOR]->(cap)
+            """, rows=[row for row in rows if row["capability_key"]],
+        )
+        return rows
+
+    def record_outcome(self, project: str, run_id: str, *, status: str, workflow_id: str = "",
+                       action_id: str = "", detail: str = "", evidence: list[str] | None = None,
+                       observed_at: str | datetime | None = None):
+        row = outcome_row(project, run_id, status=status, workflow_id=workflow_id,
+                          action_id=action_id, detail=detail, evidence=evidence,
+                          observed_at=observed_at)
+        self.query(
+            """
+            UNWIND [$row] AS row
+            MERGE (run:Run {key:row.project + ':' + row.run_id})
+            SET run.project=row.project, run.run_id=row.run_id, run.workflow_id=row.workflow_id,
+                run.last_observed_at=row.observed_at
+            MERGE (outcome:RunOutcome {key:row.key})
+            SET outcome.project=row.project, outcome.run_id=row.run_id,
+                outcome.workflow_id=row.workflow_id, outcome.action_id=row.action_id,
+                outcome.status=row.status, outcome.detail=row.detail,
+                outcome.evidence=row.evidence, outcome.observed_at=row.observed_at
+            MERGE (run)-[:HAS_OUTCOME]->(outcome)
+            RETURN outcome.key AS key, outcome.status AS status
+            """, row=row,
+        )
+        return row
+
+    def outcomes(self, project: str, run_id: str, limit: int = 20):
+        if not project or not run_id or not 1 <= limit <= 50:
+            raise ValueError("outcome retrieval limits exceeded")
+        return self.query(
+            """
+            MATCH (run:Run {key:$project + ':' + $run_id, project:$project})-[:HAS_OUTCOME]->
+                  (outcome:RunOutcome {project:$project})
+            RETURN outcome.key AS key, outcome.workflow_id AS workflow_id,
+                   outcome.action_id AS action_id, outcome.status AS status,
+                   outcome.detail AS detail, outcome.evidence AS evidence,
+                   outcome.observed_at AS observed_at
+            ORDER BY outcome.observed_at DESC, outcome.key
+            LIMIT $limit
+            """, project=project, run_id=run_id, limit=limit,
+        )
+
     def evidence(self, project: str, seeds: list[str], limit: int = 8, traversal_depth: int = 2):
         if not project or not 1 <= limit <= 20 or len(seeds) > 20:
             raise ValueError("graph retrieval limits exceeded")
@@ -133,12 +257,16 @@ class Neo4jKnowledge:
         # preventing an unbounded tenant graph walk.
         return self.query(
             f"""
-            UNWIND $seeds AS seed_key
+            UNWIND CASE WHEN size($seeds) = 0 THEN [] ELSE range(0, size($seeds) - 1) END AS seed_idx
+            WITH $seeds[seed_idx] AS seed_key, seed_idx
             MATCH (revision:WorkflowRevision {{project:$project}})-[:CONTAINS]->
                   (seed:Capability {{key:seed_key, project:$project}})
             MATCH path=(seed)-[:REQUIRES*0..{traversal_depth}]->(cap:Capability)
             WHERE cap.project=$project
-            WITH cap, min(length(path)) AS depth, collect(DISTINCT seed.key)[..5] AS seed_keys
+            WITH cap, min(length(path)) AS depth, min(seed_idx) AS seed_rank,
+                 collect(DISTINCT seed.key)[..5] AS seed_keys
+            ORDER BY CASE WHEN depth = 0 THEN 0 ELSE 1 END, seed_rank, depth, cap.key
+            LIMIT $limit
             OPTIONAL MATCH (cap)-[:REQUIRES]->(prerequisite:Capability)
             WHERE prerequisite.project=$project
             WITH cap, depth, seed_keys,
@@ -153,6 +281,5 @@ class Neo4jKnowledge:
                    cap.origin AS origin, cap.project AS project, depth, seed_keys,
                    prerequisites, references, selectors
             ORDER BY depth, key
-            LIMIT $limit
             """, project=project, seeds=seeds, limit=limit,
         )
