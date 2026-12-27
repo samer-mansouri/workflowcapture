@@ -6,17 +6,94 @@ import asyncio
 import json
 import re
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
+from .origins import (
+    extract_url_origin,
+    is_private_or_local_host,
+    is_write_guard_excepted,
+    serialize_write_guard_exceptions,
+    validate_allowed_origins,
+    validate_write_guard_exceptions,
+)
 from .schema import Action, Condition, Selector, Workflow
 
 _DEFAULT_TIMEOUT_MS = 30_000
 _MAX_TIMEOUT_MS = 300_000
 _SAFE_RETRIES = {"navigate", "read_text", "extract", "wait", "assert"}
+_SAFE_HTTP_METHODS = {"GET", "HEAD", "OPTIONS"}
 _REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+_FORM_GUARD_SCRIPT = r"""
+(() => {
+  const cfg = __CFG_JSON__;
+  window.__wc_write_guard_cfg = cfg;
+  if (window.__wc_write_guard_installed) return;
+  window.__wc_write_guard_installed = true;
+  const isExcepted = (rawUrl, method) => {
+    const active = window.__wc_write_guard_cfg;
+    if (!active || !active.enabled) return true;
+    try {
+      const parsed = new URL(rawUrl || window.location.href, window.location.href);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+      if (parsed.username || parsed.password) return false;
+      const m = String(method || 'GET').toUpperCase();
+      const origin = parsed.origin;
+      const path = parsed.pathname || '/';
+      for (const item of active.exceptions || []) {
+        if (item.origin !== origin || item.path !== path) continue;
+        if (item.method === null && (m === 'GET' || m === 'POST')) return true;
+        if (item.method === m) return true;
+      }
+    } catch (_) {
+      return false;
+    }
+    return false;
+  };
+  const blockForm = (form, submitter) => {
+    const active = window.__wc_write_guard_cfg;
+    if (!active || !active.enabled) return false;
+    const rawAction =
+      (submitter && submitter.getAttribute && submitter.getAttribute('formaction')) ||
+      (form && form.getAttribute && form.getAttribute('action')) ||
+      window.location.href;
+    const rawMethod =
+      (submitter && submitter.getAttribute && submitter.getAttribute('formmethod')) ||
+      (form && form.getAttribute && form.getAttribute('method')) ||
+      'GET';
+    if (isExcepted(rawAction, rawMethod)) return false;
+    if (window.__workflowcapture_unapproved_write) {
+      window.__workflowcapture_unapproved_write({
+        kind: 'form_submission',
+        method: String(rawMethod).toUpperCase(),
+        url: String(rawAction),
+      });
+    }
+    return true;
+  };
+  document.addEventListener('submit', (event) => {
+    if (blockForm(event.target, event.submitter || null)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  const origSubmit = HTMLFormElement.prototype.submit;
+  HTMLFormElement.prototype.submit = function() {
+    if (blockForm(this, null)) return;
+    return origSubmit.apply(this, arguments);
+  };
+  const origRequestSubmit = HTMLFormElement.prototype.requestSubmit;
+  if (origRequestSubmit) {
+    HTMLFormElement.prototype.requestSubmit = function(submitter) {
+      if (blockForm(this, submitter || null)) return;
+      return origRequestSubmit.apply(this, arguments);
+    };
+  }
+})();
+"""
 
 
 class ExecutionResult:
@@ -39,31 +116,30 @@ class _ExecutionError(RuntimeError):
 
 def _origin(url: str) -> str:
     try:
-        parts = urlsplit(url)
-        if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username or parts.password:
-            return ""
-        host = parts.hostname.lower()
-        port = parts.port
-        if ":" in host:
-            host = f"[{host}]"
-        if port and not ((parts.scheme == "http" and port == 80) or (parts.scheme == "https" and port == 443)):
-            host = f"{host}:{port}"
-        return f"{parts.scheme}://{host}"
+        return extract_url_origin(url)
     except ValueError:
         return ""
 
 
-def _allowed_origins(values: set[str]) -> set[str]:
-    result = set()
-    for value in values:
-        parts = urlsplit(value)
-        origin = _origin(value)
-        if not origin or parts.path not in ("", "/") or parts.query or parts.fragment:
-            raise ValueError("allowed entries must be exact HTTP origins")
-        result.add(origin)
-    if not result:
-        raise ValueError("at least one HTTP origin is required")
-    return result
+def _allowed_origins(values: set[str], *, allow_private_origins: bool = False) -> set[str]:
+    return validate_allowed_origins(values, allow_private_origins=allow_private_origins)
+
+
+async def _check_destination_allowed(
+    url: str,
+    origins: set[str],
+    *,
+    allow_private_origins: bool,
+    label: str,
+) -> str:
+    origin = _origin(url)
+    if not origin or origin not in origins:
+        raise _ExecutionError(f"{label} origin is not allowed")
+    if not allow_private_origins:
+        hostname = urlsplit(url).hostname or ""
+        if await asyncio.to_thread(is_private_or_local_host, hostname):
+            raise _ExecutionError(f"{label} targets a blocked private or local address")
+    return origin
 
 
 def _resolve(value: Any, variables: Mapping[str, Any]) -> Any:
@@ -164,6 +240,8 @@ async def execute(
     *,
     allowed_origins: set[str],
     approved: bool = False,
+    allow_private_origins: bool = False,
+    write_guard_exceptions: Iterable[str] | None = None,
     evidence_dir: Path | None = None,
     on_event: Callable[[dict[str, Any]], Any] | None = None,
     recovery_runtime: Any | None = None,
@@ -176,21 +254,155 @@ async def execute(
         variables.update(workflow.bind_inputs(inputs))
         if workflow.risk == "write" and not approved:
             raise _ExecutionError("write workflow requires approval")
-        origins = _allowed_origins(allowed_origins)
+        origins = _allowed_origins(allowed_origins, allow_private_origins=allow_private_origins)
+        exceptions = validate_write_guard_exceptions(write_guard_exceptions or (), allowed_origins=origins)
         for condition in workflow.preconditions:
             if not await _condition(condition, page, variables):
                 raise _ExecutionError("precondition failed")
     except Exception as exc:
         return ExecutionResult("failed", {}, events, str(exc))
 
+    guard_active = True
+    unapproved_write_error: str | None = None
+    navigation_blocked_error: str | None = None
+
+    def _record_unapproved(message: str) -> None:
+        nonlocal unapproved_write_error
+        if guard_active and unapproved_write_error is None:
+            unapproved_write_error = message
+
+    def _record_blocked_nav(message: str) -> None:
+        nonlocal navigation_blocked_error
+        if guard_active and navigation_blocked_error is None:
+            navigation_blocked_error = message
+
+    def _check_guard_errors() -> None:
+        if unapproved_write_error is not None:
+            raise _ExecutionError(unapproved_write_error)
+        if navigation_blocked_error is not None:
+            raise _ExecutionError(navigation_blocked_error)
+
     async def route_handler(route: Any) -> None:
-        if _origin(route.request.url) in origins:
-            await route.continue_()
-        else:
+        req = route.request
+        url = req.url
+        origin = _origin(url)
+        if not origin or origin not in origins:
+            if getattr(req, "is_navigation_request", lambda: False)() or getattr(req, "redirected_from", None) is not None:
+                _record_blocked_nav("navigation redirected to a disallowed origin")
             await route.abort()
+            return
+        if not allow_private_origins:
+            hostname = urlsplit(url).hostname or ""
+            if await asyncio.to_thread(is_private_or_local_host, hostname):
+                if getattr(req, "is_navigation_request", lambda: False)() or getattr(req, "redirected_from", None) is not None:
+                    _record_blocked_nav("destination targets a blocked private or local address")
+                await route.abort()
+                return
+        method = str(getattr(req, "method", "GET") or "GET").upper()
+        if guard_active and not approved and method not in _SAFE_HTTP_METHODS:
+            if not is_write_guard_excepted(exceptions, method, url):
+                path = urlsplit(url).path or "/"
+                _record_unapproved(f"unapproved write: blocked {method} request to {origin}{path}")
+                await route.abort()
+                return
+        await route.continue_()
 
     context = page.context
     await context.route("**/*", route_handler)
+
+    if hasattr(context, "route_web_socket"):
+        async def ws_route_handler(ws: Any) -> None:
+            http_equiv = re.sub(r"^ws(s?)://", r"http\1://", str(ws.url), count=1, flags=re.IGNORECASE)
+            ws_origin = _origin(http_equiv)
+            if not ws_origin or ws_origin not in origins:
+                await ws.close()
+                return
+            if not allow_private_origins:
+                hostname = urlsplit(http_equiv).hostname or ""
+                if await asyncio.to_thread(is_private_or_local_host, hostname):
+                    await ws.close()
+                    return
+            if guard_active and not approved:
+                def on_page_message(_message: Any) -> None:
+                    path = urlsplit(http_equiv).path or "/"
+                    _record_unapproved(f"unapproved write: blocked WebSocket send to {ws_origin}{path}")
+                    task = asyncio.create_task(ws.close())
+                    task.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
+
+                ws.on_message(on_page_message)
+            ws.connect_to_server()
+
+        await context.route_web_socket("**/*", ws_route_handler)
+
+    def _on_response(response: Any) -> None:
+        if not guard_active:
+            return
+        resp_status = getattr(response, "status", 0)
+        if not (300 <= resp_status < 400):
+            return
+        headers = getattr(response, "headers", None)
+        if not isinstance(headers, Mapping):
+            return
+        location = headers.get("location") or headers.get("Location")
+        if not isinstance(location, str) or not location.strip():
+            return
+        target = urljoin(str(getattr(response, "url", "") or ""), location.strip())
+        target_origin = _origin(target)
+        if not target_origin or target_origin not in origins:
+            _record_blocked_nav("navigation redirected to a disallowed or userinfo origin")
+            return
+        if not allow_private_origins:
+            hostname = urlsplit(target).hostname or ""
+            if is_private_or_local_host(hostname):
+                _record_blocked_nav("navigation redirected to a blocked private or local address")
+
+    response_listener_attached = False
+    if hasattr(page, "on"):
+        try:
+            page.on("response", _on_response)
+            response_listener_attached = True
+        except Exception:
+            pass
+
+    if not approved and hasattr(context, "expose_binding") and hasattr(context, "add_init_script"):
+        def _on_dom_write(_source: Any, payload: Any) -> None:
+            if not guard_active:
+                return
+            if isinstance(payload, Mapping):
+                method = str(payload.get("method", "POST")).upper()
+                kind = str(payload.get("kind", "form_submission"))
+                raw_url = str(payload.get("url", ""))
+                url_origin = _origin(raw_url)
+                path = urlsplit(raw_url).path or "/"
+                target = f"{url_origin}{path}" if url_origin else path
+                _record_unapproved(f"unapproved write: blocked {kind} ({method}) to {target}")
+            else:
+                _record_unapproved("unapproved write: blocked form submission")
+
+        context._wc_write_guard_sink = _on_dom_write
+        if not getattr(context, "_wc_write_guard_binding_registered", False):
+            def _dispatch_dom_write(source: Any, payload: Any) -> None:
+                sink = getattr(context, "_wc_write_guard_sink", None)
+                if sink is not None:
+                    sink(source, payload)
+
+            try:
+                await context.expose_binding("__workflowcapture_unapproved_write", _dispatch_dom_write)
+                context._wc_write_guard_binding_registered = True
+            except Exception:
+                pass
+        cfg_json = json.dumps(
+            {"enabled": True, "exceptions": serialize_write_guard_exceptions(exceptions)},
+            ensure_ascii=False,
+        )
+        script = _FORM_GUARD_SCRIPT.replace("__CFG_JSON__", cfg_json)
+        await context.add_init_script(script=script)
+        if getattr(page, "url", "about:blank") != "about:blank" and hasattr(page, "evaluate"):
+            try:
+                await page.evaluate(script)
+            except Exception:
+                pass
+
     try:
         index = 0
         positions = {action.id: number for number, action in enumerate(workflow.actions)}
@@ -240,21 +452,71 @@ async def execute(
                 try:
                     event = {"action_id": action.id, "kind": action.kind, "status": "started", "attempt": attempt + 1}
                     events.append(event)
-                    await _dispatch_action(action, page, variables, origins, timeout_ms, replay_ledger)
+                    await _dispatch_action(
+                        action,
+                        page,
+                        variables,
+                        origins,
+                        timeout_ms,
+                        replay_ledger,
+                        allow_private_origins=allow_private_origins,
+                        approved=approved,
+                        check_guards=_check_guard_errors,
+                    )
                     break
                 except Exception as exc:
+                    _check_guard_errors()
                     if replay_ledger is not None and action.side_effect:
                         replay_ledger.record(action, succeeded=False, uncertain=True)
                     if recovery_runtime is not None and not action.side_effect and action.kind in {"click", "fill", "select", "read_text", "extract"}:
                         try:
                             proposal, graph_evidence = await recovery_runtime.propose(workflow, action, str(exc), origin=_origin(page.url))
-                            repaired_action = action.model_copy(update={"selectors": proposal.selectors})
-                            events.append({"action_id": action.id, "kind": action.kind, "status": "repaired", "evidence_refs": proposal.evidence_refs, "graph_evidence": graph_evidence})
-                            await _dispatch_action(repaired_action, page, variables, origins, timeout_ms, replay_ledger)
+                            selectors = proposal.selectors if hasattr(proposal, "selectors") else [Selector.model_validate(s) for s in proposal["selectors"]]
+                            evidence_refs = proposal.evidence_refs if hasattr(proposal, "evidence_refs") else list(proposal["evidence_refs"])
+                            rationale = proposal.rationale if hasattr(proposal, "rationale") else proposal.get("rationale")
+                            repaired_action = action.model_copy(update={"selectors": selectors})
+                            repaired_event = {
+                                "action_id": action.id,
+                                "kind": action.kind,
+                                "event_type": "recovery",
+                                "status": "repaired",
+                                "evidence_refs": evidence_refs,
+                                "graph_evidence": graph_evidence,
+                                "selectors": [s.model_dump(exclude_none=True) for s in selectors],
+                                "rationale": rationale,
+                            }
+                            events.append(repaired_event)
+                            if on_event:
+                                callback_result = on_event(repaired_event)
+                                if isinstance(callback_result, Awaitable):
+                                    await callback_result
+                            await _dispatch_action(
+                                repaired_action,
+                                page,
+                                variables,
+                                origins,
+                                timeout_ms,
+                                replay_ledger,
+                                allow_private_origins=allow_private_origins,
+                                approved=approved,
+                                check_guards=_check_guard_errors,
+                            )
                             action = repaired_action
                             break
                         except Exception as repair_exc:
-                            events.append({"action_id": action.id, "status": "repair_failed", "error": str(repair_exc)})
+                            _check_guard_errors()
+                            repair_failed_event = {
+                                "action_id": action.id,
+                                "kind": action.kind,
+                                "event_type": "recovery",
+                                "status": "repair_failed",
+                                "error": str(repair_exc),
+                            }
+                            events.append(repair_failed_event)
+                            if on_event:
+                                callback_result = on_event(repair_failed_event)
+                                if isinstance(callback_result, Awaitable):
+                                    await callback_result
                     if attempt + 1 == attempts:
                         raise _ExecutionError(f"action {action.id} failed: {exc}") from exc
             done = {"action_id": action.id, "kind": action.kind, "status": "succeeded"}
@@ -271,14 +533,27 @@ async def execute(
             else:
                 index += 1
 
+        _check_guard_errors()
         for condition in workflow.postconditions:
             if not await _condition(condition, page, variables):
                 raise _ExecutionError("postcondition failed")
         return ExecutionResult("succeeded", {name: variables.get(name) for name in workflow.outputs}, events)
     except Exception as exc:
-        events.append({"status": "failed", "error": str(exc)})
-        return ExecutionResult("failed", {name: variables.get(name) for name in workflow.outputs if name in variables}, events, str(exc))
+        message = unapproved_write_error or navigation_blocked_error or str(exc)
+        events.append({"status": "failed", "error": message})
+        return ExecutionResult("failed", {name: variables.get(name) for name in workflow.outputs if name in variables}, events, message)
     finally:
+        guard_active = False
+        if response_listener_attached and hasattr(page, "remove_listener"):
+            try:
+                page.remove_listener("response", _on_response)
+            except Exception:
+                pass
+        if not approved and hasattr(page, "evaluate"):
+            try:
+                await page.evaluate("() => { window.__wc_write_guard_cfg = {enabled: false, exceptions: []}; }")
+            except Exception:
+                pass
         await context.unroute("**/*", route_handler)
 
 
@@ -289,25 +564,65 @@ async def _dispatch_action(
     origins: set[str],
     timeout_ms: int,
     replay_ledger: Any | None,
+    *,
+    allow_private_origins: bool,
+    approved: bool,
+    check_guards: Callable[[], None],
 ) -> None:
     """Execute an action, enforce postcondition and origin allowlist, and update ledger."""
-    await asyncio.wait_for(_run_action(action, page, variables, origins, timeout_ms), timeout_ms / 1000)
+    await asyncio.wait_for(
+        _run_action(action, page, variables, origins, timeout_ms, allow_private_origins=allow_private_origins),
+        timeout_ms / 1000,
+    )
+    if not approved and action.kind in {"navigate", "click", "fill", "select"}:
+        # Allow browser route/binding/WebSocket callbacks queued by the UI event to fire.
+        await asyncio.sleep(0.05)
+    check_guards()
     if action.postcondition:
         await _wait_condition(action.postcondition, page, variables, timeout_ms)
-    if _origin(page.url) not in origins and page.url != "about:blank":
-        raise _ExecutionError("page origin is outside the allowlist")
+        check_guards()
+    if page.url != "about:blank":
+        await _check_destination_allowed(
+            page.url,
+            origins,
+            allow_private_origins=allow_private_origins,
+            label="page",
+        )
     if replay_ledger is not None:
         replay_ledger.record(action, succeeded=True)
 
 
-async def _run_action(action: Action, page: Any, variables: dict[str, Any], origins: set[str], timeout_ms: int) -> None:
+async def _run_action(
+    action: Action,
+    page: Any,
+    variables: dict[str, Any],
+    origins: set[str],
+    timeout_ms: int,
+    *,
+    allow_private_origins: bool,
+) -> None:
     if action.kind == "navigate":
         url = str(_resolve(action.url, variables))
-        if _origin(url) not in origins:
-            raise _ExecutionError("navigation origin is not allowed")
-        await page.goto(url, timeout=timeout_ms)
-        if _origin(page.url) not in origins:
-            raise _ExecutionError("navigation redirected to a disallowed origin")
+        await _check_destination_allowed(url, origins, allow_private_origins=allow_private_origins, label="navigation")
+        response = await page.goto(url, timeout=timeout_ms)
+        req = getattr(response, "request", None) if response is not None else None
+        while req is not None:
+            req_url = getattr(req, "url", "")
+            if req_url and req_url != "about:blank":
+                await _check_destination_allowed(
+                    req_url,
+                    origins,
+                    allow_private_origins=allow_private_origins,
+                    label="navigation redirect",
+                )
+            req = getattr(req, "redirected_from", None)
+        if getattr(page, "url", "about:blank") != "about:blank":
+            await _check_destination_allowed(
+                page.url,
+                origins,
+                allow_private_origins=allow_private_origins,
+                label="navigation redirect",
+            )
         return
     if action.kind == "assign":
         variables[action.output] = _resolve(action.value, variables)

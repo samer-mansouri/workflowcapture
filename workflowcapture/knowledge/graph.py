@@ -14,7 +14,13 @@ from workflowcapture.schema import Workflow
 
 def _safe_url(value: str) -> str:
     parsed = urlsplit(value or "")
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username:
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or "@" in parsed.netloc
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
         return ""
     return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, "", ""))
 
@@ -58,7 +64,7 @@ def outcome_row(project: str, run_id: str, *, status: str, workflow_id: str = ""
                 observed_at: str | datetime | None = None) -> dict:
     if not project or len(project) > 128 or not run_id or len(run_id) > 256:
         raise ValueError("invalid run identity")
-    if status not in {"succeeded", "failed", "blocked", "cancelled"}:
+    if status not in {"succeeded", "failed", "blocked", "cancelled", "uncertain"}:
         raise ValueError("invalid run outcome")
     return {
         "key": _stable_key(project, run_id, action_id, status),
@@ -105,7 +111,15 @@ def capability_rows(workflow: Workflow, project: str, explanations: dict[str, st
     for position, action in enumerate(workflow.actions):
         if action.kind == "navigate":
             url = urlsplit(action.url or "")
-            origin = f"{url.scheme}://{url.netloc}" if url.scheme in {"http", "https"} and url.hostname and not url.username else ""
+            origin = (
+                f"{url.scheme}://{url.netloc}"
+                if url.scheme in {"http", "https"}
+                and url.hostname
+                and "@" not in url.netloc
+                and url.username is None
+                and url.password is None
+                else ""
+            )
         selectors = [
             {"key": hashlib.sha256(f"{project}\0{s.kind}\0{s.role}\0{s.value}".encode()).hexdigest(),
              "kind": s.kind, "value": s.value, "role": s.role}
