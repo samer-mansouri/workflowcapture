@@ -153,17 +153,17 @@ def test_evaluate_reports_recall_precision_rank_outcomes_and_isolation():
         "risk": "read", "review_required": False, "evidence": ["ev:a"],
         "actions": [
             {"id": "open_list", "kind": "navigate", "url": f"{DOLI_APPLICATION}/list.php", "evidence": ["ev:1"]},
-            {"id": "fill_search", "kind": "fill", "selectors": [{"kind": "css", "value": "#q"}], "value": "x", "evidence": ["ev:2"]},
-            {"id": "submit_search", "kind": "click", "selectors": [{"kind": "text", "value": "Search"}], "evidence": ["ev:3"]},
+            {"id": "fill_search", "kind": "fill", "selectors": [{"kind": "css", "value": "#q"}], "value": "x", "side_effect": False, "evidence": ["ev:2"]},
+            {"id": "submit_search", "kind": "click", "selectors": [{"kind": "text", "value": "Search"}], "side_effect": False, "evidence": ["ev:3"]},
         ],
     })
     wf_b = Workflow.model_validate({
         "version": "1", "id": "wf_b", "name": "EspoCRM test workflow",
         "objective": "Open account", "parameters": {}, "outputs": [],
-        "risk": "read", "review_required": False, "evidence": ["ev:b"],
+        "risk": "write", "review_required": True, "evidence": ["ev:b"],
         "actions": [
             {"id": "open_home", "kind": "navigate", "url": f"{ESPO_APPLICATION}/", "evidence": ["ev:4"]},
-            {"id": "click_save", "kind": "click", "selectors": [{"kind": "text", "value": "Save"}], "evidence": ["ev:5"]},
+            {"id": "click_save", "kind": "click", "selectors": [{"kind": "text", "value": "Save"}], "side_effect": True, "evidence": ["ev:5"]},
         ],
     })
     corpus = [
