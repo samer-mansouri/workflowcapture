@@ -25,7 +25,7 @@ def test_capture_and_redaction():
         async with async_playwright() as playwright:
             browser = await playwright.chromium.launch()
             context = await browser.new_context()
-            recorder = Recorder({origin})
+            recorder = Recorder({origin}, allow_private_origins=True)
             await recorder.start(context)
             page = await context.new_page()
             await page.goto(origin)

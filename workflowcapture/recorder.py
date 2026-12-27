@@ -10,6 +10,8 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from .origins import extract_url_origin, validate_allowed_origins
+
 
 _SENSITIVE = re.compile(
     r"(?:pass(?:word|wd)?|secret|token|csrf|xsrf|auth(?:orization)?|api[_-]?key|credit|card|cvv|ssn)",
@@ -21,10 +23,8 @@ _ALLOWED_KINDS = {"navigate", "click", "fill", "select"}
 class Recorder:
     """Record user interactions from every page in a Playwright context."""
 
-    def __init__(self, allowed_origins: set[str]):
-        self.allowed_origins = {self._origin(value) for value in allowed_origins} - {""}
-        if not self.allowed_origins:
-            raise ValueError("at least one HTTP origin is required")
+    def __init__(self, allowed_origins: set[str], *, allow_private_origins: bool = False):
+        self.allowed_origins = validate_allowed_origins(allowed_origins, allow_private_origins=allow_private_origins)
         self.id = str(uuid.uuid4())
         self._context: Any = None
         self._events: list[dict[str, Any]] = []
@@ -152,19 +152,10 @@ class Recorder:
 
     @staticmethod
     def _origin(url: str) -> str:
-        parts = urlsplit(url)
-        if parts.scheme not in {"http", "https"} or not parts.hostname:
-            return ""
-        host = parts.hostname.lower()
         try:
-            port = parts.port
+            return extract_url_origin(url)
         except ValueError:
             return ""
-        if ":" in host:
-            host = f"[{host}]"
-        if port and not ((parts.scheme == "http" and port == 80) or (parts.scheme == "https" and port == 443)):
-            host = f"{host}:{port}"
-        return f"{parts.scheme}://{host}"
 
     @staticmethod
     def _clean_selectors(raw: Any) -> list[dict[str, str]]:

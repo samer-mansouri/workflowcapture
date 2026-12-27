@@ -8,7 +8,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 
 from .auth import dummy_verify, hash_api_key, validate_new_api_key, verify_api_key
-from .origins import validate_allowed_origins
+from .origins import validate_allowed_origins, validate_write_guard_exceptions
 from .redaction import redact_mapping
 
 _DEFAULT_TIMEOUT_SECONDS = 300
@@ -124,6 +124,7 @@ class LifecycleStoreMixin:
         *,
         allowed_origins: Iterable[str] | None = None,
         allow_private_origins: bool = False,
+        write_guard_exceptions: Iterable[str] | None = None,
     ) -> None:
         """Create a project with a hashed API key and optional operator origin allowlist."""
         validated_key = validate_new_api_key(api_key)
@@ -132,11 +133,28 @@ class LifecycleStoreMixin:
             if allowed_origins is not None
             else []
         )
+        exceptions = (
+            sorted(
+                validate_write_guard_exceptions(
+                    write_guard_exceptions,
+                    allowed_origins=set(origins) if origins else None,
+                )
+            )
+            if write_guard_exceptions is not None
+            else []
+        )
         key_hash = hash_api_key(validated_key)
         self._execute(
-            "INSERT INTO projects(id, name, api_key_hash, allowed_origins, allow_private_origins) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (project_id, name, key_hash, json.dumps(origins), self._bool(allow_private_origins)),
+            "INSERT INTO projects(id, name, api_key_hash, allowed_origins, allow_private_origins, write_guard_exceptions) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                project_id,
+                name,
+                key_hash,
+                json.dumps(origins),
+                self._bool(allow_private_origins),
+                json.dumps(exceptions),
+            ),
         )
         self._conn.commit()
 
@@ -181,6 +199,36 @@ class LifecycleStoreMixin:
             return set(), False
         raw = decode_json(row[0]) or []
         return {str(v) for v in raw}, bool(row[1])
+
+    def set_project_write_guard_exceptions(self, project_id: str, exceptions: Iterable[str]) -> set[str]:
+        """Set explicit read-only/login endpoint exceptions for unapproved project runs."""
+        row = self._execute(
+            "SELECT allowed_origins FROM projects WHERE id=?",
+            (project_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"unknown project: {project_id}")
+        origins = {str(v) for v in (decode_json(row[0]) or [])}
+        if not origins:
+            raise ValueError("allowed_origins must be configured before write_guard_exceptions")
+        validated = validate_write_guard_exceptions(exceptions, allowed_origins=origins)
+        self._execute(
+            "UPDATE projects SET write_guard_exceptions=? WHERE id=?",
+            (json.dumps(sorted(validated)), project_id),
+        )
+        self._conn.commit()
+        return validated
+
+    def get_project_write_guard_exceptions(self, project_id: str) -> set[str]:
+        """Return operator-configured narrow write-guard exceptions for a project."""
+        row = self._execute(
+            "SELECT write_guard_exceptions FROM projects WHERE id=?",
+            (project_id,),
+        ).fetchone()
+        if row is None:
+            return set()
+        raw = decode_json(row[0]) or []
+        return {str(v) for v in raw}
 
     def create_raw_recording(
         self,

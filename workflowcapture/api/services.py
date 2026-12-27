@@ -9,6 +9,7 @@ from typing import Any, Mapping
 
 from workflowcapture.compiler import OpenAICompatibleProvider, Provider
 from workflowcapture.knowledge.graph import Neo4jKnowledge
+from workflowcapture.recovery import OpenAIRepairProvider, RecoveryRuntime
 from workflowcapture.retrieval.graphrag import (
     CapabilityRetrieval,
     OpenAIEmbeddings,
@@ -194,3 +195,102 @@ class KnowledgeService:
 
 def safe_service_error(exc: Exception) -> str:
     return _safe_error(exc)
+
+
+def build_neo4j_knowledge_from_env() -> Neo4jKnowledge | None:
+    """Return a configured Neo4jKnowledge client, or None when Neo4j env vars are missing."""
+    neo4j_url = os.getenv("WORKFLOWCAPTURE_NEO4J_URL", "").strip()
+    neo4j_password = os.getenv("WC_NEO4J_PASSWORD", "").strip()
+    if not neo4j_url or not neo4j_password:
+        return None
+    neo4j_user = os.getenv("WORKFLOWCAPTURE_NEO4J_USER", "neo4j").strip() or "neo4j"
+    return Neo4jKnowledge(neo4j_url, neo4j_user, neo4j_password)
+
+
+class ProjectRecoveryHook:
+    """Per-project RecoveryRuntime factory backed by Neo4j, Qdrant, and OpenAI."""
+
+    def __init__(
+        self,
+        *,
+        graph: Neo4jKnowledge,
+        vectors: QdrantCapabilities,
+        api_key: str,
+        base_url: str = "https://api.openai.com/v1",
+        model: str = "gpt-4o-mini",
+        timeout: float = 60.0,
+    ) -> None:
+        self.graph = graph
+        self.vectors = vectors
+        self.retrieval = CapabilityRetrieval(graph, vectors)
+        self.provider = OpenAIRepairProvider(
+            base_url=base_url,
+            api_key=api_key,
+            model=model,
+            timeout=timeout,
+        )
+        self._runtimes: dict[str, RecoveryRuntime] = {}
+        self._lock = threading.Lock()
+        self._initialized = False
+
+    def _ensure_initialized(self) -> None:
+        if self._initialized:
+            return
+        with self._lock:
+            if not self._initialized:
+                self.graph.initialize()
+                self.vectors.initialize()
+                self._initialized = True
+
+    def for_project(self, project_id: str) -> RecoveryRuntime:
+        """Return a project-scoped RecoveryRuntime, initializing stores once lazily."""
+        with self._lock:
+            runtime = self._runtimes.get(project_id)
+            if runtime is None:
+                runtime = RecoveryRuntime(
+                    project=project_id,
+                    retrieval=self.retrieval,
+                    provider=self.provider,
+                )
+                self._runtimes[project_id] = runtime
+        self._ensure_initialized()
+        return runtime
+
+
+def build_recovery_hook_from_env() -> ProjectRecoveryHook | None:
+    """Build a per-project RecoveryRuntime hook, or None when Neo4j/Qdrant/key is missing."""
+    neo4j_url = os.getenv("WORKFLOWCAPTURE_NEO4J_URL", "").strip()
+    neo4j_password = os.getenv("WC_NEO4J_PASSWORD", "").strip()
+    qdrant_url = os.getenv("WORKFLOWCAPTURE_QDRANT_URL", "").strip()
+    qdrant_key = os.getenv("WC_QDRANT_KEY", "").strip()
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if not all((neo4j_url, neo4j_password, qdrant_url, qdrant_key, api_key)):
+        return None
+
+    neo4j_user = os.getenv("WORKFLOWCAPTURE_NEO4J_USER", "neo4j").strip() or "neo4j"
+    embedding_model = os.getenv("WORKFLOWCAPTURE_EMBEDDING_MODEL", "text-embedding-3-small").strip()
+    dimensions = int(os.getenv("WORKFLOWCAPTURE_EMBEDDING_DIMENSIONS", "256").strip())
+    base_url = (
+        os.getenv("WORKFLOWCAPTURE_OPENAI_BASE_URL", "").strip()
+        or os.getenv("OPENAI_BASE_URL", "").strip()
+        or "https://api.openai.com/v1"
+    )
+    repair_model = (
+        os.getenv("WORKFLOWCAPTURE_REPAIR_MODEL", "").strip()
+        or os.getenv("WORKFLOWCAPTURE_COMPILER_MODEL", "").strip()
+        or "gpt-4o-mini"
+    )
+    timeout_raw = os.getenv("WORKFLOWCAPTURE_REPAIR_TIMEOUT", "60").strip()
+    timeout = max(5.0, float(timeout_raw))
+
+    graph = Neo4jKnowledge(neo4j_url, neo4j_user, neo4j_password)
+    embeddings = OpenAIEmbeddings(api_key, model=embedding_model, dimensions=dimensions)
+    vectors = QdrantCapabilities(qdrant_url, qdrant_key, embeddings)
+    return ProjectRecoveryHook(
+        graph=graph,
+        vectors=vectors,
+        api_key=api_key,
+        base_url=base_url,
+        model=repair_model,
+        timeout=timeout,
+    )
