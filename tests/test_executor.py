@@ -376,8 +376,10 @@ def test_replay_completed_write_skipped_and_satisfies_depends_on(loopback):
                 await browser.close()
 
     result = asyncio.run(run())
-    assert result.status == "succeeded"
+    # "ready" is also the text before saving, so a resumed run cannot treat it as confirmation.
+    assert result.status == "uncertain"
     assert result.outputs == {"status": "ready"}
+    assert not any(event.get("action_id") == "save" and event.get("status") == "started" for event in result.events)
     assert any(event.get("action_id") == "save" and event.get("status") == "replay_blocked" and event.get("satisfied") is True for event in result.events)
 
 
@@ -523,6 +525,21 @@ def test_write_without_postcondition_or_rejected_by_page_returns_uncertain_with_
                 try:
                     p1 = await browser.new_page()
                     no_post_res = await execute(wf_no_post, {}, p1, allowed_origins={base}, approved=True)
+
+                    # A check that already held on the form proves nothing about the write.
+                    for already_true in (
+                        {"postconditions": [{"kind": "visible", "selectors": [{"kind": "css", "value": "#save"}]}]},
+                        {"actions": [
+                            *wf_no_post.model_dump(exclude_none=True)["actions"],
+                            {"id": "check", "kind": "assert",
+                             "condition": {"kind": "visible", "selectors": [{"kind": "css", "value": "#save"}]}},
+                        ]},
+                    ):
+                        weak = Workflow.model_validate({**wf_no_post.model_dump(exclude_none=True), **already_true})
+                        weak_page = await browser.new_page()
+                        weak_res = await execute(weak, {}, weak_page, allowed_origins={base}, approved=True)
+                        assert weak_res.status == "uncertain", already_true
+                        assert "write dispatched but not confirmed" in (weak_res.error or "")
 
                     p2 = await browser.new_page()
                     ok_res = await execute(wf_tpl, {"email": "ok", "password": "MySecretPassword99"}, p2, allowed_origins={base}, approved=True)
