@@ -251,6 +251,7 @@ class ProjectRecoveryHook:
                     project=project_id,
                     retrieval=self.retrieval,
                     provider=self.provider,
+                    limit=10,
                 )
                 self._runtimes[project_id] = runtime
         self._ensure_initialized()
