@@ -96,4 +96,67 @@ describe('ExecutionMonitor', () => {
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it('renders event timeline and recovery event details with failed selector, repair, and cited evidence', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const withEvents: Execution = {
+      ...makeExecution('failed'),
+      error: 'action fill_email failed',
+      events: [
+        {
+          id: 'e1',
+          seq: 1,
+          event_type: 'execution',
+          action_id: null,
+          kind: null,
+          status: 'running',
+          error: null,
+          detail: { worker_id: 'w1' },
+          created_at: '2026-01-02T10:00:01Z',
+        },
+        {
+          id: 'e2',
+          seq: 2,
+          event_type: 'action',
+          action_id: 'fill_email',
+          kind: 'fill',
+          status: 'failed',
+          error: 'selector matched 0 elements',
+          detail: null,
+          created_at: '2026-01-02T10:00:02Z',
+        },
+        {
+          id: 'e3',
+          seq: 3,
+          event_type: 'recovery',
+          action_id: 'fill_email',
+          kind: 'fill',
+          status: 'proposed',
+          error: null,
+          detail: {
+            failed_selector: { kind: 'css', value: '#old-email' },
+            repaired_selectors: [{ kind: 'label', value: 'Email' }],
+            rationale: 'Matched recorded label selector from persisted evidence',
+            evidence_refs: ['rev1:fill_email', 'event 14'],
+          },
+          created_at: '2026-01-02T10:00:03Z',
+        },
+      ],
+    }
+
+    renderMonitor(withEvents)
+    await flush()
+
+    expect(container?.textContent).toContain('Event timeline')
+    expect(container?.textContent).toContain('selector matched 0 elements')
+    expect(container?.textContent).toContain('Failed selector:')
+    expect(container?.textContent).toContain('css: #old-email')
+    expect(container?.textContent).toContain('Repair proposal:')
+    expect(container?.textContent).toContain('label: Email')
+    expect(container?.textContent).toContain('Cited evidence:')
+    expect(container?.textContent).toContain('rev1:fill_email')
+    expect(container?.textContent).toContain('event 14')
+  })
 })
