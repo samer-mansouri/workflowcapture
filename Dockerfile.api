@@ -1,0 +1,23 @@
+FROM python:3.11-slim-bookworm@sha256:239247b4474bd06f64928957080b8b3f0e6b889288c1d1c9cbe77ad489628254
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN groupadd --gid 10001 appuser \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
+
+WORKDIR /app
+
+COPY pyproject.toml ./
+COPY workflowcapture ./workflowcapture
+COPY infrastructure ./infrastructure
+
+RUN pip install --no-cache-dir -e '.[postgres]' uvicorn==0.34.0 \
+    && chmod -R a+rX /app
+
+USER 10001:10001
+
+EXPOSE 8000
+
+CMD ["uvicorn", "workflowcapture.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
