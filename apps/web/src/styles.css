@@ -840,15 +840,19 @@ code {
 }
 
 .selector-row {
-  display: grid;
-  grid-template-columns: 130px 140px 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
-  align-items: end;
+  align-items: flex-end;
   margin-bottom: 8px;
 }
 
-.selector-value {
-  grid-column: span 1;
+.selector-row label {
+  flex: 0 0 140px;
+}
+
+.selector-row .selector-value {
+  flex: 1 1 180px;
 }
 
 .compare-selectors {
@@ -1322,10 +1326,6 @@ textarea {
   }
 
   .param-constraints {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .selector-row {
     grid-template-columns: 1fr 1fr;
   }
 }
