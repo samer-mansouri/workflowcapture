@@ -1,8 +1,8 @@
 # WorkflowCapture
 
-WorkflowCapture turns a browser demonstration into a validated workflow with typed inputs. Its first verified milestone uses the native Dolibarr 22.0.5 interface to search for a customer, edit contact details, and verify the saved state.
+WorkflowCapture turns a browser demonstration into a validated workflow with typed inputs, runs it deterministically, and reports a save as successful only when the page confirms it.
 
-The engineering prototype includes a Playwright recorder, a Pydantic workflow schema, compiler adapters, and a deterministic Playwright executor. The runtime accepts generic browser actions with semantic selectors, conditions, branches, and evidence. Dolibarr selectors, Compose configuration, seed scripts, and verification stay in the demo and benchmark directories.
+It includes a Playwright recorder and a browser extension, a Pydantic workflow schema, an OpenAI compiler, a deterministic Playwright executor, an API with a background worker, a web application for the full lifecycle, a Neo4j and Qdrant knowledge store, and selector repair from stored evidence. To run everything, follow the [deployment guide](docs/deployment.md). Results on Dolibarr and EspoCRM, including failures, are in the [evaluation](docs/evaluation.md). The runtime accepts generic browser actions with semantic selectors, conditions, branches, and evidence. Dolibarr selectors, Compose configuration, seed scripts, and verification stay in the demo and benchmark directories.
 
 ```mermaid
 flowchart LR
@@ -14,7 +14,9 @@ flowchart LR
     E --> G[Independent Dolibarr REST read-back]
 ```
 
-## Verified Dolibarr benchmark
+## First Dolibarr benchmark
+
+This section records the first milestone. See the [evaluation](docs/evaluation.md) for current results.
 
 | Check | Observed result |
 | --- | --- |
@@ -52,7 +54,7 @@ python -m "$bench" verify --env-file "$demo_dir/dolibarr.env" \
   --output "$out/blue-fern.json" --evidence-dir "$out/evidence"
 ```
 
-Run the same verification for Cedar Quay Systems, Dune Harbor Retail, Elm Grove Materials, and Fox Meadow Works. Use an unused integer for `--variant` to make repeated runs observable. Add `--invalid` to exercise required-input rejection and compare before and after snapshots. To compile a fresh workflow, use a configured local Pi with authorized access to Luna.
+Run the same verification for Cedar Quay Systems, Dune Harbor Retail, Elm Grove Materials, and Fox Meadow Works. Use an unused integer for `--variant` to make repeated runs observable. Add `--invalid` to exercise required-input rejection and compare before and after snapshots. The benchmark's `compile` command uses the original local Pi adapter; the API and the cross-application harness compile with `OPENAI_API_KEY`.
 
 ```sh
 python -m "$bench" compile --env-file "$demo_dir/dolibarr.env" \
@@ -65,4 +67,6 @@ The schema is available through `Workflow.model_json_schema()` in `workflowcaptu
 
 - The browser recorder filters common credential fields and sensitive query parameters. Review exported content before sharing it. Screenshots may contain visible business information.
 - The runtime requires approval for workflows declared as writes and avoids retrying declared side effects. The test deployment assumes an isolated local browser context with authorized origins. It does not provide production browser containment or generic exactly-once execution.
-- The web application, browser extension, service API and storage, GraphRAG, repair review, cross-application demo, and held-out benchmark are still incomplete.
+- A saved workflow is repaired only from stored evidence for the same step, and only for steps that do not write.
+- A save that does not change the page address, such as an EspoCRM inline edit, is reported as `uncertain` because nothing on the page confirms it.
+- One project API key can both create and approve a write run. Use separate projects where two-person approval is required.

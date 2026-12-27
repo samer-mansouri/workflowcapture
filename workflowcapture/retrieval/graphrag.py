@@ -293,6 +293,10 @@ class CapabilityRetrieval:
         collapsed.sort(key=_rank_sort_key)
         return collapsed
 
+    def action_history(self, project, workflow_id, action_id, *, origin, limit=10):
+        """Return stored versions of one workflow action, including those a later version replaced."""
+        return self.graph.action_history(project, workflow_id, action_id, origin, limit)
+
     def retrieve(self, project, query, *, limit=5, origin=None):
         if not 1 <= limit <= 10:
             raise ValueError("retrieval limit must be between 1 and 10")

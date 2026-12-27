@@ -12,6 +12,7 @@ import inspect
 import json
 import re
 import socket
+import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from datetime import datetime, timezone
@@ -28,6 +29,7 @@ from workflowcapture.schema import Action, Workflow
 from ._persistence import format_timestamp
 from .redaction import redact_mapping
 
+_RECOVERY_INTERVAL_SECONDS = 30.0
 _TERMINAL = {"succeeded", "failed", "uncertain"}
 _TEMPLATE_REF = re.compile(r"\$\{[^}]+\}")
 
@@ -820,7 +822,12 @@ class JobWorker:
 
     async def consume(self, stop: asyncio.Event) -> None:
         self.recover()
+        next_recovery = time.monotonic() + _RECOVERY_INTERVAL_SECONDS
         while not stop.is_set():
+            if time.monotonic() >= next_recovery:
+                # A claim is only provably abandoned after its time limit, which may pass after startup.
+                self.recover()
+                next_recovery = time.monotonic() + _RECOVERY_INTERVAL_SECONDS
             result = await self.run_once()
             if result is None:
                 try:
