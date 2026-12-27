@@ -18,11 +18,11 @@ fi
 docker compose -f demo-environments/espocrm/compose.yml --env-file "$demo_env" up -d
 ```
 
-Wait for `http://127.0.0.1:18682/` to become available, then run the benchmark with the shared interpreter:
+Wait for `http://127.0.0.1:18682/` to become available, then run the benchmark:
 
 ```sh
-/home/samer/.local/share/workflowcapture-private/venv/bin/python demo-environments/espocrm/seed.py --env-file "$demo_env"
-/home/samer/.local/share/workflowcapture-private/venv/bin/python benchmarks/espocrm/espocrm_benchmark.py verify --env-file "$demo_env" --account "Alder Ridge Labs" --output-dir benchmarks/espocrm/observed
+python demo-environments/espocrm/seed.py --env-file "$demo_env"
+python benchmarks/espocrm/espocrm_benchmark.py verify --env-file "$demo_env" --account "Alder Ridge Labs" --output-dir benchmarks/espocrm/observed
 ```
 
 The seed script reports only account names and native IDs. Verification updates the selected account in the browser and confirms the result through the native REST API.
