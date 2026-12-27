@@ -118,6 +118,18 @@ async def _resolve_selector(page: Any, selectors: list[Selector], variables: Map
     raise _ExecutionError("no unique selector match: " + "; ".join(errors))
 
 
+async def _wait_for_selector(page: Any, selectors: list[Selector], variables: Mapping[str, Any],
+                             *, actionable: bool, timeout_ms: int) -> Any:
+    deadline = time.monotonic() + timeout_ms / 1000 * 0.9
+    while True:
+        try:
+            return await _resolve_selector(page, selectors, variables, actionable=actionable)
+        except _ExecutionError:
+            if time.monotonic() >= deadline:
+                raise
+            await asyncio.sleep(0.05)
+
+
 async def _condition(condition: Condition, page: Any, variables: Mapping[str, Any]) -> bool:
     value = _resolve(condition.value, variables)
     if condition.kind == "variable_equals":
@@ -244,7 +256,10 @@ async def _run_action(action: Action, page: Any, variables: dict[str, Any], orig
     if action.kind == "branch":
         return
     if action.kind in {"click", "fill", "select", "read_text", "extract"}:
-        locator = await _resolve_selector(page, action.selectors or [], variables, actionable=action.kind in {"click", "fill", "select"})
+        locator = await _wait_for_selector(
+            page, action.selectors or [], variables,
+            actionable=action.kind in {"click", "fill", "select"}, timeout_ms=timeout_ms,
+        )
         if action.kind == "click":
             await locator.click(timeout=timeout_ms)
         elif action.kind == "fill":
@@ -267,8 +282,7 @@ async def _run_action(action: Action, page: Any, variables: dict[str, Any], orig
         await _wait_condition(action.condition, page, variables, timeout_ms)
         return
     if action.kind == "assert":
-        if not await _condition(action.condition, page, variables):
-            raise _ExecutionError("assertion failed")
+        await _wait_condition(action.condition, page, variables, int(timeout_ms * 0.9))
         return
     raise _ExecutionError(f"unsupported action: {action.kind}")
 

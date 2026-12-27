@@ -10,7 +10,7 @@ import pytest
 from playwright.async_api import async_playwright
 
 from workflowcapture.executor import execute
-from workflowcapture.schema import Workflow
+from workflowcapture.schema import Action, Workflow
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -22,7 +22,7 @@ class _Handler(BaseHTTPRequestHandler):
         <label for="name">Name</label><input id="name">
         <button id="save" type="button">Save</button>
         <div id="output"></div><div id="status">ready</div>
-        <script>save.onclick=()=>{ output.textContent='Hello '+document.getElementById('name').value; status.textContent='saved'; };</script>
+        <script>save.onclick=()=>{ output.textContent='Hello '+document.getElementById('name').value; document.getElementById('status').textContent='saved'; setTimeout(()=>{document.getElementById('status').textContent='verified'}, 120); };</script>
         </body></html>'''
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
@@ -171,3 +171,23 @@ def test_false_branch_and_parameterized_text_selector(loopback):
     result = asyncio.run(run())
     assert result.status == "succeeded"
     assert result.outputs == {"button_text": "Save"}
+
+
+def test_action_waits_for_delayed_semantic_target(loopback):
+    base, _ = loopback
+    workflow = _workflow(base)
+    workflow.actions.append(Action.model_validate({
+        "id": "observe", "kind": "read_text", "output": "confirmation",
+        "timeout_ms": 1000, "selectors": [{"kind": "text", "value": "verified"}],
+    }))
+    workflow.outputs = ["message", "confirmation"]
+
+    async def run():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            return await execute(workflow, {"name": "Ada"}, page, allowed_origins={base}, approved=True)
+
+    result = asyncio.run(run())
+    assert result.status == "succeeded"
+    assert result.outputs["confirmation"] == "verified"

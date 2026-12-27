@@ -1,0 +1,92 @@
+{
+  "runs": [
+    {
+      "customer": "Blue Fern Studio",
+      "status": "succeeded",
+      "error": null,
+      "after": {
+        "name": "Blue Fern Studio",
+        "address": "201 Sample Avenue",
+        "zip": "12341",
+        "town": "Example City 1",
+        "phone": "+12025550141",
+        "email": "demo1@example.test"
+      },
+      "seconds": 2.303
+    },
+    {
+      "customer": "Cedar Quay Systems",
+      "status": "succeeded",
+      "error": null,
+      "after": {
+        "name": "Cedar Quay Systems",
+        "address": "202 Sample Avenue",
+        "zip": "12342",
+        "town": "Example City 2",
+        "phone": "+12025550142",
+        "email": "demo2@example.test"
+      },
+      "seconds": 1.863
+    },
+    {
+      "customer": "Dune Harbor Retail",
+      "status": "succeeded",
+      "error": null,
+      "after": {
+        "name": "Dune Harbor Retail",
+        "address": "203 Sample Avenue",
+        "zip": "12343",
+        "town": "Example City 3",
+        "phone": "+12025550143",
+        "email": "demo3@example.test"
+      },
+      "seconds": 1.856
+    },
+    {
+      "customer": "Elm Grove Materials",
+      "status": "succeeded",
+      "error": null,
+      "after": {
+        "name": "Elm Grove Materials",
+        "address": "204 Sample Avenue",
+        "zip": "12344",
+        "town": "Example City 4",
+        "phone": "+12025550144",
+        "email": "demo4@example.test"
+      },
+      "seconds": 2.039
+    },
+    {
+      "customer": "Fox Meadow Works",
+      "status": "succeeded",
+      "error": null,
+      "after": {
+        "name": "Fox Meadow Works",
+        "address": "205 Sample Avenue",
+        "zip": "12345",
+        "town": "Example City 5",
+        "phone": "+12025550145",
+        "email": "demo5@example.test"
+      },
+      "seconds": 1.905
+    }
+  ],
+  "invalid_input": "missing required input: company_name",
+  "invalid_input_state_unchanged": true,
+  "model_usage": {
+    "input": 5747,
+    "output": 1307,
+    "cacheRead": 1298,
+    "cacheWrite": 0,
+    "reasoning": 0,
+    "totalTokens": 8352,
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "total": 0,
+      "totalFromProvider": false
+    }
+  }
+}
