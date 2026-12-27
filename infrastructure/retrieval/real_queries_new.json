@@ -1,0 +1,303 @@
+{
+  "project": "graph-real-corpus",
+  "queries": [
+    {
+      "id": "nq01_doli_company_address_fields",
+      "application": "http://127.0.0.1:18681",
+      "query": "enter street address, postal code, and town when updating a Dolibarr company",
+      "expected": [
+        [
+          "e1dd5c05-c6f2-43bc-8fb0-c0f4f9f7486f",
+          "fill_address"
+        ],
+        [
+          "e1dd5c05-c6f2-43bc-8fb0-c0f4f9f7486f",
+          "fill_zipcode"
+        ],
+        [
+          "e1dd5c05-c6f2-43bc-8fb0-c0f4f9f7486f",
+          "fill_town"
+        ]
+      ],
+      "expected_keys": [
+        "505a17145c663ee09143983b6497d96a71a22902417f990fa5ae30b2a65afe8b:fill_address",
+        "505a17145c663ee09143983b6497d96a71a22902417f990fa5ae30b2a65afe8b:fill_zipcode",
+        "505a17145c663ee09143983b6497d96a71a22902417f990fa5ae30b2a65afe8b:fill_town"
+      ]
+    },
+    {
+      "id": "nq02_doli_verify_company_email",
+      "application": "http://127.0.0.1:18681",
+      "query": "verify the saved email address is visible on the Dolibarr company record",
+      "expected": [
+        [
+          "e1dd5c05-c6f2-43bc-8fb0-c0f4f9f7486f",
+          "verify_saved_email"
+        ],
+        [
+          "e1dd5c05-c6f2-43bc-8fb0-c0f4f9f7486f",
+          "save_company_record"
+        ]
+      ],
+      "expected_keys": [
+        "505a17145c663ee09143983b6497d96a71a22902417f990fa5ae30b2a65afe8b:verify_saved_email",
+        "505a17145c663ee09143983b6497d96a71a22902417f990fa5ae30b2a65afe8b:save_company_record"
+      ]
+    },
+    {
+      "id": "nq03_doli_partner_location_details",
+      "application": "http://127.0.0.1:18681",
+      "query": "fill street address, zipcode, and town for a new third party partner",
+      "expected": [
+        [
+          "create_partner_record",
+          "fill_address"
+        ],
+        [
+          "create_partner_record",
+          "fill_zipcode"
+        ],
+        [
+          "create_partner_record",
+          "fill_town"
+        ]
+      ],
+      "expected_keys": [
+        "729c8b4574de48db68f8844636a26bb0f63ed7e5079e0b67cbb06378ba1dc1b5:fill_address",
+        "729c8b4574de48db68f8844636a26bb0f63ed7e5079e0b67cbb06378ba1dc1b5:fill_zipcode",
+        "729c8b4574de48db68f8844636a26bb0f63ed7e5079e0b67cbb06378ba1dc1b5:fill_town"
+      ]
+    },
+    {
+      "id": "nq04_doli_partner_contact_channels",
+      "application": "http://127.0.0.1:18681",
+      "query": "enter phone and email to save a new third party partner record",
+      "expected": [
+        [
+          "create_partner_record",
+          "fill_phone"
+        ],
+        [
+          "create_partner_record",
+          "fill_email"
+        ],
+        [
+          "create_partner_record",
+          "click_save"
+        ]
+      ],
+      "expected_keys": [
+        "729c8b4574de48db68f8844636a26bb0f63ed7e5079e0b67cbb06378ba1dc1b5:fill_phone",
+        "729c8b4574de48db68f8844636a26bb0f63ed7e5079e0b67cbb06378ba1dc1b5:fill_email",
+        "729c8b4574de48db68f8844636a26bb0f63ed7e5079e0b67cbb06378ba1dc1b5:click_save"
+      ]
+    },
+    {
+      "id": "nq05_doli_contact_card_phone_email",
+      "application": "http://127.0.0.1:18681",
+      "query": "open the new contact card form and enter phone and email in Dolibarr",
+      "expected": [
+        [
+          "create_contact_card",
+          "navigate_to_create_card"
+        ],
+        [
+          "create_contact_card",
+          "fill_phone"
+        ],
+        [
+          "create_contact_card",
+          "fill_email"
+        ]
+      ],
+      "expected_keys": [
+        "4989d76467499e5e22fee19bd4a1c5c909f933184b49be6413cf9303957f13b0:navigate_to_create_card",
+        "4989d76467499e5e22fee19bd4a1c5c909f933184b49be6413cf9303957f13b0:fill_phone",
+        "4989d76467499e5e22fee19bd4a1c5c909f933184b49be6413cf9303957f13b0:fill_email"
+      ]
+    },
+    {
+      "id": "nq06_doli_open_product_form",
+      "application": "http://127.0.0.1:18681",
+      "query": "open the Dolibarr product creation page and fill reference and label",
+      "expected": [
+        [
+          "create_product_workflow",
+          "navigate_to_create_product"
+        ],
+        [
+          "create_product_workflow",
+          "fill_product_reference"
+        ],
+        [
+          "create_product_workflow",
+          "fill_product_label"
+        ]
+      ],
+      "expected_keys": [
+        "828915e5f18bb9b34d2a489a2784d00662097c45c92f1100da6564b2a2832916:navigate_to_create_product",
+        "828915e5f18bb9b34d2a489a2784d00662097c45c92f1100da6564b2a2832916:fill_product_reference",
+        "828915e5f18bb9b34d2a489a2784d00662097c45c92f1100da6564b2a2832916:fill_product_label"
+      ]
+    },
+    {
+      "id": "nq07_espo_benchmark_edit_account_fields",
+      "application": "http://127.0.0.1:18682",
+      "query": "edit an EspoCRM account page to update description, phone, and email",
+      "expected": [
+        [
+          "espocrm-account-update",
+          "edit"
+        ],
+        [
+          "espocrm-account-update",
+          "fill_description"
+        ],
+        [
+          "espocrm-account-update",
+          "fill_phone"
+        ],
+        [
+          "espocrm-account-update",
+          "fill_email"
+        ]
+      ],
+      "expected_keys": [
+        "3bf46c0ae3838591f1ffc0cbcfa4b9b637eca5163b209d0333ee7365384ac522:edit",
+        "3bf46c0ae3838591f1ffc0cbcfa4b9b637eca5163b209d0333ee7365384ac522:fill_description",
+        "3bf46c0ae3838591f1ffc0cbcfa4b9b637eca5163b209d0333ee7365384ac522:fill_phone",
+        "3bf46c0ae3838591f1ffc0cbcfa4b9b637eca5163b209d0333ee7365384ac522:fill_email"
+      ]
+    },
+    {
+      "id": "nq08_espo_benchmark_save_verify_email",
+      "application": "http://127.0.0.1:18682",
+      "query": "save changes on an EspoCRM account and assert the updated email text appears",
+      "expected": [
+        [
+          "espocrm-account-update",
+          "save"
+        ],
+        [
+          "espocrm-account-update",
+          "saved_email"
+        ]
+      ],
+      "expected_keys": [
+        "3bf46c0ae3838591f1ffc0cbcfa4b9b637eca5163b209d0333ee7365384ac522:save",
+        "3bf46c0ae3838591f1ffc0cbcfa4b9b637eca5163b209d0333ee7365384ac522:saved_email"
+      ]
+    },
+    {
+      "id": "nq09_espo_new_account_contact_info",
+      "application": "http://127.0.0.1:18682",
+      "query": "navigate to EspoCRM homepage, start creating an account, and fill email and phone number",
+      "expected": [
+        [
+          "account_creation_workflow",
+          "navigate_to_homepage"
+        ],
+        [
+          "account_creation_workflow",
+          "click_create_account"
+        ],
+        [
+          "account_creation_workflow",
+          "fill_email_address"
+        ],
+        [
+          "account_creation_workflow",
+          "fill_phone_number"
+        ]
+      ],
+      "expected_keys": [
+        "f353cf73b257ac82cb61545a18b00257928aedf3847e3d1cd6b4ce0bdb22486b:navigate_to_homepage",
+        "f353cf73b257ac82cb61545a18b00257928aedf3847e3d1cd6b4ce0bdb22486b:click_create_account",
+        "f353cf73b257ac82cb61545a18b00257928aedf3847e3d1cd6b4ce0bdb22486b:fill_email_address",
+        "f353cf73b257ac82cb61545a18b00257928aedf3847e3d1cd6b4ce0bdb22486b:fill_phone_number"
+      ]
+    },
+    {
+      "id": "nq10_espo_contact_person_name",
+      "application": "http://127.0.0.1:18682",
+      "query": "open the Create Contact form in EspoCRM and enter first name and last name",
+      "expected": [
+        [
+          "create_contact_workflow",
+          "click_create_contact"
+        ],
+        [
+          "create_contact_workflow",
+          "fill_first_name"
+        ],
+        [
+          "create_contact_workflow",
+          "fill_last_name"
+        ]
+      ],
+      "expected_keys": [
+        "e868ab2f304630814b34e14d5bd75ef50f74b91422e66c071706fcbdd099b8fa:click_create_contact",
+        "e868ab2f304630814b34e14d5bd75ef50f74b91422e66c071706fcbdd099b8fa:fill_first_name",
+        "e868ab2f304630814b34e14d5bd75ef50f74b91422e66c071706fcbdd099b8fa:fill_last_name"
+      ]
+    },
+    {
+      "id": "nq11_espo_create_lead_person",
+      "application": "http://127.0.0.1:18682",
+      "query": "start creating a new sales lead and fill first name, last name, and email",
+      "expected": [
+        [
+          "b31974db_377c_4b85_bbe2_2bf013436099",
+          "click_create_lead"
+        ],
+        [
+          "b31974db_377c_4b85_bbe2_2bf013436099",
+          "fill_first_name"
+        ],
+        [
+          "b31974db_377c_4b85_bbe2_2bf013436099",
+          "fill_last_name"
+        ],
+        [
+          "b31974db_377c_4b85_bbe2_2bf013436099",
+          "fill_email"
+        ]
+      ],
+      "expected_keys": [
+        "dd993754976786d437d70b4da74e441a39943044c67e326b3f041dc0647e6587:click_create_lead",
+        "dd993754976786d437d70b4da74e441a39943044c67e326b3f041dc0647e6587:fill_first_name",
+        "dd993754976786d437d70b4da74e441a39943044c67e326b3f041dc0647e6587:fill_last_name",
+        "dd993754976786d437d70b4da74e441a39943044c67e326b3f041dc0647e6587:fill_email"
+      ]
+    },
+    {
+      "id": "nq12_espo_open_account_from_search",
+      "application": "http://127.0.0.1:18682",
+      "query": "open the EspoCRM homepage, search for an account, and open its record to edit",
+      "expected": [
+        [
+          "automate_account_update",
+          "navigate_to_homepage"
+        ],
+        [
+          "automate_account_update",
+          "fill_account_search"
+        ],
+        [
+          "automate_account_update",
+          "click_account_link"
+        ],
+        [
+          "automate_account_update",
+          "click_edit_button"
+        ]
+      ],
+      "expected_keys": [
+        "07108b679db2b589f2737712a286fbd00ecdd324958aaa92d206a4bf93f6c197:navigate_to_homepage",
+        "07108b679db2b589f2737712a286fbd00ecdd324958aaa92d206a4bf93f6c197:fill_account_search",
+        "07108b679db2b589f2737712a286fbd00ecdd324958aaa92d206a4bf93f6c197:click_account_link",
+        "07108b679db2b589f2737712a286fbd00ecdd324958aaa92d206a4bf93f6c197:click_edit_button"
+      ]
+    }
+  ]
+}
