@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 import asyncio
-import re
+import json
 import time
 import uuid
 from collections.abc import Mapping
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from .schema import SENSITIVE_KEY_PATTERN, SENSITIVE_KEY_RE
 
-_SENSITIVE = re.compile(
-    r"(?:pass(?:word|wd)?|secret|token|csrf|xsrf|auth(?:orization)?|api[_-]?key|credit|card|cvv|ssn)",
-    re.IGNORECASE,
-)
+_SENSITIVE = SENSITIVE_KEY_RE
 _ALLOWED_KINDS = {"navigate", "click", "fill", "select"}
 
 
@@ -192,7 +190,7 @@ class Recorder:
 _INIT_SCRIPT = r"""
 (() => {
   if (window.__workflowcapture_install) return;
-  const sensitive = /(?:pass(?:word|wd)?|secret|token|csrf|xsrf|auth(?:orization)?|api[_-]?key|credit|card|cvv|ssn)/i;
+  const sensitive = new RegExp(__SENSITIVE_KEY_PATTERN__, 'i');
   const cssEscape = (window.CSS && CSS.escape) || (value => String(value).replace(/[^a-zA-Z0-9_-]/g, '\\$&'));
   const clean = value => typeof value === 'string' && value.length && value.length <= 500 && !sensitive.test(value) ? value : null;
   const css = element => {
@@ -273,4 +271,4 @@ _INIT_SCRIPT = r"""
   };
   window.__workflowcapture_install();
 })();
-"""
+""".replace("__SENSITIVE_KEY_PATTERN__", json.dumps(SENSITIVE_KEY_PATTERN))
