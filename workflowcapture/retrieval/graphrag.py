@@ -152,7 +152,8 @@ class CapabilityRetrieval:
             OPTIONAL MATCH (cap)-[:SUPPORTED_BY]->(ev:Evidence)
             WITH cap, depth, seed_keys, collect(DISTINCT ev.reference)[..5] AS references
             OPTIONAL MATCH (cap)-[:OBSERVED_SELECTOR]->(selector:ObservedSelector)
-            RETURN cap.key AS key, cap.action_id AS action, cap.description AS description,
+            RETURN cap.key AS key, cap.action_id AS action, cap.kind AS kind,
+                   cap.side_effect AS side_effect, cap.description AS description,
                    cap.origin AS origin, cap.project AS project, depth, seed_keys,
                    references, collect(DISTINCT selector {{.kind, .value, .role}})[..5] AS selectors
             ORDER BY depth, key
