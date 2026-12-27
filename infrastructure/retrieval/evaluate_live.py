@@ -377,7 +377,8 @@ def main():
     traversal_depth = int(os.environ.get("WC_TRAVERSAL_DEPTH", "2"))
 
     corpus = load_real_corpus()
-    plan_sha256, plan = load_query_plan(project, corpus)
+    query_plan_path = Path(os.environ["WC_QUERY_PLAN"]) if os.environ.get("WC_QUERY_PLAN") else DEFAULT_QUERY_PLAN_PATH
+    plan_sha256, plan = load_query_plan(project, corpus, query_plan_path)
     retrieval = CapabilityRetrieval(graph, vectors)
     report = evaluate(
         retrieval, graph, project, isolated_project, corpus, plan,
