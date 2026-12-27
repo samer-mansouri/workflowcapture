@@ -138,11 +138,32 @@ class StoreJobRepository:
     def _ensure_columns(self) -> None:
         conn = self.store._conn
         if self.store._postgres:
-            conn.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS write_guard_exceptions JSONB NOT NULL DEFAULT '[]'::jsonb")
-            conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS worker_id TEXT")
-            conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ")
-            conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS approved_by TEXT")
-            conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ")
+            proj_cols = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = current_schema() AND table_name = 'projects'"
+                ).fetchall()
+            }
+            if "write_guard_exceptions" not in proj_cols:
+                conn.execute(
+                    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS write_guard_exceptions JSONB NOT NULL DEFAULT '[]'::jsonb"
+                )
+            exec_cols = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = current_schema() AND table_name = 'executions'"
+                ).fetchall()
+            }
+            if "worker_id" not in exec_cols:
+                conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS worker_id TEXT")
+            if "claimed_at" not in exec_cols:
+                conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ")
+            if "approved_by" not in exec_cols:
+                conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS approved_by TEXT")
+            if "approved_at" not in exec_cols:
+                conn.execute("ALTER TABLE executions ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ")
         else:
             project_cols = {row[1] for row in conn.execute("PRAGMA table_info(projects)")}
             if "write_guard_exceptions" not in project_cols:
