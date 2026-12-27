@@ -120,6 +120,7 @@ def capability_rows(workflow: Workflow, project: str, explanations: dict[str, st
         rows.append({
             "key": f"{revision}:{action.id}", "kind": action.kind, "action_id": action.id,
             "position": position, "origin": origin, "description": text[:2000],
+            "side_effect": bool(action.side_effect),
             "evidence": action.evidence[:20], "selectors": selectors,
             "depends": [f"{revision}:{name}" for name in sorted(dependencies)],
         })
@@ -156,6 +157,7 @@ class Neo4jKnowledge:
             UNWIND $rows AS row
             MERGE (cap:Capability {key:row.key})
             SET cap.project=$project, cap.action_id=row.action_id, cap.kind=row.kind,
+                cap.side_effect=row.side_effect,
                 cap.description=row.description, cap.position=row.position, cap.origin=row.origin
             MERGE (revision)-[:CONTAINS]->(cap)
             FOREACH (item IN CASE WHEN row.origin='' THEN [] ELSE [row.origin] END |
@@ -277,7 +279,8 @@ class Neo4jKnowledge:
             OPTIONAL MATCH (cap)-[:OBSERVED_SELECTOR]->(selector:ObservedSelector)
             WITH cap, depth, seed_keys, prerequisites, references,
                  collect(DISTINCT selector {{.kind, .value, .role}})[..5] AS selectors
-            RETURN cap.key AS key, cap.action_id AS action, cap.description AS description,
+            RETURN cap.key AS key, cap.action_id AS action, cap.kind AS kind,
+                   cap.side_effect AS side_effect, cap.description AS description,
                    cap.origin AS origin, cap.project AS project, depth, seed_keys,
                    prerequisites, references, selectors
             ORDER BY depth, key

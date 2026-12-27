@@ -20,11 +20,20 @@ def load_env(path):
 
 
 def private_env_paths():
-    """Return the default private env files, with an optional explicit override."""
+    """Return private env files from CLI arguments or WC_PRIVATE_ENV_DIR."""
     if len(sys.argv) > 1:
-        return [Path(argument) for argument in sys.argv[1:]]
-    private = Path("/home/samer/.local/share/workflowcapture-private")
-    return [private / "knowledge.env", private / "openai.env"]
+        candidates = [Path(argument).expanduser() for argument in sys.argv[1:]]
+    elif os.environ.get("WC_PRIVATE_ENV_DIR"):
+        candidates = [Path(os.environ["WC_PRIVATE_ENV_DIR"]).expanduser()]
+    else:
+        return []
+    paths = []
+    for candidate in candidates:
+        if candidate.is_dir():
+            paths.extend([candidate / "knowledge.env", candidate / "openai.env"])
+        else:
+            paths.append(candidate)
+    return paths
 
 
 def load_private_env():
