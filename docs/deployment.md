@@ -36,7 +36,7 @@ Variables passed to the `api` container (names taken directly from `workflowcapt
 - `WORKFLOWCAPTURE_WORKER_ENABLED`: `"false"` in the API container so execution is handled exclusively by the standalone `worker` service.
 - `OPENAI_API_KEY` (optional): Required only for recording compilation (`/v1/recordings/{id}/compile`) and capability knowledge indexing/search (`/v1/recordings`, `/v1/capabilities/search`). When omitted or empty, the API starts normally and `/v1/recordings/{id}/compile` returns HTTP `503` (`compiler_unconfigured`: `"compiler provider API key is not configured"`).
 - `WORKFLOWCAPTURE_OPENAI_BASE_URL` / `OPENAI_BASE_URL` (optional): OpenAI-compatible base URL override (defaults in code to `https://api.openai.com/v1`).
-- `WORKFLOWCAPTURE_COMPILER_MODEL`: Compiler model name (defaults to `gpt-4o`).
+- `WORKFLOWCAPTURE_COMPILER_MODEL`: Compiler model name (Compose defaults to `gpt-4.1`, the model used in [the evaluation](evaluation.md)).
 - `WORKFLOWCAPTURE_COMPILER_TIMEOUT`: Compiler HTTP timeout in seconds (defaults to `60`).
 - `WORKFLOWCAPTURE_EMBEDDING_MODEL`: Embedding model name for Qdrant capability indexing/search (defaults to `text-embedding-3-small`).
 - `WORKFLOWCAPTURE_EMBEDDING_DIMENSIONS`: Embedding vector size (defaults to `256`).
@@ -51,6 +51,7 @@ Variables passed to the `worker` container (`infrastructure/deploy/worker.py`):
 - `WORKFLOWCAPTURE_DATABASE_URL`: PostgreSQL connection string for `StoreJobRepository`.
 - `WORKFLOWCAPTURE_WORKER_HEARTBEAT_PATH`: Heartbeat file path checked by the worker healthcheck (defaults to `/tmp/worker-heartbeat`).
 - `WORKFLOWCAPTURE_CHROMIUM_ARGS` (optional): Space-separated extra Chromium launch flags.
+- The same `OPENAI_*`, embedding, Qdrant and Neo4j variables as the API, plus `WORKFLOWCAPTURE_REPAIR_MODEL` (defaults to `gpt-4.1`): used to repair a failed non-writing step from stored evidence and to record run outcomes. Without `OPENAI_API_KEY`, runs work but failed steps are not repaired.
 
 API authentication and execution origins are stored per project in PostgreSQL (`projects.api_key_hash`, `projects.allowed_origins`, `projects.allow_private_origins`) rather than global API environment variables. The `web` service proxies `/v1/` on the same origin through Nginx (`infrastructure/deploy/nginx.conf`).
 
