@@ -109,3 +109,35 @@ def test_retrieval_fuses_vector_scores_with_graph_evidence():
     assert result["evidence"][0]["key"] == "a"
     assert result["evidence"][0]["score"] == pytest.approx(0.825)
     assert result["evidence"][0]["vector_score"] == pytest.approx(0.8)
+
+
+def test_capability_rows_and_graph_persist_and_return_kind_and_side_effect():
+    _, rows = capability_rows(workflow(), "demo")
+    by_id = {row["action_id"]: row for row in rows}
+    assert by_id["fill_name"]["kind"] == "fill"
+    assert by_id["fill_name"]["side_effect"] is False
+    assert by_id["save"]["kind"] == "click"
+    assert by_id["save"]["side_effect"] is True
+
+    calls = []
+
+    class Graph(Neo4jKnowledge):
+        def __init__(self):
+            pass
+
+        def query(self, statement, **parameters):
+            calls.append((statement, parameters))
+            return []
+
+    graph = Graph()
+    graph.learn("demo", workflow())
+    learn_statement, learn_params = calls[0]
+    assert "cap.side_effect=row.side_effect" in learn_statement
+    assert learn_params["rows"][1]["side_effect"] is False
+    assert learn_params["rows"][2]["side_effect"] is True
+
+    graph.evidence("demo", ["seed"])
+    ev_statement, _ = calls[1]
+    assert "cap.kind AS kind" in ev_statement
+    assert "cap.side_effect AS side_effect" in ev_statement
+    assert "coalesce" not in ev_statement.lower()

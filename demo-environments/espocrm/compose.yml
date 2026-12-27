@@ -1,0 +1,49 @@
+name: workflowcapture-espocrm
+services:
+  db:
+    image: mariadb:11.4.10
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_DATABASE: espocrm
+      MARIADB_USER: espocrm
+      MARIADB_PASSWORD: ${ESPO_DB_PASSWORD:?Set ESPO_DB_PASSWORD in a private env file}
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 35
+    networks:
+      - espocrm
+  app:
+    image: espocrm/espocrm:9.2.4
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ESPO_PORT:-18682}:80"
+    environment:
+      ESPOCRM_DATABASE_HOST: db
+      ESPOCRM_DATABASE_NAME: espocrm
+      ESPOCRM_DATABASE_USER: espocrm
+      ESPOCRM_DATABASE_PASSWORD: ${ESPO_DB_PASSWORD:?Set ESPO_DB_PASSWORD in a private env file}
+      ESPOCRM_ADMIN_USERNAME: ${ESPO_ADMIN_LOGIN:-admin}
+      ESPOCRM_ADMIN_PASSWORD: ${ESPO_ADMIN_PASSWORD:?Set ESPO_ADMIN_PASSWORD in a private env file}
+      ESPOCRM_SITE_URL: http://127.0.0.1:${ESPO_PORT:-18682}
+    volumes:
+      - data:/var/www/html/data
+      - custom:/var/www/html/custom
+      - client-custom:/var/www/html/client/custom
+    networks:
+      - espocrm
+volumes:
+  db:
+  data:
+  custom:
+  client-custom:
+networks:
+  espocrm:
+    ipam:
+      config:
+        - subnet: 10.253.252.0/28
