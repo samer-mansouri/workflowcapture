@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { compareSteps, sameDefinition, summarizeChanges } from '../lib/diff'
 import { confirmingConditions, orderedParameters, targetSites } from '../lib/describe'
 import { formatDuration, humanize } from '../lib/format'
-import { browserPattern, checkInputs } from '../lib/inputs'
+import { blankInputs, browserPattern, checkInputs, runParameters } from '../lib/inputs'
 import { matchPath } from '../lib/router'
 import { isSensitiveName } from '../lib/sensitive'
 import type { Definition } from '../lib/types'
@@ -43,6 +43,32 @@ describe('checking inputs', () => {
   })
 })
 
+describe('leaving optional inputs blank', () => {
+  const using = (parameter: object, action: object = {}): Definition => ({
+    ...definition,
+    parameters: { note: { type: 'string', required: false, ...parameter } },
+    actions: [{ id: 'fill', kind: 'fill', value: '${note}', selectors: [{ kind: 'css', value: '#n' }], ...action }],
+    postconditions: [],
+  })
+  const blank = (item: Definition) => checkInputs(runParameters(item), { note: '' }, blankInputs(item))
+
+  it('sends empty text to a step that uses the value, so the run does not stop there', () => {
+    expect(blank(using({}))).toEqual({ inputs: { note: '' }, errors: {} })
+    expect(blank(using({ default: 'x' }))).toEqual({ inputs: {}, errors: {} })
+    expect(blank(using({}, { value: 'fixed' }))).toEqual({ inputs: {}, errors: {} })
+  })
+
+  it('asks for a value when the step cannot be given an empty one', () => {
+    expect(blank(using({ type: 'integer' })).errors.note).toBeTruthy()
+    expect(blank(using({ min_length: 3 })).errors.note).toBeTruthy()
+  })
+
+  it('does not insist when the step may be skipped', () => {
+    const condition = { kind: 'variable_equals', variable: 'note', value: 1 }
+    expect(blank(using({ type: 'integer' }, { condition }))).toEqual({ inputs: {}, errors: {} })
+  })
+})
+
 describe('describing a workflow', () => {
   it('orders inputs by use and reports sites', () => {
     expect(orderedParameters(definition).map(([name]) => name)).toEqual(['a', 'b'])
@@ -58,7 +84,7 @@ describe('describing a workflow', () => {
 
   it('writes identifiers and durations for people', () => {
     expect(humanize('vat_number')).toBe('VAT number')
-    expect([16, 999, 5000, 5250, 32_100, 90_000].map(formatDuration)).toEqual(['16 ms', '999 ms', '5 s', '5.3 s', '32 s', '1 min 30 s'])
+    expect([16, 999, 5000, 5250, 32_100, 90_000, 300_000].map(formatDuration)).toEqual(['16 ms', '999 ms', '5 s', '5.3 s', '32 s', '1 min 30 s', '5 min'])
   })
 })
 

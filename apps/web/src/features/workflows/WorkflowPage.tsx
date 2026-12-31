@@ -4,11 +4,10 @@ import {
   describeCondition,
   isWrite,
   needsApproval,
-  orderedParameters,
   targetSites,
 } from '../../lib/describe'
 import { formatDate, formatDateTime, humanize, plural } from '../../lib/format'
-import { describeRules } from '../../lib/inputs'
+import { describeRules, runParameters } from '../../lib/inputs'
 import { navigate, paths, type WorkflowTab } from '../../lib/router'
 import { isSensitiveName } from '../../lib/sensitive'
 import { useResource, useSession } from '../../lib/session'
@@ -195,7 +194,7 @@ function StepsTab({ workflow }: { workflow: Workflow }) {
 
 /** What a run needs and what it can prove, derived from the saved definition. */
 function Readiness({ definition }: { definition: Definition }) {
-  const parameters = orderedParameters(definition)
+  const parameters = runParameters(definition)
   const required = parameters.filter(([, item]) => item.required && (item.default === null || item.default === undefined))
   const writes = definition.actions.some((action) => action.side_effect)
   const evidence = confirmingConditions(definition)
@@ -252,7 +251,7 @@ function Readiness({ definition }: { definition: Definition }) {
 }
 
 function InputSummary({ definition }: { definition: Definition }) {
-  const parameters = orderedParameters(definition)
+  const parameters = runParameters(definition)
   if (parameters.length === 0) return null
   return (
     <Section title={plural(parameters.length, 'input')}>

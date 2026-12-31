@@ -40,7 +40,8 @@ export function formatDuration(milliseconds: number | null | undefined): string 
   if (seconds < 10) return `${seconds.toFixed(1).replace('.0', '')} s`
   if (seconds < 60) return `${Math.round(seconds)} s`
   const whole = Math.round(seconds)
-  return `${Math.floor(whole / 60)} min ${whole % 60} s`
+  const rest = whole % 60
+  return `${Math.floor(whole / 60)} min${rest ? ` ${rest} s` : ''}`
 }
 
 export function millisecondsBetween(start?: string | null, end?: string | null): number | null {

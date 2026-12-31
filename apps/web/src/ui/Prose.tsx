@@ -34,7 +34,7 @@ export function ValueList({
             {item.hidden ? (
               <span className="muted">Hidden</span>
             ) : item.value === null || item.value === undefined || item.value === '' ? (
-              <span className="muted">Not set</span>
+              <span className="muted">{item.value === '' ? 'Left blank' : 'Not set'}</span>
             ) : (
               <span className="value">{typeof item.value === 'object' ? JSON.stringify(item.value) : String(item.value)}</span>
             )}

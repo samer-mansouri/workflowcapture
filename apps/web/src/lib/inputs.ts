@@ -1,4 +1,5 @@
-import type { Parameter, Scalar } from './types'
+import { orderedParameters, references } from './describe'
+import type { Definition, Parameter, Scalar } from './types'
 
 /** Form fields keep the text as typed; it is converted once, when the values are checked. */
 export type FieldValues = Record<string, string>
@@ -71,7 +72,57 @@ function checkValue(text: string, parameter: Parameter): { value: Scalar } | { e
   }
 }
 
-export function checkInputs(parameters: Array<[string, Parameter]>, values: FieldValues): InputCheck {
+/** Whether an input may be sent as empty text, which leaves the field on the page blank. */
+function acceptsEmptyText(parameter: Parameter): boolean {
+  return (
+    parameter.type === 'string' &&
+    !parameter.min_length &&
+    !parameter.choices?.length &&
+    (!parameter.pattern || browserPattern(parameter.pattern)?.test('') === true)
+  )
+}
+
+function namesIn(definition: Definition, always: boolean): Set<string> {
+  const branches = definition.actions.some((action) => action.kind === 'branch')
+  const actions = always ? definition.actions.filter((action) => !branches && !action.condition) : definition.actions
+  return new Set(references(JSON.stringify([actions, always ? [] : [definition.preconditions, definition.postconditions]])))
+}
+
+/**
+ * The inputs of a run, in the order they are used. A step cannot use a value it was not given, so an
+ * optional input that every run uses is shown as required when leaving it empty is not possible.
+ */
+export function runParameters(definition: Definition): Array<[string, Parameter]> {
+  const used = namesIn(definition, true)
+  return orderedParameters(definition).map(([name, parameter]) => {
+    const hasDefault = parameter.default !== undefined && parameter.default !== null
+    const needed = used.has(name) && !hasDefault && !acceptsEmptyText(parameter)
+    return [name, needed ? { ...parameter, required: true } : parameter]
+  })
+}
+
+/** Optional text inputs that a step uses. Left blank, they are sent as empty text instead of being left out. */
+export function blankInputs(definition: Definition): Set<string> {
+  const used = namesIn(definition, false)
+  const tested = new Set(
+    [
+      ...definition.actions.flatMap((action) => [action.condition, action.postcondition]),
+      ...(definition.preconditions || []),
+      ...(definition.postconditions || []),
+    ].map((condition) => condition?.variable),
+  )
+  return new Set(
+    orderedParameters(definition)
+      .filter(([name, parameter]) => used.has(name) && !tested.has(name) && acceptsEmptyText(parameter))
+      .map(([name]) => name),
+  )
+}
+
+export function checkInputs(
+  parameters: Array<[string, Parameter]>,
+  values: FieldValues,
+  sendBlank: Set<string> = new Set(),
+): InputCheck {
   const inputs: Record<string, Scalar> = {}
   const errors: Record<string, string> = {}
   for (const [name, parameter] of parameters) {
@@ -80,6 +131,8 @@ export function checkInputs(parameters: Array<[string, Parameter]>, values: Fiel
       const hasDefault = parameter.default !== undefined && parameter.default !== null
       if (parameter.required && !hasDefault) {
         errors[name] = parameter.type === 'boolean' || parameter.choices?.length ? 'Choose a value.' : 'Enter a value.'
+      } else if (!hasDefault && sendBlank.has(name)) {
+        inputs[name] = ''
       }
       continue
     }

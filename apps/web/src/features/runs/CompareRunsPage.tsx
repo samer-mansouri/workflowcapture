@@ -157,8 +157,10 @@ function valueRows(left: Side, right: Side): Row[] {
       <span className="muted">Not used</span>
     ) : item.hidden ? (
       <span className="muted">Hidden</span>
+    ) : item.value === '' ? (
+      <span className="muted">Left blank</span>
     ) : (
-      <span className="value">{String(item.value ?? '')}</span>
+      <span className="value">{String(item.value)}</span>
     )
   return Array.from(new Set([...a.keys(), ...b.keys()])).map((name) => {
     const one = a.get(name)

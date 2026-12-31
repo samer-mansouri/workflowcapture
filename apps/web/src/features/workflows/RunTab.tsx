@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { apiJson, errorInfo, type ErrorInfo } from '../../lib/api'
 import {
   confirmingConditions,
@@ -9,11 +10,11 @@ import {
   targetSites,
 } from '../../lib/describe'
 import { humanize, plural } from '../../lib/format'
-import { checkInputs, describeRules, initialValue, type FieldValues } from '../../lib/inputs'
+import { blankInputs, checkInputs, describeRules, initialValue, runParameters, type FieldValues } from '../../lib/inputs'
 import { navigate, paths } from '../../lib/router'
 import { visibleInputs } from '../../lib/runs'
 import { isSensitiveName } from '../../lib/sensitive'
-import { useNotify, useResource, useSession } from '../../lib/session'
+import { useResource, useSession } from '../../lib/session'
 import type { Execution, Parameter, Scalar, Workflow } from '../../lib/types'
 import { Button, LinkButton } from '../../ui/Button'
 import { Loading, Message, RequestError } from '../../ui/Feedback'
@@ -59,9 +60,8 @@ function startingValues(workflow: Workflow, source: Execution | null): FieldValu
 
 function RunForm({ workflow, source }: { workflow: Workflow; source: Execution | null }) {
   const { credentials } = useSession()
-  const notify = useNotify()
   const { definition } = workflow
-  const parameters = orderedParameters(definition)
+  const parameters = runParameters(definition)
   const approval = needsApproval(definition)
 
   const [values, setValues] = useState(() => startingValues(workflow, source))
@@ -71,13 +71,11 @@ function RunForm({ workflow, source }: { workflow: Workflow; source: Execution |
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<ErrorInfo | null>(null)
   const form = useRef<HTMLFormElement>(null)
-  const started = useRef(false)
+  const shownStage = useRef(reviewed)
 
   useEffect(() => {
-    if (!started.current) {
-      started.current = true
-      return
-    }
+    if (shownStage.current === reviewed) return
+    shownStage.current = reviewed
     // Move to the start of the new stage for keyboard and screen reader users.
     window.scrollTo(0, 0)
     document.getElementById(reviewed ? 'review-title' : 'values-title')?.focus({ preventScroll: true })
@@ -94,16 +92,18 @@ function RunForm({ workflow, source }: { workflow: Workflow; source: Execution |
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    const check = checkInputs(parameters, values)
+    const check = checkInputs(parameters, values, blankInputs(definition))
     const limit = Number(seconds)
     const found = { ...check.errors }
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_SECONDS) {
       found.__seconds = `Enter a whole number from 1 to ${MAX_SECONDS}.`
     }
-    setErrors(found)
-    setFailure(null)
+    flushSync(() => {
+      setErrors(found)
+      setFailure(null)
+    })
     if (Object.keys(found).length > 0) {
-      requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+      form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
       return
     }
     if (approval) setReviewed(check.inputs)
@@ -119,7 +119,6 @@ function RunForm({ workflow, source }: { workflow: Workflow; source: Execution |
         credentials,
         { method: 'POST', body: JSON.stringify({ inputs, approved, timeout_seconds: Number(seconds) }) },
       )
-      notify(approved ? 'Approved. The run is queued.' : 'The run is queued.')
       navigate(paths.run(run.id))
     } catch (cause) {
       const info = errorInfo(cause)

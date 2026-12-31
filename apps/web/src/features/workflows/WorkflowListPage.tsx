@@ -60,7 +60,7 @@ export function WorkflowListPage() {
       {workflows.data && workflows.error && (
         <StaleNotice message={`Could not refresh the list. ${workflows.error.message}`} onRetry={() => void workflows.reload()} />
       )}
-      {runs.error && (
+      {workflows.data && runs.error && (
         <StaleNotice message={`Run history is missing. ${runs.error.message}`} onRetry={() => void runs.reload()} />
       )}
       {workflows.loading ? (
