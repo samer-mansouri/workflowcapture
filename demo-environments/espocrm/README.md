@@ -6,7 +6,7 @@ Create a private env file and start the stack:
 
 ```sh
 umask 077
-demo_env="$HOME/.local/share/workflowcapture-private/espocrm.env"
+demo_env="$HOME/.config/workflowcapture/espocrm.env"
 mkdir -p "$(dirname "$demo_env")"
 if [ ! -e "$demo_env" ]; then
   {
