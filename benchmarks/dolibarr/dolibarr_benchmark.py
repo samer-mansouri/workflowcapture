@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 from playwright.async_api import async_playwright
 
-from workflowcapture.compiler import PiProvider, compile_recording
+from workflowcapture.compiler import OpenAICompatibleProvider, compile_recording
 from workflowcapture.executor import execute
 from workflowcapture.recorder import Recorder
 from workflowcapture.schema import Workflow
@@ -195,30 +195,14 @@ async def replay(args: argparse.Namespace) -> dict[str, Any]:
     return {"recorded_events": len(recording["events"]), "replayed_actions": replayed}
 
 
-class SchemaGuidedPi(PiProvider):
-    async def complete(self, prompt: str) -> Any:
-        schema = json.dumps(Workflow.model_json_schema(), separators=(",", ":"))
-        guidance = (
-            "\nAuthoritative JSON Schema:\n" + schema
-            + "\nUse exact dynamic role/text selectors for the business record. "
-              "Infer required string parameters for demonstrated fills. "
-              'Use evidence arrays, for example "evidence": ["event 7"]. '
-              "Treat navigation_source ui as an effect of the preceding action. "
-              "Never navigate to or assert exact equality with observed record-specific URLs. "
-              "A final visible text condition can check the parameterized contact email after saving. "
-              "Every decision needs a nonempty explanation."
-        )
-        return await super().complete(prompt + guidance)
-
-
 async def compile_workflow(args: argparse.Namespace) -> dict[str, Any]:
     recording = json.loads(args.recording.read_text(encoding="utf-8"))
     started = time.monotonic()
-    provider = SchemaGuidedPi(model=args.model, timeout=args.model_timeout)
+    provider = OpenAICompatibleProvider(model=args.model, timeout=args.model_timeout)
     result = await compile_recording(recording, provider)
     data = {"workflow": result.workflow.model_dump(mode="json", exclude_none=True),
             "decisions": result.decisions, "warnings": result.warnings, "usage": result.usage,
-            "usage_records": getattr(provider, "usage_records", []),
+            "usage_records": provider.usage_records,
             "duration_seconds": round(time.monotonic() - started, 3)}
     args.output.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return {"workflow": str(args.output), "actions": len(result.workflow.actions), "usage": result.usage}
@@ -309,7 +293,7 @@ def parser() -> argparse.ArgumentParser:
     compile_parser = commands.add_parser("compile", parents=[common])
     compile_parser.add_argument("--recording", type=Path, required=True)
     compile_parser.add_argument("--output", type=Path, required=True)
-    compile_parser.add_argument("--model", default="mirai/gpt-5.6-luna")
+    compile_parser.add_argument("--model", default="gpt-4.1")
     compile_parser.add_argument("--model-timeout", type=float, default=90)
     compile_parser.set_defaults(handler=compile_workflow)
     verify_parser = commands.add_parser("verify", parents=[common])

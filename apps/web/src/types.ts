@@ -91,7 +91,7 @@ export type Workflow = {
 }
 
 export type RawRecordingEvent = {
-  kind: 'navigate' | 'click' | 'fill' | 'select'
+  kind: 'navigate' | 'click' | 'fill' | 'select' | 'observe'
   url: string
   timestamp: number
   selectors?: Selector[]

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,7 +11,7 @@ import pytest
 from playwright.async_api import async_playwright
 from pydantic import ValidationError
 
-from workflowcapture.compiler import PiProvider, compile_recording
+from workflowcapture.compiler import compile_recording
 from workflowcapture.recorder import Recorder
 from workflowcapture.schema import SENSITIVE_KEY_RE, Action, Parameter, Selector, Workflow
 
@@ -529,25 +528,6 @@ def test_sec_013_re2_linear_time_patterns_and_rejection():
         for invalid in invalid_samples:
             with pytest.raises(ValueError):
                 param.validate_value(invalid, "v")
-
-
-def test_sec_014_pi_provider_handles_large_prompts_via_stdin(tmp_path: Path):
-    with pytest.raises(ValueError, match="no final assistant message"):
-        asyncio.run(PiProvider(executable="/bin/true").complete("A" * 200_000))
-
-    mock_pi = tmp_path / "mock_pi.py"
-    mock_pi.write_text(
-        f"#!{sys.executable}\n"
-        "import json, sys\n"
-        "prompt = sys.stdin.read()\n"
-        "assert len(sys.argv) < 20 and all(len(a) < 1000 for a in sys.argv), sys.argv\n"
-        "event = {'type': 'message_end', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': json.dumps({'stdin_len': len(prompt)})}]}}\n"
-        "print(json.dumps(event))\n",
-        encoding="utf-8",
-    )
-    mock_pi.chmod(0o755)
-    result = asyncio.run(PiProvider(executable=str(mock_pi)).complete("A" * 200_000))
-    assert result["stdin_len"] == 200_000
 
 
 def test_stored_benchmark_workflows_load_cleanly():
