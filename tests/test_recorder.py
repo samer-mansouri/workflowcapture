@@ -196,6 +196,7 @@ class _InlineEditorFixture(BaseHTTPRequestHandler):
                   <input id="already-input">
                   <label for="secret-field">Password</label>
                   <input id="secret-field">
+                  <span id="vault-label">Vault password</span><input id="vault" aria-labelledby="vault-label">
                   <div id="ce-box" contenteditable="true">Editable</div>
                   <button id="save-btn" type="button">Save</button>
                   <button id="nav-btn" type="button">Go Next</button>
@@ -217,7 +218,7 @@ class _InlineEditorFixture(BaseHTTPRequestHandler):
                     const secretVal = document.getElementById('secret-field').value.trim();
                     const err = document.getElementById('form-error');
                     if (name === 'INVALID') {
-                      err.textContent = 'Name is invalid';
+                      err.innerHTML = 'Refused: <b>INVALID</b>';
                       err.style.display = 'block';
                       return;
                     }
@@ -276,6 +277,7 @@ def test_observe_events_for_inline_save_rejected_save_already_visible_and_sensit
                 await p2.locator("#already-input").fill("Already Shown")
                 await p2.locator("#short-code").fill("AB")
                 await p2.locator("#secret-field").fill("SecretVal99")
+                await p2.locator("#vault").fill("SecretVal99")
                 await p2.locator("#contact-email").fill("ops@alder.test")
                 await p2.locator("#save-btn").click()
                 await p2.wait_for_timeout(120)

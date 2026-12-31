@@ -1049,18 +1049,27 @@ def _derive_observe_postconditions(
     write_idx: int,
     param_literals: Mapping[str, set[str]],
 ) -> bool:
-    """Derive text_equals postconditions from post-write observe events matching parameterized inputs."""
+    """Derive text_equals postconditions from saved values that appeared after the final write.
+
+    Only values entered on the page being saved count: a search term or user name from an
+    earlier page would also be displayed when the save is refused.
+    """
+    page_url = events[write_idx - 1].get("url")
+    entered: set[str] = set()
+    for ev in reversed(events[:write_idx]):
+        if not isinstance(ev, Mapping) or ev.get("url") != page_url or ev.get("kind") == "navigate":
+            break
+        if ev.get("kind") == "fill" and isinstance(ev.get("value"), str):
+            entered.add(" ".join(ev["value"].split()))
     derived = False
     for ev in events[write_idx:]:
         if not isinstance(ev, Mapping):
             continue
         kind = ev.get("kind")
-        if kind in INTERACTIVE_ACTION_KINDS:
+        if kind != "observe" or ev.get("url") != page_url:
             break
-        if kind != "observe":
-            continue
         obs_val = ev.get("value")
-        if not isinstance(obs_val, str) or not obs_val or obs_val == "[REDACTED]":
+        if not isinstance(obs_val, str) or obs_val not in entered:
             continue
         css_selectors = [
             Selector.model_validate(sel)
@@ -1069,13 +1078,16 @@ def _derive_observe_postconditions(
         ]
         if not css_selectors:
             continue
-        param_name = next((name for name, lits in param_literals.items() if obs_val in lits), None)
-        if param_name is None:
+        matching = [
+            name for name, literals in param_literals.items()
+            if obs_val in {" ".join(literal.split()) for literal in literals}
+        ]
+        if len(matching) != 1:
             continue
         cond = Condition(
             kind="text_equals",
             selectors=[css_selectors[0]],
-            value=f"${{{param_name}}}",
+            value=f"${{{matching[0]}}}",
         )
         if cond not in workflow.postconditions:
             workflow.postconditions.append(cond)

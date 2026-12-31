@@ -39,10 +39,12 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _create_project(store: Any, args: argparse.Namespace) -> None:
+    if not args.project_id.strip():
+        raise ValueError("project id must not be blank")
     if store._execute("SELECT 1 FROM projects WHERE id=?", (args.project_id,)).fetchone():
         raise ValueError(f"project already exists: {args.project_id}")
     supplied = os.getenv("WORKFLOWCAPTURE_PROJECT_KEY")
-    key = supplied or secrets.token_urlsafe(32)
+    key = secrets.token_urlsafe(32) if supplied is None else supplied
     store.add_project(
         args.project_id,
         args.name or args.project_id,
@@ -51,7 +53,7 @@ def _create_project(store: Any, args: argparse.Namespace) -> None:
         allow_private_origins=args.allow_private_origins,
     )
     print(f"created project {args.project_id}")
-    if not supplied:
+    if supplied is None:
         print(f"API key (shown once): {key}")
 
 

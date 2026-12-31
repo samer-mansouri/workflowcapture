@@ -197,7 +197,7 @@ class Recorder:
             kind, value = item.get("kind"), item.get("value")
             if kind not in {"role", "label", "text", "css"} or not isinstance(value, str) or not value:
                 continue
-            if _SENSITIVE.search(value) or len(value) > 500:
+            if _SENSITIVE.search(value) or SENSITIVE_VALUE_RE.search(value) or len(value) > 500:
                 continue
             result = {"kind": kind, "value": value}
             if kind == "role":
@@ -218,7 +218,8 @@ _INIT_SCRIPT = r"""
   const cssEscape = (window.CSS && CSS.escape) || (value => String(value).replace(/[^a-zA-Z0-9_-]/g, '\\$&'));
   const attrEscape = value => String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const collapse = value => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
-  const clean = value => typeof value === 'string' && value.length && value.length <= 500 && !sensitive.test(value) ? value : null;
+  const clean = value => typeof value === 'string' && value.length && value.length <= 500 && !sensitive.test(value) && !sensitiveValue.test(value)
+    ? value : null;
   // Frameworks regenerate these identifiers on every render, so they cannot be replayed.
   const generatedValue = /^(?:view|ember|react-|radix-|mui-|headlessui-|ui-id-)[\w:-]*\d+$/i;
   const stable = value => clean(value) && !generatedValue.test(value) ? value : null;
@@ -434,9 +435,12 @@ _INIT_SCRIPT = r"""
     const name = element.getAttribute('name') || '';
     const descriptors = [name, element.id, element.getAttribute('aria-label'),
                          element.getAttribute('placeholder'), element.getAttribute('autocomplete'),
+                         ...(element.getAttribute('aria-labelledby') || '').split(/\s+/)
+                           .map(id => id && document.getElementById(id)?.textContent),
                          ...Array.from(element.labels || [], label => label.textContent)].join(' ');
     if (['password', 'hidden', 'file', 'checkbox', 'radio'].includes(type) ||
-        element.closest('[hidden]') || sensitive.test(descriptors)) return [];
+        element.closest('[hidden]') || sensitive.test(descriptors) ||
+        /^cc-(?:type|name)$/i.test(element.getAttribute('autocomplete') || '')) return [];
     const labelled = element.getAttribute('aria-label');
     const label = labelled || (element.id && document.querySelector(`label[for="${CSS.escape(element.id)}"]`)?.textContent);
     if (label) add('label', collapse(label));
@@ -458,7 +462,10 @@ _INIT_SCRIPT = r"""
     'script', 'style', 'template', 'option', 'input', 'textarea', 'select', 'noscript',
   ]);
   const FORM_CONTROL_SELECTOR = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+  // An error message may repeat the refused value.
+  const ALERT_SELECTOR = '[role="alert"], [role="alertdialog"], [aria-live="assertive"], .alert, .alert-danger, .alert-error';
   const trackedFills = new Map();
+  let trackedUrl = location.href;
   let activeObserver = null;
 
   const stopObserver = () => {
@@ -495,7 +502,7 @@ _INIT_SCRIPT = r"""
       if (!(el instanceof Element)) return subtreeMatched;
       const tag = el.localName;
       if (!tag || SKIP_OBSERVE_TAGS.has(tag) || el.isContentEditable) return subtreeMatched;
-      if (isHidden(el)) return subtreeMatched;
+      if (isHidden(el) || el.matches(ALERT_SELECTOR)) return subtreeMatched;
       if ((el.textContent || '').length < minLen) return subtreeMatched;
       for (const child of Array.from(el.children || [])) {
         const childMatched = visit(child);
@@ -524,11 +531,11 @@ _INIT_SCRIPT = r"""
 
   // Attributes often repeat the displayed value; such a selector would only match this one record.
   const reusableCss = (element, value) => {
-    const literal = attrEscape(value).toLowerCase();
+    const literals = [attrEscape(value), cssEscape(value)].map(text => text.toLowerCase());
     for (let el = element; el && el !== document.body && collapse(el.innerText) === value; el = el.parentElement) {
       if (el.querySelector(FORM_CONTROL_SELECTOR)) return null;
       const selector = css(el);
-      if (selector && !selector.toLowerCase().includes(literal)) return selector;
+      if (selector && !literals.some(text => selector.toLowerCase().includes(text))) return selector;
     }
     return null;
   };
@@ -606,12 +613,16 @@ _INIT_SCRIPT = r"""
 
   const send = (kind, element, value) => {
     if (!element || !window.__workflowcapture_record) return;
+    stopObserver();
+    if (trackedUrl !== location.href) {
+      trackedFills.clear();
+      trackedUrl = location.href;
+    }
     const sels = selectors(element);
     if (!sels.length) {
       if (kind === 'fill') trackedFills.delete(element);
       return;
     }
-    stopObserver();
     const data = {kind, selectors: sels};
     if (kind !== 'click') {
       const rawValue = value ?? (element.value || '');

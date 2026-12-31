@@ -758,3 +758,66 @@ def test_inline_save_end_to_end_observe_compile_and_execute(monkeypatch):
     finally:
         server.shutdown()
         thread.join()
+
+
+@pytest.mark.parametrize("proof", ["skipped_final_write", "variable", "hidden_text"])
+def test_weak_evidence_does_not_confirm_a_write(monkeypatch, proof):
+    import workflowcapture.executor as executor_mod
+
+    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 300)
+    save = {"id": "save", "kind": "click", "selectors": [{"kind": "css", "value": "#save"}], "side_effect": True}
+    extra: list[dict] = []
+    postconditions: list[dict] = []
+    if proof == "skipped_final_write":
+        extra = [{**save, "id": "finish", "condition": {
+            "kind": "visible", "selectors": [{"kind": "css", "value": "#never"}],
+        }}]
+    elif proof == "variable":
+        extra = [
+            {"id": "note", "kind": "assign", "output": "done", "value": "yes"},
+            {"id": "check", "kind": "assert", "condition": {"kind": "variable_equals", "variable": "done", "value": "yes"}},
+        ]
+    else:
+        postconditions = [{"kind": "text_equals", "selectors": [{"kind": "css", "value": "#hidden"}], "value": "Saved"}]
+    workflow = Workflow.model_validate({
+        "version": "1", "id": "w", "name": "w", "objective": "w", "risk": "write", "review_required": True,
+        "postconditions": postconditions,
+        "actions": [{"id": "open", "kind": "navigate", "url": "http://app.example.test/"}, save, *extra],
+    })
+    page_html = (
+        "<button id=save onclick=\"document.querySelector('#hidden').textContent='Saved'\">Save</button>"
+        "<p id=never style='display:none'>x</p><p id=hidden style='display:none'></p>"
+    )
+
+    async def run():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            with ThreadingHTTPServer(("127.0.0.1", 0), _static_page(page_html)) as server:
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+                base = f"http://127.0.0.1:{server.server_port}"
+                workflow.actions[0].url = f"{base}/"
+                result = await execute(
+                    workflow, {}, page, allowed_origins={base}, approved=True, allow_private_origins=True
+                )
+                server.shutdown()
+            await browser.close()
+            return result
+
+    result = asyncio.run(run())
+    assert {"action_id": "save", "kind": "click", "status": "succeeded"} in result.events
+    assert result.status == "uncertain", result
+
+
+def _static_page(html: str) -> type[BaseHTTPRequestHandler]:
+    class _Page(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(html.encode())
+
+        def log_message(self, *_args):
+            pass
+
+    return _Page
