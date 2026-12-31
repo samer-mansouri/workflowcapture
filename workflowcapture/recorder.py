@@ -219,6 +219,11 @@ _INIT_SCRIPT = r"""
   const attrEscape = value => String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const collapse = value => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
   const clean = value => typeof value === 'string' && value.length && value.length <= 500 && !sensitive.test(value) ? value : null;
+  // Frameworks regenerate these identifiers on every render, so they cannot be replayed.
+  const generatedValue = /^(?:view|ember|react-|radix-|mui-|headlessui-|ui-id-)[\w:-]*\d+$/i;
+  const stable = value => clean(value) && !generatedValue.test(value) ? value : null;
+  const stableData = attr => attr.name.startsWith('data-') && !attr.name.endsWith('-cid') && !sensitive.test(attr.name)
+    ? stable(attr.value) : null;
   const isUnique = sel => {
     if (!sel || typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false;
     try {
@@ -230,7 +235,7 @@ _INIT_SCRIPT = r"""
   const cleanAttrSelector = el => {
     const tag = el.localName;
     if (!tag) return null;
-    if (el.id && clean(el.id)) {
+    if (el.id && stable(el.id)) {
       const idSel = '#' + cssEscape(el.id);
       if (isUnique(idSel)) return idSel;
     }
@@ -240,8 +245,7 @@ _INIT_SCRIPT = r"""
       if (isUnique(nameSel)) return nameSel;
     }
     for (const attr of Array.from(el.attributes || [])) {
-      if (!attr.name.startsWith('data-') || sensitive.test(attr.name)) continue;
-      const val = clean(attr.value);
+      const val = stableData(attr);
       if (!val || val.length > 120) continue;
       const dataSel = `${tag}[${attr.name}="${attrEscape(val)}"]`;
       if (isUnique(dataSel)) return dataSel;
@@ -272,8 +276,7 @@ _INIT_SCRIPT = r"""
       } else {
         let addedData = false;
         for (const attr of Array.from(current.attributes || [])) {
-          if (!attr.name.startsWith('data-') || sensitive.test(attr.name)) continue;
-          const val = clean(attr.value);
+          const val = stableData(attr);
           if (val && val.length <= 120) {
             part += `[${attr.name}="${attrEscape(val)}"]`;
             addedData = true;
@@ -519,6 +522,17 @@ _INIT_SCRIPT = r"""
     return found;
   };
 
+  // Attributes often repeat the displayed value; such a selector would only match this one record.
+  const reusableCss = (element, value) => {
+    const literal = attrEscape(value).toLowerCase();
+    for (let el = element; el && el !== document.body && collapse(el.innerText) === value; el = el.parentElement) {
+      if (el.querySelector(FORM_CONTROL_SELECTOR)) return null;
+      const selector = css(el);
+      if (selector && !selector.toLowerCase().includes(literal)) return selector;
+    }
+    return null;
+  };
+
   const startObserver = () => {
     stopObserver();
     const candidates = [];
@@ -550,7 +564,7 @@ _INIT_SCRIPT = r"""
         if (emittedCount >= 5) break;
         const el = matches.get(val);
         if (!el) continue;
-        const cssSel = css(el);
+        const cssSel = reusableCss(el, val);
         if (!cssSel) continue;
         emitted.add(val);
         emittedCount += 1;

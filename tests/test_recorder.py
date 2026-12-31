@@ -203,7 +203,7 @@ class _InlineEditorFixture(BaseHTTPRequestHandler):
                 </div>
                 <div id="view-panel" style="display:none">
                   <div id="outer-wrap"><span id="view-name"></span></div>
-                  <span id="view-email"></span>
+                  <div data-view-cid="view397" data-name="email"><a id="mail-link"><span class="mail"></span></a></div>
                   <span id="view-short"></span>
                   <span id="view-secret"></span>
                   <div id="wrapped-with-input"><input type="hidden" value="x"><span id="nested-ok"></span></div>
@@ -225,7 +225,11 @@ class _InlineEditorFixture(BaseHTTPRequestHandler):
                     setTimeout(() => {
                       document.getElementById('editor-form').style.display = 'none';
                       document.getElementById('view-name').textContent = name;
-                      document.getElementById('view-email').textContent = email;
+                      const link = document.getElementById('mail-link');
+                      link.removeAttribute('id');
+                      link.setAttribute('data-address', email);
+                      link.firstChild.setAttribute('data-address', email);
+                      link.firstChild.textContent = email;
                       document.getElementById('view-short').textContent = shortVal;
                       document.getElementById('view-secret').textContent = secretVal;
                       document.getElementById('view-panel').style.display = 'block';
@@ -306,7 +310,8 @@ def test_observe_events_for_inline_save_rejected_save_already_visible_and_sensit
     observes = [e for e in valid_rec["events"] if e["kind"] == "observe"]
     assert [(e["value"], e["selectors"]) for e in observes] == [
         ("Alder Labs", [{"kind": "css", "value": "#view-name"}]),
-        ("ops@alder.test", [{"kind": "css", "value": "#view-email"}]),
+        # Neither the saved value nor a generated view id may end up in the selector.
+        ("ops@alder.test", [{"kind": "css", "value": 'div[data-name="email"]'}]),
     ]
     assert all(e["url"] == f"{origin}/" for e in observes)
     assert "SecretVal99" not in repr(valid_rec)
