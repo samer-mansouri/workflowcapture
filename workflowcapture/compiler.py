@@ -6,7 +6,6 @@ import asyncio
 import json
 import os
 import re
-import tempfile
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Protocol
 from urllib.error import HTTPError, URLError
@@ -134,94 +133,6 @@ class OpenAICompatibleProvider:
             return payload
         except (KeyError, IndexError, TypeError) as exc:
             raise ValueError("provider response has no assistant content") from exc
-
-
-class PiProvider:
-    """Run Pi as a bounded, tool-less semantic JSON subprocess."""
-
-    def __init__(
-        self,
-        *,
-        executable: str = "pi",
-        model: str = "mirai/gpt-5.6-luna",
-        timeout: float = 90.0,
-    ) -> None:
-        self.executable = executable
-        self.model = model
-        self.timeout = timeout
-        self.usage_records: list[dict[str, Any]] = []
-
-    async def complete(self, prompt: str) -> Any:
-        args = [
-            self.executable, "--model", self.model, "--mode", "json", "--print",
-            "--no-tools", "--no-extensions", "--no-mcp", "--no-skills",
-            "--no-prompt-templates", "--no-context-files", "--no-themes",
-            "--no-session",
-        ]
-        try:
-            with tempfile.TemporaryFile() as stdin_file:
-                stdin_file.write(prompt.encode("utf-8"))
-                stdin_file.flush()
-                stdin_file.seek(0)
-                process = await asyncio.create_subprocess_exec(
-                    *args,
-                    stdin=stdin_file,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                )
-                stdout, stderr = await asyncio.wait_for(process.communicate(), self.timeout)
-        except asyncio.TimeoutError as exc:
-            process.kill()
-            await process.communicate()
-            raise TimeoutError("Pi compiler call exceeded its wall-clock bound") from exc
-        if process.returncode != 0:
-            detail = stderr.decode("utf-8", "replace")[-1000:]
-            raise RuntimeError(f"Pi compiler exited with {process.returncode}: {detail}")
-        result = _pi_final_assistant(stdout.decode("utf-8", "replace"))
-        if isinstance(result, Mapping) and isinstance(result.get("_usage"), Mapping):
-            self.usage_records.append(dict(result["_usage"]))
-        return result
-
-
-def _pi_final_assistant(output: str) -> dict[str, Any] | str:
-    """Use only final assistant message events; ignore tool and intermediate events."""
-    messages: list[tuple[Any, Any]] = []
-    for line in output.splitlines():
-        try:
-            event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(event, Mapping):
-            continue
-        message = event.get("message")
-        event_type = str(event.get("type", ""))
-        role = message.get("role") if isinstance(message, Mapping) else event.get("role")
-        if role == "assistant" and event_type == "message_end" and isinstance(message, Mapping):
-            text = _content_text(message.get("content"))
-            if text:
-                messages.append((text, message.get("usage")))
-    if not messages:
-        raise ValueError("Pi output contains no final assistant message")
-    text, usage = messages[-1]
-    try:
-        value = json.loads(_strip_json_fence(text))
-    except json.JSONDecodeError:
-        value = text
-    if isinstance(value, dict) and usage is not None:
-        value = dict(value)
-        value["_usage"] = usage
-    return value
-
-
-def _content_text(content: Any) -> str:
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        return "".join(
-            item.get("text", "") for item in content
-            if isinstance(item, Mapping) and isinstance(item.get("text"), str)
-        )
-    return ""
 
 
 def _strip_json_fence(text: str) -> str:
@@ -1275,4 +1186,4 @@ Rules:
 - Never wait for or assert visibility of a submit/save/create/add/delete button after clicking it when a navigation or page transition follows. Only emit workflow postconditions whose target element was observed on the final recorded page; otherwise leave postconditions as [].
 - For read workflows where the recording ends on a record page and no field read was recorded, emit outputs: [] and add a warning explaining no output was recorded; never invent read_text selectors or fabricate outputs."""
 
-__all__ = ["Compilation", "OpenAICompatibleProvider", "PiProvider", "compile_recording"]
+__all__ = ["Compilation", "OpenAICompatibleProvider", "compile_recording"]

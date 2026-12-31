@@ -58,7 +58,7 @@ def test_verification_report_distinguishes_state_change_and_expected_match():
 def test_cli_has_separate_reproducible_stages():
     args = parser().parse_args(["compile", "--env-file", "private.env", "--recording", "capture.json", "--output", "workflow.json"])
     assert args.command == "compile"
-    assert args.model == "mirai/gpt-5.6-luna"
+    assert args.model == "gpt-4.1"
 
 
 def _verify_argv(tmp_path, *flags, risk="write"):
