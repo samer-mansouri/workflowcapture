@@ -6,7 +6,7 @@ From the repo root, create a private env file once. Keep it for repeat runs agai
 
 ```sh
 umask 077
-demo_env="$HOME/.local/share/workflowcapture-private/dolibarr.env"
+demo_env="$HOME/.config/workflowcapture/dolibarr.env"
 mkdir -p "$(dirname "$demo_env")"
 if [ ! -e "$demo_env" ]; then
   {
