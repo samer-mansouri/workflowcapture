@@ -27,14 +27,18 @@ flowchart LR
 
 - **Record.** A Chromium extension or the Python recorder captures clicks, inputs and navigation with several selectors for each element. Passwords and other sensitive fields are never recorded.
 - **Compile.** An OpenAI model proposes steps and parameters. Deterministic code checks the proposal against the recording and rejects selectors or addresses that were never observed.
-- **Review.** The web application shows the steps, parameters and warnings. Every edit creates a new version, and writes need explicit approval.
+- **Review.** The web application shows the steps, inputs and warnings. Every edit creates a new version. Before a run that saves data, it shows the values, the site and how the save will be confirmed, and waits for approval.
 - **Run.** A background worker executes the workflow in Chromium, restricted to the origins allowed for the project. A write is never repeated automatically.
 - **Confirm.** After a save, the worker waits for evidence such as the new record's address or the saved value on the page. Without it, the run ends as `uncertain` instead of `succeeded`.
 - **Repair.** If a selector stops matching on a step that does not write, the worker can replace it with one recorded for the same step in an earlier version.
 
 The [architecture guide](docs/architecture.md) explains the components and the reasoning behind them.
 
-![Approving a run of the compiled Dolibarr workflow](docs/images/approve-run.png)
+![Reviewing the values, the site and the confirmation before approving a run](docs/images/approve-run.png)
+
+Each run is followed step by step, up to the check that confirms the save.
+
+![A finished run with every step done and the save confirmed](docs/images/run-confirmed.png)
 
 ## Results
 
@@ -90,7 +94,7 @@ python -m benchmarks.acceptance.run --env-file ~/.config/workflowcapture/dolibar
 
 The recording, the compiled workflow and the report are written to `artifacts/acceptance`.
 
-**5. Explore the result.** Open `http://127.0.0.1:18080` and connect with `demo-project` and its key. You can inspect the workflow, compare its versions, run it with your own values, and follow each run step by step.
+**5. Explore the result.** Open `http://127.0.0.1:18080` and connect with `demo-project` and its key. Open the workflow to read its steps, then select **Run**, enter your own values, review them and approve. The run page follows each step. **Versions** compares saved versions, and **Runs** keeps every outcome. The [web application guide](docs/frontend.md) describes each page.
 
 | Service | Address |
 | --- | --- |
@@ -112,7 +116,7 @@ pytest -q
 (cd apps/browser-extension && npm ci && npm test)
 ```
 
-The extension needs Node.js 22. Tests use fixtures and need no API key. Tests for PostgreSQL run when `WORKFLOWCAPTURE_TEST_POSTGRES_URL` points to an empty database.
+The web application and the extension need Node.js 22. Tests use fixtures and need no API key. Tests for PostgreSQL run when `WORKFLOWCAPTURE_TEST_POSTGRES_URL` points to an empty database.
 
 | Directory | Contents |
 | --- | --- |
