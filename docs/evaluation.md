@@ -29,7 +29,7 @@ A sixth customer was created with a version whose selectors for one navigation s
 | Sign-in rejected, so an unexpected page | `uncertain` | no |
 | Save button missing | `uncertain` | no |
 
-A rejected sign-in ends as `uncertain` rather than `failed` because the click on the sign-in button counts as a possible write. That is conservative: nothing was changed.
+A rejected sign-in ends as `uncertain` when the compiler marked the sign-in click as a possible write, as it did here, and as `failed` when it did not. Both have been seen in repeated runs. The model makes that choice, and neither outcome can be mistaken for success.
 
 ## Eight workflows on two applications
 
