@@ -1,11 +1,11 @@
 {
   "version": "1",
-  "id": "758fd420-35f0-4197-9c0b-f5dbda2c31ee",
+  "id": "3a835b2c-1345-4aa8-a311-51dce9d934f4",
   "events": [
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18681/admin/index.php?mainmenu=home&leftmenu=setup&mesg=setupnotcomplete",
-      "timestamp": 1798398851.8845482,
+      "timestamp": 1798702917.6972778,
       "context": {
         "navigation_source": "existing_tab"
       }
@@ -13,7 +13,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
-      "timestamp": 1798398851.961839,
+      "timestamp": 1798702917.8058965,
       "context": {
         "navigation_source": "native"
       }
@@ -21,31 +21,31 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
-      "timestamp": 1798398852.2356064,
+      "timestamp": 1798702918.296738,
       "selectors": [
         {
           "kind": "css",
           "value": "#ref"
         }
       ],
-      "value": "CA-CA04-DEMO"
+      "value": "CA-CB06-DEMO"
     },
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
-      "timestamp": 1798398852.2458706,
+      "timestamp": 1798702918.3112512,
       "selectors": [
         {
           "kind": "css",
           "value": "#label"
         }
       ],
-      "value": "CrossApp Demo Sensor CA04"
+      "value": "CrossApp Demo Sensor CB06"
     },
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
-      "timestamp": 1798398852.2890995,
+      "timestamp": 1798702918.3738742,
       "selectors": [
         {
           "kind": "css",
@@ -57,7 +57,7 @@
     {
       "kind": "click",
       "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
-      "timestamp": 1798398852.2910886,
+      "timestamp": 1798702918.3796663,
       "selectors": [
         {
           "kind": "role",
@@ -72,8 +72,8 @@
     },
     {
       "kind": "navigate",
-      "url": "http://127.0.0.1:18681/product/card.php?id=22&productid=22",
-      "timestamp": 1798398852.3440092,
+      "url": "http://127.0.0.1:18681/product/card.php?id=46&productid=46",
+      "timestamp": 1798702918.4628294,
       "context": {
         "navigation_source": "ui"
       }

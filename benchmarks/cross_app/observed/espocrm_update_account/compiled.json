@@ -1,11 +1,11 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "duration_seconds": 8.466,
+  "duration_seconds": 7.523,
   "usage": {
-    "prompt_tokens": 3005,
-    "completion_tokens": 1563,
-    "total_tokens": 4568,
+    "prompt_tokens": 3240,
+    "completion_tokens": 1457,
+    "total_tokens": 4697,
     "prompt_tokens_details": {
       "cached_tokens": 0,
       "audio_tokens": 0
@@ -19,9 +19,9 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 3005,
-      "completion_tokens": 1563,
-      "total_tokens": 4568,
+      "prompt_tokens": 3240,
+      "completion_tokens": 1457,
+      "total_tokens": 4697,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
@@ -36,9 +36,9 @@
   ],
   "workflow": {
     "version": "1",
-    "id": "update_account_demo_workflow",
-    "name": "Update Account Fields in EspoCRM",
-    "objective": "Update the description, phone, and email fields for a specified account in EspoCRM.",
+    "id": "update_account_espo",
+    "name": "Update Account in EspoCRM",
+    "objective": "Update an EspoCRM account's description, phone number, and email address.",
     "parameters": {
       "account_name": {
         "type": "string",
@@ -71,7 +71,7 @@
         ]
       },
       {
-        "id": "click_accounts",
+        "id": "click_accounts_tab",
         "kind": "click",
         "selectors": [
           {
@@ -83,9 +83,7 @@
             "value": "li[data-name=\"Account\"] > a.nav-link"
           }
         ],
-        "depends_on": [
-          "navigate_home"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -93,7 +91,7 @@
         ]
       },
       {
-        "id": "fill_search",
+        "id": "fill_account_filter",
         "kind": "fill",
         "selectors": [
           {
@@ -102,9 +100,7 @@
           }
         ],
         "value": "${account_name}",
-        "depends_on": [
-          "click_accounts"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -112,7 +108,7 @@
         ]
       },
       {
-        "id": "click_search",
+        "id": "click_search_button",
         "kind": "click",
         "selectors": [
           {
@@ -120,9 +116,7 @@
             "value": "button[data-action=\"search\"]"
           }
         ],
-        "depends_on": [
-          "fill_search"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -143,9 +137,7 @@
             "value": "${account_name}"
           }
         ],
-        "depends_on": [
-          "click_search"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -153,7 +145,7 @@
         ]
       },
       {
-        "id": "click_edit",
+        "id": "click_edit_button",
         "kind": "click",
         "selectors": [
           {
@@ -170,9 +162,7 @@
             "value": "button[data-action=\"edit\"]"
           }
         ],
-        "depends_on": [
-          "click_account_link"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -189,9 +179,7 @@
           }
         ],
         "value": "${description}",
-        "depends_on": [
-          "click_edit"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": true,
         "evidence": [
@@ -208,9 +196,7 @@
           }
         ],
         "value": "${phone}",
-        "depends_on": [
-          "fill_description"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": true,
         "evidence": [
@@ -227,9 +213,7 @@
           }
         ],
         "value": "${email}",
-        "depends_on": [
-          "fill_phone"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": true,
         "evidence": [
@@ -237,7 +221,7 @@
         ]
       },
       {
-        "id": "click_save",
+        "id": "click_save_button",
         "kind": "click",
         "selectors": [
           {
@@ -254,9 +238,7 @@
             "value": "button[data-action=\"save\"]"
           }
         ],
-        "depends_on": [
-          "fill_email"
-        ],
+        "depends_on": [],
         "retries": 0,
         "side_effect": true,
         "evidence": [
@@ -265,7 +247,28 @@
       }
     ],
     "preconditions": [],
-    "postconditions": [],
+    "postconditions": [
+      {
+        "kind": "text_equals",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div.complex-text > p"
+          }
+        ],
+        "value": "${description}"
+      },
+      {
+        "kind": "text_equals",
+        "selectors": [
+          {
+            "kind": "css",
+            "value": "div[data-name=\"emailAddress\"]:nth-of-type(1) > div[data-name=\"emailAddress\"] > div"
+          }
+        ],
+        "value": "${email}"
+      }
+    ],
     "evidence": [
       "capture event 1: navigate",
       "capture event 2: navigate",
@@ -279,86 +282,85 @@
       "capture event 10: fill",
       "capture event 11: fill",
       "capture event 12: fill",
-      "capture event 13: click"
+      "capture event 13: click",
+      "capture event 14: observe",
+      "capture event 15: observe"
     ],
     "risk": "write",
     "review_required": true
   },
   "decisions": [
     {
-      "explanation": "The explicit navigation to the home page was recorded, so include as the initial navigation.",
+      "explanation": "The first explicit navigation to the application root was captured in event 2 and is kept as the initial action.",
       "action_id": "navigate_home",
       "evidence": [
         "event 2"
       ]
     },
     {
-      "explanation": "Clicking 'Accounts' tab is necessary to open the account list page.",
-      "action_id": "click_accounts",
+      "explanation": "Clicking the 'Accounts' tab to access the list was recorded in event 3 and is included.",
+      "action_id": "click_accounts_tab",
       "evidence": [
         "event 3"
       ]
     },
     {
-      "explanation": "Filling the account search field with the user-specified name allows searching for the desired account. Parameterized as ${account_name}.",
-      "action_id": "fill_search",
+      "explanation": "Filling the account filter uses the parameterized account name. A required string parameter 'account_name' was inferred.",
+      "action_id": "fill_account_filter",
       "evidence": [
         "event 5"
       ]
     },
     {
-      "explanation": "Clicking the search button initiates the search, a read-only action.",
-      "action_id": "click_search",
+      "explanation": "Clicking the search button filters the accounts. This is a read-only action and marked non-side-effect.",
+      "action_id": "click_search_button",
       "evidence": [
         "event 6"
       ]
     },
     {
-      "explanation": "Clicking the account link in the results navigates to the detail view for the dynamic record. Parameterized using the account name.",
+      "explanation": "Clicking the account link requires selection by dynamic name. The same selector as in the event is parameterized by 'account_name'.",
       "action_id": "click_account_link",
       "evidence": [
         "event 7"
       ]
     },
     {
-      "explanation": "Clicking the Edit button initiates editing; by itself this is read-only and does not mutate state.",
-      "action_id": "click_edit",
+      "explanation": "Clicking 'Edit' opens the editing form. Only the recorded selectors are used.",
+      "action_id": "click_edit_button",
       "evidence": [
         "event 9"
       ]
     },
     {
-      "explanation": "Filling the description textarea is a mutating action and parameterized as ${description}.",
+      "explanation": "Filling the account description is a write operation; a required string 'description' parameter is used.",
       "action_id": "fill_description",
       "evidence": [
         "event 10"
       ]
     },
     {
-      "explanation": "Filling the phone input updates the phone number, which is a state-changing action parameterized as ${phone}.",
+      "explanation": "Filling the phone number is a write operation; a required string 'phone' parameter is used.",
       "action_id": "fill_phone",
       "evidence": [
         "event 11"
       ]
     },
     {
-      "explanation": "Filling the email field similarly updates a record field, parameterized as ${email}.",
+      "explanation": "Filling the email address is a write operation; a required string 'email' parameter is used.",
       "action_id": "fill_email",
       "evidence": [
         "event 12"
       ]
     },
     {
-      "explanation": "Clicking Save attempts to persist the changes, which is always a state-changing operation.",
-      "action_id": "click_save",
+      "explanation": "Clicking 'Save' submits the update and is a side-effectful (write) operation.",
+      "action_id": "click_save_button",
       "evidence": [
         "event 13"
       ]
     }
   ],
-  "warnings": [
-    "No read_text field outputs were present; this workflow writes fields but does not read or output data after save.",
-    "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL (no post-write UI navigation recorded)."
-  ],
+  "warnings": [],
   "error": null
 }

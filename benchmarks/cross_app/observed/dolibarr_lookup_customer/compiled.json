@@ -1,13 +1,13 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "duration_seconds": 9.184,
+  "duration_seconds": 4.78,
   "usage": {
-    "prompt_tokens": 2542,
-    "completion_tokens": 833,
-    "total_tokens": 3375,
+    "prompt_tokens": 2550,
+    "completion_tokens": 783,
+    "total_tokens": 3333,
     "prompt_tokens_details": {
-      "cached_tokens": 2304,
+      "cached_tokens": 0,
       "audio_tokens": 0
     },
     "completion_tokens_details": {
@@ -19,26 +19,11 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 2508,
-      "completion_tokens": 722,
-      "total_tokens": 3230,
+      "prompt_tokens": 2550,
+      "completion_tokens": 783,
+      "total_tokens": 3333,
       "prompt_tokens_details": {
-        "cached_tokens": 1920,
-        "audio_tokens": 0
-      },
-      "completion_tokens_details": {
-        "reasoning_tokens": 0,
-        "audio_tokens": 0,
-        "accepted_prediction_tokens": 0,
-        "rejected_prediction_tokens": 0
-      }
-    },
-    {
-      "prompt_tokens": 2542,
-      "completion_tokens": 833,
-      "total_tokens": 3375,
-      "prompt_tokens_details": {
-        "cached_tokens": 2304,
+        "cached_tokens": 0,
         "audio_tokens": 0
       },
       "completion_tokens_details": {
@@ -51,9 +36,9 @@
   ],
   "workflow": {
     "version": "1",
-    "id": "dolibarr_find_customer_by_name",
-    "name": "Find Customer By Name in Dolibarr",
-    "objective": "Find and open a customer record by name in Dolibarr.",
+    "id": "open_company_record_dolibarr",
+    "name": "Open Company Record in Dolibarr",
+    "objective": "Open a specific company (third party) record by name in Dolibarr starting from the home page.",
     "parameters": {
       "name": {
         "type": "string",
@@ -63,7 +48,7 @@
     "outputs": [],
     "actions": [
       {
-        "id": "navigate_to_companies_list",
+        "id": "navigate_company_list",
         "kind": "navigate",
         "url": "http://127.0.0.1:18681/societe/list.php",
         "depends_on": [],
@@ -74,7 +59,7 @@
         ]
       },
       {
-        "id": "fill_customer_name_search",
+        "id": "fill_search_name",
         "kind": "fill",
         "selectors": [
           {
@@ -107,7 +92,7 @@
         ]
       },
       {
-        "id": "click_customer_record_link",
+        "id": "click_company_row",
         "kind": "click",
         "selectors": [
           {
@@ -116,7 +101,7 @@
           },
           {
             "kind": "css",
-            "value": "a[data-params=\"{\\\"id\\\":\\\"57\\\",\\\"objecttype\\\":\\\"societe\\\",\\\"option\\\":\\\"\\\",\\\"nofetch\\\":1}\"]"
+            "value": "a[data-params=\"{\\\"id\\\":\\\"183\\\",\\\"objecttype\\\":\\\"societe\\\",\\\"option\\\":\\\"\\\",\\\"nofetch\\\":1}\"]"
           }
         ],
         "depends_on": [],
@@ -143,43 +128,36 @@
   },
   "decisions": [
     {
-      "explanation": "The first action is navigating directly to the companies list; this is a read-only operation.",
-      "action_id": "navigate_to_companies_list",
-      "evidence": [
-        "event 2"
-      ]
+      "explanation": "The initial navigate to the home/setup page (event 1) is skipped as it is not relevant to the business workflow. The first relevant navigation is to the company list page (event 2)."
     },
     {
-      "explanation": "The second action fills the company name search field with a parameterized value. This is a search/filter (read-only) operation.",
-      "action_id": "fill_customer_name_search",
+      "explanation": "A fill action is added for the company name search field, parameterized as ${name}, because the user may search for different company names.",
+      "action_id": "fill_search_name",
       "evidence": [
         "event 3"
       ]
     },
     {
-      "explanation": "The third action clicks the search button to filter the list; this is a read-only filter operation.",
+      "explanation": "A click action is added for the search button. As this action filters list results (read-only), it is marked side_effect: false.",
       "action_id": "click_search_button",
       "evidence": [
         "event 4"
       ]
     },
     {
-      "explanation": "The fourth action clicks on the company name link using a parameterized selector to open the customer record. This is a read-only navigation.",
-      "action_id": "click_customer_record_link",
+      "explanation": "A click action is added to select and open the company record by clicking the matching row link, parameterized as ${name}. The recorded CSS selector is included as an alternative. This is a read-only navigation; side_effect: false.",
+      "action_id": "click_company_row",
       "evidence": [
         "event 6"
       ]
     },
     {
-      "explanation": "Though all actions are read-only, the workflow must be set to risk: 'write' and review_required: true due to the validation error indicating the risk implied by the capture cannot be lowered.",
-      "evidence": []
-    },
-    {
-      "explanation": "No field outputs were explicitly read or captured on the destination record page, so outputs are left empty according to workflow policy."
+      "explanation": "No field read was recorded after opening the company record, so outputs are set to []."
     }
   ],
   "warnings": [
-    "No output was recorded on the final customer record page; no outputs will be returned."
+    "No read_text or output was recorded after opening the company record. The workflow exposes no outputs.",
+    "Raised risk to write and required review: the recording contains links or fields that cannot be proven read-only."
   ],
   "error": null
 }

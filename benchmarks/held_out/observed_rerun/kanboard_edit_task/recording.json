@@ -1,0 +1,130 @@
+{
+  "version": "1",
+  "id": "2be27f83-602a-4528-aef7-591990a27888",
+  "events": [
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/",
+      "timestamp": 1798702829.3011909,
+      "context": {
+        "navigation_source": "existing_tab"
+      }
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/list/1",
+      "timestamp": 1798702829.331249,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18683/list/1",
+      "timestamp": 1798702829.4241984,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "HeldOut Edit Seed 00",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "HeldOut Edit Seed 00"
+        },
+        {
+          "kind": "css",
+          "value": "div.table-list-row.color-yellow:nth-of-type(11) > div:nth-of-type(1) > span.table-list-title > a"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/task/1",
+      "timestamp": 1798702829.4690113,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18683/task/1",
+      "timestamp": 1798702829.5688558,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Edit the task",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "Edit the task"
+        },
+        {
+          "kind": "css",
+          "value": "ul:nth-of-type(2) > li:nth-of-type(1) > a.js-modal-large"
+        }
+      ]
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18683/task/1",
+      "timestamp": 1798702829.633661,
+      "selectors": [
+        {
+          "kind": "label",
+          "value": "Description"
+        },
+        {
+          "kind": "css",
+          "value": "textarea[name=\"description\"]"
+        }
+      ],
+      "value": "Demo edited description"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18683/task/1",
+      "timestamp": 1798702829.667451,
+      "selectors": [
+        {
+          "kind": "label",
+          "value": "Original estimate"
+        },
+        {
+          "kind": "css",
+          "value": "#form-time_estimated"
+        }
+      ],
+      "value": "3"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18683/task/1",
+      "timestamp": 1798702829.6692533,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Save",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Save"
+        },
+        {
+          "kind": "css",
+          "value": "div.task-form-bottom:nth-of-type(4) > div[data-params=\"{\\\"submitLabel\\\":\\\"Save\\\",\\\"orLabel\\\":\\\"or\\\",\\\"cancelLabel\\\":\\\"cancel\\\",\\\"color\\\":\\\"blue\\\",\\\"tabindex\\\":null,\\\"disabled\\\":false}\"] > div.form-actions > button.btn.btn-blue"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/task/1",
+      "timestamp": 1798702829.7250068,
+      "context": {
+        "navigation_source": "ui"
+      }
+    }
+  ]
+}

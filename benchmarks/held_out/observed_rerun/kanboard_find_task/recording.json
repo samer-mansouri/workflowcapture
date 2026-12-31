@@ -1,0 +1,74 @@
+{
+  "version": "1",
+  "id": "f1561758-1c9c-437b-a443-6f0f1ac0c48f",
+  "events": [
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/",
+      "timestamp": 1798702831.525302,
+      "context": {
+        "navigation_source": "existing_tab"
+      }
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/list/1",
+      "timestamp": 1798702831.5522773,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18683/list/1",
+      "timestamp": 1798702831.6269367,
+      "selectors": [
+        {
+          "kind": "label",
+          "value": "Filter"
+        },
+        {
+          "kind": "css",
+          "value": "#form-search"
+        }
+      ],
+      "value": "status:openHeldOut Lookup Task 00"
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/?controller=TaskListController&action=show&plugin=&project_id=1&search=status%3AopenHeldOut+Lookup+Task+00",
+      "timestamp": 1798702831.6572437,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18683/?controller=TaskListController&action=show&plugin=&project_id=1&search=status%3AopenHeldOut+Lookup+Task+00",
+      "timestamp": 1798702832.2188065,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "HeldOut Lookup Task 00",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "HeldOut Lookup Task 00"
+        },
+        {
+          "kind": "css",
+          "value": "span.table-list-title > a"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/task/6",
+      "timestamp": 1798702832.2537367,
+      "context": {
+        "navigation_source": "ui"
+      }
+    }
+  ]
+}

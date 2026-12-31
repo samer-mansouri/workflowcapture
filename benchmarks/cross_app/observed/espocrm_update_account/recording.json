@@ -1,11 +1,11 @@
 {
   "version": "1",
-  "id": "7e26a978-8253-4c1f-b70f-2b1501620c6d",
+  "id": "740bf936-37b1-4eaf-b8cd-7ee5e7b4bc6e",
   "events": [
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798398858.500064,
+      "timestamp": 1798702863.1867378,
       "context": {
         "navigation_source": "existing_tab"
       }
@@ -13,7 +13,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798398858.5413694,
+      "timestamp": 1798702863.227826,
       "context": {
         "navigation_source": "native"
       }
@@ -21,7 +21,7 @@
     {
       "kind": "click",
       "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798398859.0447774,
+      "timestamp": 1798702863.7854712,
       "selectors": [
         {
           "kind": "text",
@@ -36,7 +36,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/#Account",
-      "timestamp": 1798398859.050115,
+      "timestamp": 1798702863.7883103,
       "context": {
         "navigation_source": "ui"
       }
@@ -44,19 +44,19 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18682/#Account",
-      "timestamp": 1798398859.2701383,
+      "timestamp": 1798702864.0178165,
       "selectors": [
         {
           "kind": "css",
           "value": "input[data-name=\"textFilter\"]"
         }
       ],
-      "value": "CrossApp Espo Update CA04 00"
+      "value": "CrossApp Espo Update CB06 00"
     },
     {
       "kind": "click",
       "url": "http://127.0.0.1:18682/#Account",
-      "timestamp": 1798398859.2714796,
+      "timestamp": 1798702864.0202115,
       "selectors": [
         {
           "kind": "css",
@@ -67,35 +67,35 @@
     {
       "kind": "click",
       "url": "http://127.0.0.1:18682/#Account",
-      "timestamp": 1798398859.3877642,
+      "timestamp": 1798702864.1705618,
       "selectors": [
         {
           "kind": "role",
-          "value": "CrossApp Espo Update CA04 00",
+          "value": "CrossApp Espo Update CB06 00",
           "role": "link"
         },
         {
           "kind": "text",
-          "value": "CrossApp Espo Update CA04 00"
+          "value": "CrossApp Espo Update CB06 00"
         },
         {
           "kind": "css",
-          "value": "td[data-name=\"name\"] > a[data-id=\"6b31637e1e9c75906\"]"
+          "value": "td[data-name=\"name\"] > a[data-id=\"6b3606d23fcdc4e7e\"]"
         }
       ]
     },
     {
       "kind": "navigate",
-      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
-      "timestamp": 1798398859.389037,
+      "url": "http://127.0.0.1:18682/#Account/view/6b3606d23fcdc4e7e",
+      "timestamp": 1798702864.1752665,
       "context": {
         "navigation_source": "ui"
       }
     },
     {
       "kind": "click",
-      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
-      "timestamp": 1798398859.7184067,
+      "url": "http://127.0.0.1:18682/#Account/view/6b3606d23fcdc4e7e",
+      "timestamp": 1798702864.5361705,
       "selectors": [
         {
           "kind": "role",
@@ -114,20 +114,20 @@
     },
     {
       "kind": "fill",
-      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
-      "timestamp": 1798398859.841111,
+      "url": "http://127.0.0.1:18682/#Account/view/6b3606d23fcdc4e7e",
+      "timestamp": 1798702864.6433828,
       "selectors": [
         {
           "kind": "css",
           "value": "textarea[data-name=\"description\"]"
         }
       ],
-      "value": "Demo updated account CA04"
+      "value": "Demo updated account CB06"
     },
     {
       "kind": "fill",
-      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
-      "timestamp": 1798398859.8545222,
+      "url": "http://127.0.0.1:18682/#Account/view/6b3606d23fcdc4e7e",
+      "timestamp": 1798702864.6563425,
       "selectors": [
         {
           "kind": "css",
@@ -138,20 +138,20 @@
     },
     {
       "kind": "fill",
-      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
-      "timestamp": 1798398859.9048958,
+      "url": "http://127.0.0.1:18682/#Account/view/6b3606d23fcdc4e7e",
+      "timestamp": 1798702864.7174351,
       "selectors": [
         {
           "kind": "css",
           "value": "input.form-control.email-address"
         }
       ],
-      "value": "demo.espo.update.ca04@example.test"
+      "value": "demo.espo.update.cb06@example.test"
     },
     {
       "kind": "click",
-      "url": "http://127.0.0.1:18682/#Account/view/6b31637e1e9c75906",
-      "timestamp": 1798398859.9081802,
+      "url": "http://127.0.0.1:18682/#Account/view/6b3606d23fcdc4e7e",
+      "timestamp": 1798702864.72048,
       "selectors": [
         {
           "kind": "role",
@@ -167,6 +167,30 @@
           "value": "button[data-action=\"save\"]"
         }
       ]
+    },
+    {
+      "kind": "observe",
+      "url": "http://127.0.0.1:18682/#Account/view/6b3606d23fcdc4e7e",
+      "timestamp": 1798702864.792404,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div.complex-text > p"
+        }
+      ],
+      "value": "Demo updated account CB06"
+    },
+    {
+      "kind": "observe",
+      "url": "http://127.0.0.1:18682/#Account/view/6b3606d23fcdc4e7e",
+      "timestamp": 1798702864.793965,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "div[data-name=\"emailAddress\"]:nth-of-type(1) > div[data-name=\"emailAddress\"] > div"
+        }
+      ],
+      "value": "demo.espo.update.cb06@example.test"
     }
   ]
 }

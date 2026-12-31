@@ -1,11 +1,11 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "duration_seconds": 6.774,
+  "duration_seconds": 7.203,
   "usage": {
-    "prompt_tokens": 2808,
-    "completion_tokens": 1339,
-    "total_tokens": 4147,
+    "prompt_tokens": 2846,
+    "completion_tokens": 1287,
+    "total_tokens": 4133,
     "prompt_tokens_details": {
       "cached_tokens": 0,
       "audio_tokens": 0
@@ -19,9 +19,9 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 2808,
-      "completion_tokens": 1339,
-      "total_tokens": 4147,
+      "prompt_tokens": 2846,
+      "completion_tokens": 1287,
+      "total_tokens": 4133,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
@@ -36,11 +36,11 @@
   ],
   "workflow": {
     "version": "1",
-    "id": "create_contact_contactmanager",
-    "name": "Create Contact in ContactManager",
-    "objective": "Create a new contact in the ContactManager application with the specified last name, email, phone number, and description.",
+    "id": "create_contact_workflow",
+    "name": "Create New Contact",
+    "objective": "Create a new contact by filling in the required fields and saving the record.",
     "parameters": {
-      "last_name": {
+      "lastName": {
         "type": "string",
         "required": true
       },
@@ -124,10 +124,10 @@
             "value": "input[data-name=\"lastName\"]"
           }
         ],
-        "value": "${last_name}",
+        "value": "${lastName}",
         "depends_on": [],
         "retries": 0,
-        "side_effect": false,
+        "side_effect": true,
         "evidence": [
           "event 7"
         ]
@@ -144,7 +144,7 @@
         "value": "${email}",
         "depends_on": [],
         "retries": 0,
-        "side_effect": false,
+        "side_effect": true,
         "evidence": [
           "event 8"
         ]
@@ -161,7 +161,7 @@
         "value": "${phone}",
         "depends_on": [],
         "retries": 0,
-        "side_effect": false,
+        "side_effect": true,
         "evidence": [
           "event 9"
         ]
@@ -178,13 +178,13 @@
         "value": "${description}",
         "depends_on": [],
         "retries": 0,
-        "side_effect": false,
+        "side_effect": true,
         "evidence": [
           "event 10"
         ]
       },
       {
-        "id": "click_save_contact",
+        "id": "click_save",
         "kind": "click",
         "selectors": [
           {
@@ -235,64 +235,70 @@
   },
   "decisions": [
     {
-      "explanation": "The first meaningful navigation to the target application's home page is captured. This is necessary to start the workflow.",
+      "explanation": "The first relevant navigation is to the application home page (event 2), so we start with a navigate action.",
       "action_id": "navigate_home",
       "evidence": [
         "event 2"
       ]
     },
     {
-      "explanation": "Clicking 'Contacts' navigates to the Contacts section. This acts as a read-only action since it is just navigation.",
+      "explanation": "Clicking the 'Contacts' menu item uses the recorded selectors and is read-only navigation.",
       "action_id": "click_contacts",
       "evidence": [
         "event 3"
       ]
     },
     {
-      "explanation": "Clicking the '+ Create Contact' link opens the interface to create a new contact. This is also a read-only navigation action.",
+      "explanation": "Clicking '+ Create Contact' begins the contact creation process; this is also navigation and is read-only.",
       "action_id": "click_create_contact",
       "evidence": [
         "event 5"
       ]
     },
     {
-      "explanation": "Filling the last name field with a required parameter value. The value is parameterized for user input.",
+      "explanation": "Filling the Last Name uses a required string parameter (${lastName}); this is a mutating action so side_effect: true.",
       "action_id": "fill_last_name",
       "evidence": [
         "event 7"
       ]
     },
     {
-      "explanation": "Filling the email address field using a required parameter value, matching the captured selector.",
+      "explanation": "Filling the Email uses a required string parameter (${email}); this is a mutating action so side_effect: true.",
       "action_id": "fill_email",
       "evidence": [
         "event 8"
       ]
     },
     {
-      "explanation": "Filling the phone number field using a required parameter value with the appropriate selector.",
+      "explanation": "Filling the Phone uses a required string parameter (${phone}); this is a mutating action so side_effect: true.",
       "action_id": "fill_phone",
       "evidence": [
         "event 9"
       ]
     },
     {
-      "explanation": "Filling the description textarea with the parameterized description value.",
+      "explanation": "Filling the Description uses a required string parameter (${description}); this is a mutating action so side_effect: true.",
       "action_id": "fill_description",
       "evidence": [
         "event 10"
       ]
     },
     {
-      "explanation": "Clicking the 'Save' button triggers the creation of the record. This is a mutating action, side_effect is true, risk is write, and no retries should be attempted.",
-      "action_id": "click_save_contact",
+      "explanation": "Clicking 'Save' has side-effect as it creates the contact record.",
+      "action_id": "click_save",
       "evidence": [
         "event 11"
+      ]
+    },
+    {
+      "explanation": "The final navigation is to a record-specific URL, which cannot be asserted directly or used for postconditions. No field read was recorded on the final page, so outputs remain empty.",
+      "evidence": [
+        "event 12"
       ]
     }
   ],
   "warnings": [
-    "No outputs are defined as the recording does not include any data extraction from the created contact page."
+    "Recording ends on the new contact's detail page, but no output or field read was captured, so outputs are left empty."
   ],
   "error": null
 }

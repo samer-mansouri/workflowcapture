@@ -1,11 +1,11 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "duration_seconds": 10.294,
+  "duration_seconds": 5.173,
   "usage": {
-    "prompt_tokens": 2584,
-    "completion_tokens": 870,
-    "total_tokens": 3454,
+    "prompt_tokens": 2589,
+    "completion_tokens": 859,
+    "total_tokens": 3448,
     "prompt_tokens_details": {
       "cached_tokens": 0,
       "audio_tokens": 0
@@ -19,24 +19,9 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 2550,
-      "completion_tokens": 888,
-      "total_tokens": 3438,
-      "prompt_tokens_details": {
-        "cached_tokens": 0,
-        "audio_tokens": 0
-      },
-      "completion_tokens_details": {
-        "reasoning_tokens": 0,
-        "audio_tokens": 0,
-        "accepted_prediction_tokens": 0,
-        "rejected_prediction_tokens": 0
-      }
-    },
-    {
-      "prompt_tokens": 2584,
-      "completion_tokens": 870,
-      "total_tokens": 3454,
+      "prompt_tokens": 2589,
+      "completion_tokens": 859,
+      "total_tokens": 3448,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
@@ -51,9 +36,9 @@
   ],
   "workflow": {
     "version": "1",
-    "id": "find_account_espo_id",
-    "name": "Find Account by Name in Espo",
-    "objective": "Navigate to the Accounts list in Espo, search for an account by name, and open its record page.",
+    "id": "view_account_readonly",
+    "name": "View Account Record (Read-Only)",
+    "objective": "Navigate to the Accounts page, filter by account name, and open an account record.",
     "parameters": {
       "name": {
         "type": "string",
@@ -94,7 +79,7 @@
         ]
       },
       {
-        "id": "fill_account_search",
+        "id": "fill_account_filter",
         "kind": "fill",
         "selectors": [
           {
@@ -127,7 +112,7 @@
         ]
       },
       {
-        "id": "click_account_link",
+        "id": "click_account_record",
         "kind": "click",
         "selectors": [
           {
@@ -138,6 +123,10 @@
           {
             "kind": "text",
             "value": "${name}"
+          },
+          {
+            "kind": "css",
+            "value": "td[data-name=\"name\"] > a[data-id=\"6b3606d23fcdc4e7e\"]"
           }
         ],
         "depends_on": [],
@@ -165,43 +154,44 @@
   },
   "decisions": [
     {
-      "explanation": "The initial action is to navigate directly to the Espo instance root as observed in the recording.",
+      "explanation": "The workflow starts by navigating to the home URL as captured in the first user-initiated native navigation event.",
       "action_id": "navigate_home",
       "evidence": [
         "event 2"
       ]
     },
     {
-      "explanation": "The user clicks the 'Accounts' tab to access the Accounts list, using the exact recorded text and css selectors.",
+      "explanation": "Clicking the 'Accounts' tab is required to view the list of accounts. Selector alternatives are copied exactly as recorded.",
       "action_id": "click_accounts_tab",
       "evidence": [
         "event 3"
       ]
     },
     {
-      "explanation": "The workflow fills in the account search filter input with a parameterized name, as the value entered by the user is variable and should be supplied as a parameter.",
-      "action_id": "fill_account_search",
+      "explanation": "Filling the filter input for account name is parameterized to allow searching for any account name. Parameter '${name}' is required.",
+      "action_id": "fill_account_filter",
       "evidence": [
         "event 5"
       ]
     },
     {
-      "explanation": "The user clicks the search button to submit the filter; this is a safe, read-only search action.",
+      "explanation": "Clicking the search button initiates filtering of the accounts grid. This is a read-only filter/search action.",
       "action_id": "click_search_button",
       "evidence": [
         "event 6"
       ]
     },
     {
-      "explanation": "The user clicks on the account link matching the search; selectors are parameterized for the account name as this is likely variable. This link is navigational and read-only.",
-      "action_id": "click_account_link",
+      "explanation": "Clicking the account record opens the record detail. Dynamic selectors are parameterized with '${name}' as the required account name.",
+      "action_id": "click_account_record",
       "evidence": [
         "event 7"
       ]
     }
   ],
   "warnings": [
-    "No field read or explicit outputs were recorded on the record page; workflow outputs set to []. If you want to extract account details, record a field read."
+    "The recording ends on an account record view but does not include reading any specific field, so no outputs were inferred. The workflow demonstrates navigation only.",
+    "Raised risk to write and required review: the recording contains links or fields that cannot be proven read-only."
   ],
   "error": null
 }

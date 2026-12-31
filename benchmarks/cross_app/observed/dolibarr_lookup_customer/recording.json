@@ -1,11 +1,11 @@
 {
   "version": "1",
-  "id": "3bc8e4a7-bed3-41fb-9fd9-11386ded4978",
+  "id": "8126c895-7181-4fd1-987f-591ee64f6334",
   "events": [
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18681/admin/index.php?mainmenu=home&leftmenu=setup&mesg=setupnotcomplete",
-      "timestamp": 1798398853.333732,
+      "timestamp": 1798702967.91609,
       "context": {
         "navigation_source": "existing_tab"
       }
@@ -13,7 +13,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18681/societe/list.php",
-      "timestamp": 1798398853.4268286,
+      "timestamp": 1798702967.9945648,
       "context": {
         "navigation_source": "native"
       }
@@ -21,19 +21,19 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18681/societe/list.php",
-      "timestamp": 1798398853.6712396,
+      "timestamp": 1798702968.2303946,
       "selectors": [
         {
           "kind": "css",
           "value": "input[name=\"search_nom\"]"
         }
       ],
-      "value": "CrossApp Doli Update CA04 00"
+      "value": "CrossApp Doli Update CB06 00"
     },
     {
       "kind": "click",
       "url": "http://127.0.0.1:18681/societe/list.php",
-      "timestamp": 1798398853.6741064,
+      "timestamp": 1798702968.2340662,
       "selectors": [
         {
           "kind": "css",
@@ -44,7 +44,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18681/societe/list.php",
-      "timestamp": 1798398853.716497,
+      "timestamp": 1798702968.2764573,
       "context": {
         "navigation_source": "ui"
       }
@@ -52,22 +52,22 @@
     {
       "kind": "click",
       "url": "http://127.0.0.1:18681/societe/list.php",
-      "timestamp": 1798398853.895074,
+      "timestamp": 1798702968.4381533,
       "selectors": [
         {
           "kind": "text",
-          "value": "CrossApp Doli Update CA04 00"
+          "value": "CrossApp Doli Update CB06 00"
         },
         {
           "kind": "css",
-          "value": "a[data-params=\"{\\\"id\\\":\\\"57\\\",\\\"objecttype\\\":\\\"societe\\\",\\\"option\\\":\\\"\\\",\\\"nofetch\\\":1}\"]"
+          "value": "a[data-params=\"{\\\"id\\\":\\\"183\\\",\\\"objecttype\\\":\\\"societe\\\",\\\"option\\\":\\\"\\\",\\\"nofetch\\\":1}\"]"
         }
       ]
     },
     {
       "kind": "navigate",
-      "url": "http://127.0.0.1:18681/societe/card.php?socid=57&save_lastsearch_values=1",
-      "timestamp": 1798398853.919807,
+      "url": "http://127.0.0.1:18681/societe/card.php?socid=183&save_lastsearch_values=1",
+      "timestamp": 1798702968.466858,
       "context": {
         "navigation_source": "ui"
       }

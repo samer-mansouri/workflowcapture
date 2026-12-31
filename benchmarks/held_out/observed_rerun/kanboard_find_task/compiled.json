@@ -1,0 +1,155 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "duration_seconds": 4.391,
+  "usage": {
+    "prompt_tokens": 2496,
+    "completion_tokens": 731,
+    "total_tokens": 3227,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2496,
+      "completion_tokens": 731,
+      "total_tokens": 3227,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "retrieve_task_by_status_and_name",
+    "name": "Retrieve Task by Status and Name",
+    "objective": "Navigate to the list, filter by task status and name, and open the detailed page for a specified task.",
+    "parameters": {
+      "status_and_name": {
+        "type": "string",
+        "required": true
+      },
+      "task_name": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "navigate_to_list",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18683/list/1",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "fill_filter",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Filter"
+          },
+          {
+            "kind": "css",
+            "value": "#form-search"
+          }
+        ],
+        "value": "${status_and_name}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "click_task_link",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "${task_name}",
+            "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "${task_name}"
+          },
+          {
+            "kind": "css",
+            "value": "span.table-list-title > a"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [],
+    "evidence": [
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: fill",
+      "capture event 4: navigate",
+      "capture event 5: click",
+      "capture event 6: navigate"
+    ],
+    "risk": "read",
+    "review_required": false
+  },
+  "decisions": [
+    {
+      "explanation": "The workflow starts by navigating to the list page, as seen in event 2.",
+      "action_id": "navigate_to_list",
+      "evidence": [
+        "event 2"
+      ]
+    },
+    {
+      "explanation": "Next, the workflow fills the filter search box using the Filter label and css selectors with a parameterized value for status and name, as recorded in event 3. This is a search/filter fill, so it is read-only.",
+      "action_id": "fill_filter",
+      "evidence": [
+        "event 3"
+      ]
+    },
+    {
+      "explanation": "Finally, the workflow clicks the task link matching the parameterized task name, as recorded in event 5. The click is on a record navigation link, so it is read-only.",
+      "action_id": "click_task_link",
+      "evidence": [
+        "event 5"
+      ]
+    },
+    {
+      "explanation": "No read_text actions were recorded on the resulting record page. Therefore, the workflow emits empty outputs and a warning is generated."
+    }
+  ],
+  "warnings": [
+    "No outputs are specified because no field read was recorded on the resulting record page."
+  ],
+  "error": null
+}

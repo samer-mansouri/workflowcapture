@@ -1,11 +1,11 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "duration_seconds": 5.289,
+  "duration_seconds": 5.142,
   "usage": {
-    "prompt_tokens": 2492,
-    "completion_tokens": 822,
-    "total_tokens": 3314,
+    "prompt_tokens": 2534,
+    "completion_tokens": 899,
+    "total_tokens": 3433,
     "prompt_tokens_details": {
       "cached_tokens": 0,
       "audio_tokens": 0
@@ -19,9 +19,9 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 2492,
-      "completion_tokens": 822,
-      "total_tokens": 3314,
+      "prompt_tokens": 2534,
+      "completion_tokens": 899,
+      "total_tokens": 3433,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
@@ -38,9 +38,9 @@
     "version": "1",
     "id": "create_product_dolibarr",
     "name": "Create Product in Dolibarr",
-    "objective": "Create a new product in Dolibarr using reference, label, and price.",
+    "objective": "Create a new product in Dolibarr with given reference, label, and price.",
     "parameters": {
-      "ref": {
+      "reference": {
         "type": "string",
         "required": true
       },
@@ -56,7 +56,7 @@
     "outputs": [],
     "actions": [
       {
-        "id": "navigate_product_create",
+        "id": "navigate_create_product",
         "kind": "navigate",
         "url": "http://127.0.0.1:18681/product/card.php?action=create&type=0",
         "depends_on": [],
@@ -67,7 +67,7 @@
         ]
       },
       {
-        "id": "fill_ref",
+        "id": "fill_reference",
         "kind": "fill",
         "selectors": [
           {
@@ -75,7 +75,7 @@
             "value": "#ref"
           }
         ],
-        "value": "${ref}",
+        "value": "${reference}",
         "depends_on": [],
         "retries": 0,
         "side_effect": false,
@@ -160,43 +160,55 @@
   },
   "decisions": [
     {
-      "explanation": "The workflow starts by navigating directly to the Dolibarr product creation page, as evidenced by event 2.",
-      "action_id": "navigate_product_create",
+      "explanation": "The initial navigation to the home/setup page is not necessary for product creation and is omitted.",
+      "evidence": [
+        "event 1"
+      ]
+    },
+    {
+      "explanation": "Navigated directly to the product creation page with the recorded URL.",
+      "action_id": "navigate_create_product",
       "evidence": [
         "event 2"
       ]
     },
     {
-      "explanation": "The reference field is filled with a user-supplied parameter, using the selector from event 3.",
-      "action_id": "fill_ref",
+      "explanation": "Filled in the Product Reference field with a required parameter.",
+      "action_id": "fill_reference",
       "evidence": [
         "event 3"
       ]
     },
     {
-      "explanation": "The label field is filled with a user-supplied parameter, using the selector from event 4.",
+      "explanation": "Filled in the Product Label field with a required parameter.",
       "action_id": "fill_label",
       "evidence": [
         "event 4"
       ]
     },
     {
-      "explanation": "The price field is filled with a user-supplied parameter, using the selector from event 5.",
+      "explanation": "Filled in the Product Price field with a required parameter.",
       "action_id": "fill_price",
       "evidence": [
         "event 5"
       ]
     },
     {
-      "explanation": "The 'Create' button is clicked to submit the form, an action with potential side-effects, as recorded in event 6.",
+      "explanation": "Clicked the 'Create' button to submit the new product form, which is a state-changing action.",
       "action_id": "click_create",
       "evidence": [
         "event 6"
       ]
+    },
+    {
+      "explanation": "The workflow recording ends on a product card page, but no specific outputs or read actions were recorded.",
+      "evidence": [
+        "event 7"
+      ]
     }
   ],
   "warnings": [
-    "No outputs were recorded on the product page after creation; workflow has no outputs. If a field needs to be read, record that explicitly."
+    "No data output was recorded on the final product card page. No outputs are defined."
   ],
   "error": null
 }
