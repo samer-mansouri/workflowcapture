@@ -463,7 +463,9 @@ def test_stored_secret_inputs_are_redacted_once_the_run_ends(tmp_path, terminal_
     store = Store(f"sqlite:///{tmp_path / 'jobs.db'}")
     store.add_project("p", "project", "test-api-key-jobs-3")
     store.create_workflow("p", "job", {"version": "1", "id": "job", "name": "job", "objective": "x", "risk": "read", "review_required": False, "actions": []})
-    job = store.execution("p", "job", 1, {"account_password": "s3cret-value", "customer": "Alder Ridge Labs"})
+    job = store.execution("p", "job", 1, {
+        "account_password": "s3cret-value", "pin": "s3cret-value", "note": "use Bearer s3cret-value", "customer": "Alder Ridge Labs",
+    })
     repository = StoreJobRepository(store)
 
     def stored_inputs() -> str:

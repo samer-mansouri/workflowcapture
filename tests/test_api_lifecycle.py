@@ -40,7 +40,7 @@ def _raw_recording(recording_id: str = "rec-1") -> dict:
         "events": [
             {
                 "kind": "navigate",
-                "url": "https://user:supersecret@example.test/login?token=tok123&page=1#Account/view/7?access_token=frag-secret",
+                "url": "https://user:supersecret@example.test/login?token=tok123&code=oauth-code&page=1#Account/view/7?access_token=frag-secret",
                 "timestamp": 100.5,
                 "context": {"navigation_source": "native", "auth_token": "leak"},
             },
@@ -116,6 +116,7 @@ def test_raw_recording_redacts_lists_gets_and_enforces_size_and_project_scope():
     assert "leak" not in stored_text
     assert "leaked_tok_12345" not in stored_text
     assert "frag-secret" not in stored_text
+    assert "oauth-code" not in stored_text
     assert "Alder Ridge Labs" in stored_text
     assert body["recording"]["events"][0]["url"] == "https://example.test/login?page=1#Account/view/7"
     assert body["recording"]["events"][1].get("value") is None

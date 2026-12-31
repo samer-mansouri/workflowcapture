@@ -1,4 +1,4 @@
-import { collapse, cssSelector, hasAttr, tagOf, type Selector } from './selectors.js';
+import { attrEscape, collapse, cssEscape, cssSelector, hasAttr, tagOf, type Selector } from './selectors.js';
 import { isSensitiveText } from './urls.js';
 
 export type ObserveEvent = {
@@ -15,7 +15,7 @@ const MAX_OBSERVE_PER_CLICK = 5;
 const MIN_OBSERVE_LENGTH = 3;
 const MAX_OBSERVE_LENGTH = 500;
 
-const SKIP_TAGS = new Set(['script', 'style', 'template', 'option', 'input', 'textarea', 'select']);
+const SKIP_TAGS = new Set(['script', 'style', 'noscript', 'template', 'option', 'input', 'textarea', 'select']);
 const FORM_CONTROL_TAGS = new Set(['input', 'textarea', 'select', 'option']);
 
 function isEditableElement(el: Element): boolean {
@@ -27,8 +27,16 @@ function isEditableElement(el: Element): boolean {
   return Boolean((el as HTMLElement).isContentEditable);
 }
 
+// An error message may repeat the refused value.
+const ALERT_SELECTOR = '[role="alert"], [role="alertdialog"], [aria-live="assertive"], .alert, .alert-danger, .alert-error';
+
 function isSkippedElement(el: Element): boolean {
-  return SKIP_TAGS.has(tagOf(el)) || isEditableElement(el);
+  return SKIP_TAGS.has(tagOf(el)) || isEditableElement(el) || el.matches(ALERT_SELECTOR);
+}
+
+/** Text as rendered, which is what the executor compares. */
+function shownText(el: Element): string {
+  return collapse((el as HTMLElement).innerText ?? el.textContent);
 }
 
 function isFormControl(el: Element): boolean {
@@ -74,7 +82,7 @@ function findDeepestVisibleMatch(el: Element, target: string): Element | null {
     const match = findDeepestVisibleMatch(child, target);
     if (match) return match;
   }
-  if (collapse(rawText) !== target) return null;
+  if (shownText(el) !== target) return null;
   if (!isElementVisible(el)) return null;
   if (containsFormControl(el)) return null;
   return el;
@@ -89,11 +97,11 @@ function findDisplayedElement(value: string): Element | null {
 
 /** Attributes often repeat the displayed value; such a selector would only match this one record. */
 function reusableSelector(element: Element, value: string): string | null {
-  const literal = value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').toLowerCase();
+  const literals = [attrEscape(value), cssEscape(value)].map(text => text.toLowerCase());
   for (let el: Element | null = element; el && tagOf(el) !== 'body'; el = el.parentElement) {
-    if (collapse(el.textContent || '') !== value || containsFormControl(el)) return null;
+    if (shownText(el) !== value || containsFormControl(el)) return null;
     const css = cssSelector(el);
-    if (css && !css.toLowerCase().includes(literal)) return css;
+    if (css && !literals.some(text => css.toLowerCase().includes(text))) return css;
   }
   return null;
 }

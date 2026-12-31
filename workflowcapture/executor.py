@@ -243,9 +243,9 @@ async def _condition(condition: Condition, page: Any, variables: Mapping[str, An
     if condition.kind == "url_template":
         return match_url_template(page.url, str(value))
     locator = await _resolve_selector(page, condition.selectors or [], variables, actionable=False)
-    if condition.kind == "visible":
-        return await locator.is_visible()
-    return (await locator.inner_text()).strip() == str(value)
+    if not await locator.is_visible():
+        return False
+    return condition.kind == "visible" or (await locator.inner_text()).split() == str(value).split()
 
 
 def _scrub_alert_text(
@@ -304,7 +304,7 @@ async def _extract_visible_alert(
 async def _already_true(
     workflow: Workflow, write: Action, page: Any, variables: Mapping[str, Any]
 ) -> set[int]:
-    """Identify conditions that hold before the final write, which therefore cannot confirm it."""
+    """Identify conditions that hold before a write, which therefore cannot confirm it."""
     later = workflow.actions[workflow.actions.index(write) + 1:]
     candidates = [write.postcondition, *workflow.postconditions]
     candidates += [item.condition for item in later if item.kind in {"wait", "assert"}]
@@ -516,8 +516,11 @@ async def execute(
     # After a resumed write the earlier page state is unknown, so only URL evidence counts.
     held_before_write: set[int] | None = None
 
+    def last_write() -> Action | None:
+        return next((a for a in reversed(side_effect_actions) if a.id in dispatched_actions), None)
+
     def confirms_write(condition: Condition | None) -> bool:
-        if condition is None:
+        if condition is None or condition.kind == "variable_equals":
             return False
         if held_before_write is None:
             return condition.kind == "url_template"
@@ -539,8 +542,8 @@ async def execute(
                 )
                 if is_completed:
                     dispatched_actions.add(action.id)
-                    if final_side_effect is not None and action.id == final_side_effect.id and confirms_write(action.postcondition):
-                        post_write_condition_satisfied = True
+                    held_before_write = None
+                    post_write_condition_satisfied = confirms_write(action.postcondition)
                     events.append({"action_id": action.id, "kind": action.kind, "status": "replay_blocked", "satisfied": True})
                     index += 1
                     continue
@@ -570,8 +573,9 @@ async def execute(
                 index += 1
                 continue
 
-            if final_side_effect is not None and action.id == final_side_effect.id:
+            if action.side_effect:
                 held_before_write = await _already_true(workflow, action, page, variables)
+                post_write_condition_satisfied = False
 
             attempts = 1 + (action.retries if action.kind in _SAFE_RETRIES and not action.side_effect else 0)
             for attempt in range(attempts):
@@ -649,10 +653,11 @@ async def execute(
                         raise _ExecutionError(f"action {action.id} failed: {exc}") from exc
             done = {"action_id": action.id, "kind": action.kind, "status": "succeeded"}
             events.append(done)
-            if final_side_effect is not None and final_side_effect.id in dispatched_actions:
-                if action.id == final_side_effect.id and confirms_write(action.postcondition):
+            write = last_write()
+            if write is not None:
+                if action.id == write.id and confirms_write(action.postcondition):
                     post_write_condition_satisfied = True
-                elif action.kind in {"wait", "assert"} and action.id != final_side_effect.id and confirms_write(action.condition):
+                elif action.kind in {"wait", "assert"} and confirms_write(action.condition):
                     post_write_condition_satisfied = True
             if on_event:
                 callback_result = on_event(done)
@@ -673,10 +678,10 @@ async def execute(
         if any(confirms_write(condition) for condition in workflow.postconditions):
             post_write_condition_satisfied = True
 
-        final_dispatched = final_side_effect is not None and final_side_effect.id in dispatched_actions
-        if workflow.risk == "write" and final_dispatched and not post_write_condition_satisfied:
+        write = last_write()
+        if workflow.risk == "write" and write is not None and not post_write_condition_satisfied:
             if replay_ledger is not None:
-                replay_ledger.record(final_side_effect, succeeded=False, uncertain=True)
+                replay_ledger.record(write, succeeded=False, uncertain=True)
             alert = await _extract_visible_alert(page, workflow, variables)
             reason = "write dispatched but not confirmed"
             if alert:
