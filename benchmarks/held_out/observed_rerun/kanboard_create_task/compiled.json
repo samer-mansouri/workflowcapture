@@ -1,0 +1,246 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "duration_seconds": 6.289,
+  "usage": {
+    "prompt_tokens": 2642,
+    "completion_tokens": 1132,
+    "total_tokens": 3774,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2642,
+      "completion_tokens": 1132,
+      "total_tokens": 3774,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "create_task_board_1",
+    "name": "Create Task on Board 1",
+    "objective": "Create a new task on Board 1 by providing the title, description, and original estimate, then save the task.",
+    "parameters": {
+      "title": {
+        "type": "string",
+        "required": true
+      },
+      "description": {
+        "type": "string",
+        "required": true
+      },
+      "original_estimate": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "navigate_board_1",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18683/board/1",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "click_add_new_task",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Add a new task",
+            "role": "link"
+          },
+          {
+            "kind": "css",
+            "value": "th[data-column-id=\"1\"] > div.board-column-expanded.board-column-expanded-header:nth-of-type(2) > div.board-add-icon > a.js-modal-large"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "fill_title",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Title"
+          },
+          {
+            "kind": "css",
+            "value": "#form-title"
+          }
+        ],
+        "value": "${title}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 4"
+        ]
+      },
+      {
+        "id": "fill_description",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Description"
+          },
+          {
+            "kind": "css",
+            "value": "textarea[name=\"description\"]"
+          }
+        ],
+        "value": "${description}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "fill_original_estimate",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Original estimate"
+          },
+          {
+            "kind": "css",
+            "value": "#form-time_estimated"
+          }
+        ],
+        "value": "${original_estimate}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 6"
+        ]
+      },
+      {
+        "id": "click_save_task",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Save",
+            "role": "button"
+          },
+          {
+            "kind": "text",
+            "value": "Save"
+          },
+          {
+            "kind": "css",
+            "value": "button.btn.btn-blue"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 7"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [],
+    "evidence": [
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: click",
+      "capture event 4: fill",
+      "capture event 5: fill",
+      "capture event 6: fill",
+      "capture event 7: click",
+      "capture event 8: navigate"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "The workflow begins with a navigate action to the board page, as seen in event 2.",
+      "action_id": "navigate_board_1",
+      "evidence": [
+        "event 2"
+      ]
+    },
+    {
+      "explanation": "The user clicks the 'Add a new task' link to open the task creation form, corresponding to event 3.",
+      "action_id": "click_add_new_task",
+      "evidence": [
+        "event 3"
+      ]
+    },
+    {
+      "explanation": "The next step is filling the 'Title' field using the recorded selector. This is parameterized for user input as 'title'.",
+      "action_id": "fill_title",
+      "evidence": [
+        "event 4"
+      ]
+    },
+    {
+      "explanation": "Filling the 'Description' field is recorded in event 5, parameterized as 'description'.",
+      "action_id": "fill_description",
+      "evidence": [
+        "event 5"
+      ]
+    },
+    {
+      "explanation": "The 'Original estimate' input is filled in event 6, so a parameter 'original_estimate' is used.",
+      "action_id": "fill_original_estimate",
+      "evidence": [
+        "event 6"
+      ]
+    },
+    {
+      "explanation": "Clicking the 'Save' button is a state-changing action (event 7), so it is marked as a side effect with no retries.",
+      "action_id": "click_save_task",
+      "evidence": [
+        "event 7"
+      ]
+    },
+    {
+      "explanation": "No output fields were explicitly read or present in the recording after task creation, so outputs is left empty."
+    }
+  ],
+  "warnings": [
+    "No output was read from the final page; the workflow has no outputs.",
+    "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL."
+  ],
+  "error": null
+}

@@ -8,7 +8,7 @@
   "success_rate": 1.0,
   "invalid_input_check": {
     "status": "failed",
-    "error": "missing required input: ref",
+    "error": "missing required input: reference",
     "rejected_before_browser_activity": true,
     "duration_seconds": 0.0
   },
@@ -22,8 +22,8 @@
   "rejected_by_application_check": {
     "applicable": true,
     "inputs": {
-      "ref": "   ",
-      "label": "CrossApp Reject Product CA04",
+      "reference": "   ",
+      "label": "CrossApp Reject Product CB06",
       "price": "15.00"
     },
     "status": "uncertain",
@@ -32,32 +32,32 @@
     "rest_unchanged": true,
     "did_not_report_success": true,
     "passed": true,
-    "duration_seconds": 30.482
+    "duration_seconds": 30.837
   },
   "runs": [
     {
       "run": 1,
       "inputs": {
-        "ref": "CA-CA04-P01",
-        "label": "CrossApp Eval Module CA04 01",
+        "reference": "CA-CB06-P01",
+        "label": "CrossApp Eval Module CB06 01",
         "price": "30.25"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 10,
-      "duration_seconds": 0.436,
+      "duration_seconds": 0.649,
       "passed": true,
-      "target_key": "CA-CA04-P01",
+      "target_key": "CA-CB06-P01",
       "expected": {
-        "ref": "CA-CA04-P01",
-        "label": "CrossApp Eval Module CA04 01",
+        "ref": "CA-CB06-P01",
+        "label": "CrossApp Eval Module CB06 01",
         "price": "30.25"
       },
       "before": null,
       "after": {
-        "ref": "CA-CA04-P01",
-        "label": "CrossApp Eval Module CA04 01",
+        "ref": "CA-CB06-P01",
+        "label": "CrossApp Eval Module CB06 01",
         "price": "30.25"
       },
       "changed": true,
@@ -68,26 +68,26 @@
     {
       "run": 2,
       "inputs": {
-        "ref": "CA-CA04-P02",
-        "label": "CrossApp Eval Module CA04 02",
+        "reference": "CA-CB06-P02",
+        "label": "CrossApp Eval Module CB06 02",
         "price": "35.25"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 10,
-      "duration_seconds": 0.426,
+      "duration_seconds": 0.784,
       "passed": true,
-      "target_key": "CA-CA04-P02",
+      "target_key": "CA-CB06-P02",
       "expected": {
-        "ref": "CA-CA04-P02",
-        "label": "CrossApp Eval Module CA04 02",
+        "ref": "CA-CB06-P02",
+        "label": "CrossApp Eval Module CB06 02",
         "price": "35.25"
       },
       "before": null,
       "after": {
-        "ref": "CA-CA04-P02",
-        "label": "CrossApp Eval Module CA04 02",
+        "ref": "CA-CB06-P02",
+        "label": "CrossApp Eval Module CB06 02",
         "price": "35.25"
       },
       "changed": true,
@@ -98,26 +98,26 @@
     {
       "run": 3,
       "inputs": {
-        "ref": "CA-CA04-P03",
-        "label": "CrossApp Eval Module CA04 03",
+        "reference": "CA-CB06-P03",
+        "label": "CrossApp Eval Module CB06 03",
         "price": "40.25"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 10,
-      "duration_seconds": 0.55,
+      "duration_seconds": 0.909,
       "passed": true,
-      "target_key": "CA-CA04-P03",
+      "target_key": "CA-CB06-P03",
       "expected": {
-        "ref": "CA-CA04-P03",
-        "label": "CrossApp Eval Module CA04 03",
+        "ref": "CA-CB06-P03",
+        "label": "CrossApp Eval Module CB06 03",
         "price": "40.25"
       },
       "before": null,
       "after": {
-        "ref": "CA-CA04-P03",
-        "label": "CrossApp Eval Module CA04 03",
+        "ref": "CA-CB06-P03",
+        "label": "CrossApp Eval Module CB06 03",
         "price": "40.25"
       },
       "changed": true,
@@ -128,26 +128,26 @@
     {
       "run": 4,
       "inputs": {
-        "ref": "CA-CA04-P04",
-        "label": "CrossApp Eval Module CA04 04",
+        "reference": "CA-CB06-P04",
+        "label": "CrossApp Eval Module CB06 04",
         "price": "45.25"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 10,
-      "duration_seconds": 0.387,
+      "duration_seconds": 0.562,
       "passed": true,
-      "target_key": "CA-CA04-P04",
+      "target_key": "CA-CB06-P04",
       "expected": {
-        "ref": "CA-CA04-P04",
-        "label": "CrossApp Eval Module CA04 04",
+        "ref": "CA-CB06-P04",
+        "label": "CrossApp Eval Module CB06 04",
         "price": "45.25"
       },
       "before": null,
       "after": {
-        "ref": "CA-CA04-P04",
-        "label": "CrossApp Eval Module CA04 04",
+        "ref": "CA-CB06-P04",
+        "label": "CrossApp Eval Module CB06 04",
         "price": "45.25"
       },
       "changed": true,
@@ -158,26 +158,26 @@
     {
       "run": 5,
       "inputs": {
-        "ref": "CA-CA04-P05",
-        "label": "CrossApp Eval Module CA04 05",
+        "reference": "CA-CB06-P05",
+        "label": "CrossApp Eval Module CB06 05",
         "price": "50.25"
       },
       "executor_status": "succeeded",
       "executor_error": null,
       "outputs": {},
       "events_count": 10,
-      "duration_seconds": 0.416,
+      "duration_seconds": 0.745,
       "passed": true,
-      "target_key": "CA-CA04-P05",
+      "target_key": "CA-CB06-P05",
       "expected": {
-        "ref": "CA-CA04-P05",
-        "label": "CrossApp Eval Module CA04 05",
+        "ref": "CA-CB06-P05",
+        "label": "CrossApp Eval Module CB06 05",
         "price": "50.25"
       },
       "before": null,
       "after": {
-        "ref": "CA-CA04-P05",
-        "label": "CrossApp Eval Module CA04 05",
+        "ref": "CA-CB06-P05",
+        "label": "CrossApp Eval Module CB06 05",
         "price": "50.25"
       },
       "changed": true,

@@ -1,0 +1,230 @@
+{
+  "version": "1",
+  "id": "e151b4b2-38b6-47c9-81e6-7dc187469a91",
+  "events": [
+    {
+      "kind": "navigate",
+      "url": "http://workflowcapture-dolibarr-app-1/",
+      "timestamp": 1798703041.2442327,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "fill",
+      "url": "http://workflowcapture-dolibarr-app-1/",
+      "timestamp": 1798703041.4028351,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#username"
+        }
+      ],
+      "value": "admin"
+    },
+    {
+      "kind": "click",
+      "url": "http://workflowcapture-dolibarr-app-1/",
+      "timestamp": 1798703041.4511354,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Login",
+          "role": "button"
+        },
+        {
+          "kind": "css",
+          "value": "input.button"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://workflowcapture-dolibarr-app-1/admin/index.php?mainmenu=home&leftmenu=setup&mesg=setupnotcomplete",
+      "timestamp": 1798703041.5004032,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://workflowcapture-dolibarr-app-1/admin/index.php?mainmenu=home&leftmenu=setup&mesg=setupnotcomplete",
+      "timestamp": 1798703041.6615982,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Third parties",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "Third parties"
+        },
+        {
+          "kind": "css",
+          "value": "#mainmenua_companies"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/index.php?mainmenu=companies&leftmenu=",
+      "timestamp": 1798703041.6860666,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/index.php?mainmenu=companies&leftmenu=",
+      "timestamp": 1798703041.8611171,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "New Customer",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "New Customer"
+        },
+        {
+          "kind": "css",
+          "value": "div.menu_contenu.menu_contenu_societe_card:nth-of-type(8) > a.vsmenu"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/card.php?leftmenu=customers&action=create&type=c",
+      "timestamp": 1798703041.9032435,
+      "context": {
+        "navigation_source": "ui"
+      }
+    },
+    {
+      "kind": "fill",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/card.php?leftmenu=customers&action=create&type=c",
+      "timestamp": 1798703042.0256772,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#name"
+        }
+      ],
+      "value": "Harbor Lane Optics 1231074400"
+    },
+    {
+      "kind": "fill",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/card.php?leftmenu=customers&action=create&type=c",
+      "timestamp": 1798703042.0328157,
+      "selectors": [
+        {
+          "kind": "label",
+          "value": "Alias name (commercial, trademark, ...)"
+        },
+        {
+          "kind": "css",
+          "value": "#name_alias_input"
+        }
+      ],
+      "value": "Harbor Optics"
+    },
+    {
+      "kind": "fill",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/card.php?leftmenu=customers&action=create&type=c",
+      "timestamp": 1798703042.0406656,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#address"
+        }
+      ],
+      "value": "12 Harbor Lane"
+    },
+    {
+      "kind": "fill",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/card.php?leftmenu=customers&action=create&type=c",
+      "timestamp": 1798703042.0480697,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#zipcode"
+        }
+      ],
+      "value": "02110"
+    },
+    {
+      "kind": "fill",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/card.php?leftmenu=customers&action=create&type=c",
+      "timestamp": 1798703042.0573618,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#town"
+        }
+      ],
+      "value": "Boston"
+    },
+    {
+      "kind": "fill",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/card.php?leftmenu=customers&action=create&type=c",
+      "timestamp": 1798703042.066959,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#phone"
+        }
+      ],
+      "value": "+16175550110"
+    },
+    {
+      "kind": "fill",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/card.php?leftmenu=customers&action=create&type=c",
+      "timestamp": 1798703042.0749002,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#email"
+        }
+      ],
+      "value": "contact.1231074400@harborlane.example.test"
+    },
+    {
+      "kind": "fill",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/card.php?leftmenu=customers&action=create&type=c",
+      "timestamp": 1798703042.109767,
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#url"
+        }
+      ],
+      "value": "https://harborlane.example.test"
+    },
+    {
+      "kind": "click",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/card.php?leftmenu=customers&action=create&type=c",
+      "timestamp": 1798703042.1111095,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Create third party",
+          "role": "button"
+        },
+        {
+          "kind": "css",
+          "value": "input[name=\"save\"]"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://workflowcapture-dolibarr-app-1/societe/card.php?id=__ID__&socid=195",
+      "timestamp": 1798703042.1690855,
+      "context": {
+        "navigation_source": "ui"
+      }
+    }
+  ]
+}

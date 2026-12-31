@@ -1,0 +1,128 @@
+{
+  "application": "Kanboard",
+  "workflows": [
+    {
+      "workflow_id": "kanboard_create_project",
+      "category": "create_project",
+      "spec_risk": "write",
+      "compiled_risk": "write",
+      "recorded_events": 7,
+      "compile_status": "succeeded",
+      "compile_error": null,
+      "compile_attempts": 1,
+      "compile_duration_seconds": 5.134,
+      "compile_total_tokens": 3420,
+      "compile_final_tokens": 3420,
+      "postconditions": [
+        {
+          "kind": "url_template",
+          "value": "http://127.0.0.1:18683/project/*"
+        }
+      ],
+      "has_url_template_postcondition": true,
+      "warnings": [
+        "No field reads were recorded on the project record page at the end of the recording, so no outputs are defined."
+      ],
+      "passed_runs": 3,
+      "total_runs": 3,
+      "success_rate": 1.0,
+      "mean_exec_duration_seconds": 0.349,
+      "invalid_rejected_before_browser": true,
+      "unapproved_refused_before_browser": true,
+      "rejected_by_application_passed": true,
+      "unrelated_all_unchanged": true
+    },
+    {
+      "workflow_id": "kanboard_create_task",
+      "category": "create_task",
+      "spec_risk": "write",
+      "compiled_risk": "write",
+      "recorded_events": 8,
+      "compile_status": "succeeded",
+      "compile_error": null,
+      "compile_attempts": 1,
+      "compile_duration_seconds": 6.289,
+      "compile_total_tokens": 3774,
+      "compile_final_tokens": 3774,
+      "postconditions": [],
+      "has_url_template_postcondition": false,
+      "warnings": [
+        "No output was read from the final page; the workflow has no outputs.",
+        "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL."
+      ],
+      "passed_runs": 0,
+      "total_runs": 3,
+      "success_rate": 0.0,
+      "mean_exec_duration_seconds": 0.475,
+      "invalid_rejected_before_browser": true,
+      "unapproved_refused_before_browser": true,
+      "rejected_by_application_passed": true,
+      "unrelated_all_unchanged": true
+    },
+    {
+      "workflow_id": "kanboard_edit_task",
+      "category": "edit_task",
+      "spec_risk": "write",
+      "compiled_risk": "write",
+      "recorded_events": 9,
+      "compile_status": "succeeded",
+      "compile_error": null,
+      "compile_attempts": 1,
+      "compile_duration_seconds": 6.877,
+      "compile_total_tokens": 3993,
+      "compile_final_tokens": 3993,
+      "postconditions": [],
+      "has_url_template_postcondition": false,
+      "warnings": [
+        "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL."
+      ],
+      "passed_runs": 0,
+      "total_runs": 3,
+      "success_rate": 0.0,
+      "mean_exec_duration_seconds": 0.802,
+      "invalid_rejected_before_browser": true,
+      "unapproved_refused_before_browser": true,
+      "rejected_by_application_passed": true,
+      "unrelated_all_unchanged": true
+    },
+    {
+      "workflow_id": "kanboard_find_task",
+      "category": "find_task",
+      "spec_risk": "read",
+      "compiled_risk": "read",
+      "recorded_events": 6,
+      "compile_status": "succeeded",
+      "compile_error": null,
+      "compile_attempts": 1,
+      "compile_duration_seconds": 4.391,
+      "compile_total_tokens": 3227,
+      "compile_final_tokens": 3227,
+      "postconditions": [],
+      "has_url_template_postcondition": false,
+      "warnings": [
+        "No outputs are specified because no field read was recorded on the resulting record page."
+      ],
+      "passed_runs": 3,
+      "total_runs": 3,
+      "success_rate": 1.0,
+      "mean_exec_duration_seconds": 0.576,
+      "invalid_rejected_before_browser": true,
+      "unapproved_refused_before_browser": null,
+      "rejected_by_application_passed": null,
+      "unrelated_all_unchanged": true
+    }
+  ],
+  "totals": {
+    "workflow_count": 4,
+    "compile_succeeded": 4,
+    "total_compile_attempts": 4,
+    "total_compile_tokens": 14414,
+    "total_final_attempt_tokens": 14414,
+    "total_passed_runs": 6,
+    "total_runs": 12,
+    "overall_success_rate": 0.5,
+    "all_invalid_rejected": true,
+    "all_rejected_by_app_verified": true,
+    "all_unrelated_unchanged": true
+  }
+}

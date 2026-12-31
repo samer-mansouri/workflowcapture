@@ -1,0 +1,226 @@
+{
+  "generated_at": "2026-12-31T07:45:30+00:00",
+  "tag": "1231074400",
+  "recording": {
+    "events": 18,
+    "interactions": 13
+  },
+  "compilation": {
+    "model": "gpt-4.1",
+    "seconds": 11.25,
+    "usage": {
+      "prompt_tokens": 6660,
+      "completion_tokens": 2133,
+      "total_tokens": 8793,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    },
+    "actions": 14,
+    "parameters": [
+      "address",
+      "alias_name",
+      "customer_name",
+      "email",
+      "phone",
+      "town",
+      "url",
+      "username",
+      "zipcode"
+    ],
+    "postconditions": [
+      {
+        "kind": "url_template",
+        "selectors": null,
+        "value": "http://workflowcapture-dolibarr-app-1/societe/card.php?id=*&socid=*",
+        "variable": null
+      }
+    ],
+    "warnings": []
+  },
+  "runs": [
+    {
+      "customer": "Juniper Creek Foods 1231074400",
+      "execution_id": "3a444a90-6961-4c13-a4fb-79172f06311a",
+      "reported_status": "succeeded",
+      "error": null,
+      "seconds": 3.08,
+      "application_changes": {
+        "added": [
+          "196"
+        ],
+        "removed": [],
+        "modified": []
+      },
+      "field_mismatches": {},
+      "repaired_steps": [],
+      "passed": true
+    },
+    {
+      "customer": "Atelier Beauséjour 1231074400",
+      "execution_id": "c40d0287-d3bc-41b1-89d2-62f23e518ab9",
+      "reported_status": "succeeded",
+      "error": null,
+      "seconds": 2.56,
+      "application_changes": {
+        "added": [
+          "197"
+        ],
+        "removed": [],
+        "modified": []
+      },
+      "field_mismatches": {},
+      "repaired_steps": [],
+      "passed": true
+    },
+    {
+      "customer": "Northwind & Sons Logistics 1231074400",
+      "execution_id": "e98883b7-9b85-40d2-bba2-99903fe8221a",
+      "reported_status": "succeeded",
+      "error": null,
+      "seconds": 2.57,
+      "application_changes": {
+        "added": [
+          "198"
+        ],
+        "removed": [],
+        "modified": []
+      },
+      "field_mismatches": {},
+      "repaired_steps": [],
+      "passed": true
+    },
+    {
+      "customer": "Kestrel Data GmbH 1231074400",
+      "execution_id": "675e5443-47d3-4a53-a991-d48f58150206",
+      "reported_status": "succeeded",
+      "error": null,
+      "seconds": 3.06,
+      "application_changes": {
+        "added": [
+          "199"
+        ],
+        "removed": [],
+        "modified": []
+      },
+      "field_mismatches": {},
+      "repaired_steps": [],
+      "passed": true
+    },
+    {
+      "customer": "Sidi Marine Services 1231074400",
+      "execution_id": "b388ad06-7156-4328-abac-48d8c0f0579c",
+      "reported_status": "succeeded",
+      "error": null,
+      "seconds": 2.56,
+      "application_changes": {
+        "added": [
+          "200"
+        ],
+        "removed": [],
+        "modified": []
+      },
+      "field_mismatches": {},
+      "repaired_steps": [],
+      "passed": true
+    }
+  ],
+  "recovery": {
+    "customer": "Juniper Creek Foods 1231074400-R",
+    "execution_id": "694557fe-ed85-4e58-a090-9c3f6913d1cc",
+    "reported_status": "succeeded",
+    "error": null,
+    "seconds": 11.7,
+    "application_changes": {
+      "added": [
+        "201"
+      ],
+      "removed": [],
+      "modified": []
+    },
+    "field_mismatches": {},
+    "repaired_steps": [
+      "click_new_customer"
+    ],
+    "passed": true
+  },
+  "failure_checks": [
+    {
+      "check": "missing required input",
+      "expected": "422",
+      "observed": "422",
+      "application_changes": {
+        "added": [],
+        "removed": [],
+        "modified": []
+      },
+      "passed": true
+    },
+    {
+      "check": "write without approval",
+      "expected": "409",
+      "observed": "409",
+      "application_changes": {
+        "added": [],
+        "removed": [],
+        "modified": []
+      },
+      "passed": true
+    },
+    {
+      "check": "invalid workflow definition",
+      "expected": "422",
+      "observed": "422",
+      "application_changes": {
+        "added": [],
+        "removed": [],
+        "modified": []
+      },
+      "passed": true
+    },
+    {
+      "check": "input refused by the application",
+      "expected": "uncertain",
+      "observed": "uncertain",
+      "error": "write dispatched but not confirmed: condition timed out",
+      "application_changes": {
+        "added": [],
+        "removed": [],
+        "modified": []
+      },
+      "passed": true
+    },
+    {
+      "check": "unexpected state after a rejected sign-in",
+      "expected": "failed or uncertain",
+      "observed": "uncertain",
+      "error": "action click_third_parties failed: no unique selector match: selector matched 0 elements; expected exactly one; selector matched 0 elements; expected exactly one; selector matched 0 elements; expected exactly one",
+      "application_changes": {
+        "added": [],
+        "removed": [],
+        "modified": []
+      },
+      "passed": true
+    },
+    {
+      "check": "missing Save button",
+      "expected": "failed or uncertain",
+      "observed": "uncertain",
+      "error": "action click_create_third_party failed: no unique selector match: selector matched 0 elements; expected exactly one",
+      "application_changes": {
+        "added": [],
+        "removed": [],
+        "modified": []
+      },
+      "passed": true
+    }
+  ],
+  "passed": true
+}

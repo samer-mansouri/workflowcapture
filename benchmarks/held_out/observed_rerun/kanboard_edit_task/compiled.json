@@ -1,0 +1,247 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "duration_seconds": 6.877,
+  "usage": {
+    "prompt_tokens": 2803,
+    "completion_tokens": 1190,
+    "total_tokens": 3993,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2803,
+      "completion_tokens": 1190,
+      "total_tokens": 3993,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "edit_task_description_and_estimate",
+    "name": "Edit Task Description and Estimate",
+    "objective": "Edit the description and original estimate for a specific task.",
+    "parameters": {
+      "task_name": {
+        "type": "string",
+        "required": true
+      },
+      "description": {
+        "type": "string",
+        "required": true
+      },
+      "original_estimate": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "navigate_list",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18683/list/1",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "open_task_record",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "${task_name}",
+            "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "${task_name}"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "open_edit_task",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Edit the task",
+            "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "Edit the task"
+          },
+          {
+            "kind": "css",
+            "value": "ul:nth-of-type(2) > li:nth-of-type(1) > a.js-modal-large"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "fill_description",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Description"
+          },
+          {
+            "kind": "css",
+            "value": "textarea[name=\"description\"]"
+          }
+        ],
+        "value": "${description}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 6"
+        ]
+      },
+      {
+        "id": "fill_original_estimate",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Original estimate"
+          },
+          {
+            "kind": "css",
+            "value": "#form-time_estimated"
+          }
+        ],
+        "value": "${original_estimate}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 7"
+        ]
+      },
+      {
+        "id": "save_task",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Save",
+            "role": "button"
+          },
+          {
+            "kind": "text",
+            "value": "Save"
+          },
+          {
+            "kind": "css",
+            "value": "div.task-form-bottom:nth-of-type(4) > div[data-params=\"{\\\"submitLabel\\\":\\\"Save\\\",\\\"orLabel\\\":\\\"or\\\",\\\"cancelLabel\\\":\\\"cancel\\\",\\\"color\\\":\\\"blue\\\",\\\"tabindex\\\":null,\\\"disabled\\\":false}\"] > div.form-actions > button.btn.btn-blue"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 8"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [],
+    "evidence": [
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: click",
+      "capture event 4: navigate",
+      "capture event 5: click",
+      "capture event 6: fill",
+      "capture event 7: fill",
+      "capture event 8: click",
+      "capture event 9: navigate"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "The workflow begins by navigating directly to the task list page. Only the second navigation event goes to a page with a valid origin for subsequent actions.",
+      "action_id": "navigate_list",
+      "evidence": [
+        "event 2"
+      ]
+    },
+    {
+      "explanation": "Clicking the link for the desired task uses a parameterized selector, as the task record is dynamic and selected by name. This is a read-only selection, not a mutating action.",
+      "action_id": "open_task_record",
+      "evidence": [
+        "event 3"
+      ]
+    },
+    {
+      "explanation": "Clicks on the 'Edit the task' link are needed to open the edit form for the task. This opens a modal or new view for further edits.",
+      "action_id": "open_edit_task",
+      "evidence": [
+        "event 5"
+      ]
+    },
+    {
+      "explanation": "Filling the Description field is a mutating (write) action, and requires a parameter for the new description value.",
+      "action_id": "fill_description",
+      "evidence": [
+        "event 6"
+      ]
+    },
+    {
+      "explanation": "Filling the Original estimate field is also a mutating action, and is parameterized for flexible input.",
+      "action_id": "fill_original_estimate",
+      "evidence": [
+        "event 7"
+      ]
+    },
+    {
+      "explanation": "Clicking the Save button submits the changes to the task. As this is a mutating action, it is marked as a side effect, and it is not retried.",
+      "action_id": "save_task",
+      "evidence": [
+        "event 8"
+      ]
+    }
+  ],
+  "warnings": [
+    "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL."
+  ],
+  "error": null
+}

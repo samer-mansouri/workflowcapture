@@ -1,0 +1,114 @@
+{
+  "version": "1",
+  "id": "822d1ba6-5b19-4af0-8bc4-4332ffa781b4",
+  "events": [
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/",
+      "timestamp": 1798702827.2021568,
+      "context": {
+        "navigation_source": "existing_tab"
+      }
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/board/1",
+      "timestamp": 1798702827.2760272,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18683/board/1",
+      "timestamp": 1798702827.3756204,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Add a new task",
+          "role": "link"
+        },
+        {
+          "kind": "css",
+          "value": "th[data-column-id=\"1\"] > div.board-column-expanded.board-column-expanded-header:nth-of-type(2) > div.board-add-icon > a.js-modal-large"
+        }
+      ]
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18683/board/1",
+      "timestamp": 1798702827.5077813,
+      "selectors": [
+        {
+          "kind": "label",
+          "value": "Title"
+        },
+        {
+          "kind": "css",
+          "value": "#form-title"
+        }
+      ],
+      "value": "HeldOut Demo Task"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18683/board/1",
+      "timestamp": 1798702827.5184326,
+      "selectors": [
+        {
+          "kind": "label",
+          "value": "Description"
+        },
+        {
+          "kind": "css",
+          "value": "textarea[name=\"description\"]"
+        }
+      ],
+      "value": "Demo task created during recording"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18683/board/1",
+      "timestamp": 1798702827.5510926,
+      "selectors": [
+        {
+          "kind": "label",
+          "value": "Original estimate"
+        },
+        {
+          "kind": "css",
+          "value": "#form-time_estimated"
+        }
+      ],
+      "value": "1"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18683/board/1",
+      "timestamp": 1798702827.552467,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Save",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Save"
+        },
+        {
+          "kind": "css",
+          "value": "button.btn.btn-blue"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/board/1",
+      "timestamp": 1798702827.6305423,
+      "context": {
+        "navigation_source": "ui"
+      }
+    }
+  ]
+}

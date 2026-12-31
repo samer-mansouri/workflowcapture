@@ -1,11 +1,11 @@
 {
   "version": "1",
-  "id": "672561c3-20a4-4293-b158-e610cd20b67a",
+  "id": "2bc607bf-4e8f-4fd0-ad8c-49151688b9f8",
   "events": [
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798398855.491771,
+      "timestamp": 1798702805.1181848,
       "context": {
         "navigation_source": "existing_tab"
       }
@@ -13,7 +13,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798398855.5318105,
+      "timestamp": 1798702805.161573,
       "context": {
         "navigation_source": "native"
       }
@@ -21,7 +21,7 @@
     {
       "kind": "click",
       "url": "http://127.0.0.1:18682/",
-      "timestamp": 1798398856.0790472,
+      "timestamp": 1798702805.7371843,
       "selectors": [
         {
           "kind": "text",
@@ -36,7 +36,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/#Account",
-      "timestamp": 1798398856.080104,
+      "timestamp": 1798702805.740175,
       "context": {
         "navigation_source": "ui"
       }
@@ -44,7 +44,7 @@
     {
       "kind": "click",
       "url": "http://127.0.0.1:18682/#Account",
-      "timestamp": 1798398856.2718408,
+      "timestamp": 1798702805.9025197,
       "selectors": [
         {
           "kind": "role",
@@ -64,7 +64,7 @@
     {
       "kind": "navigate",
       "url": "http://127.0.0.1:18682/#Account/create",
-      "timestamp": 1798398856.2738447,
+      "timestamp": 1798702805.9031756,
       "context": {
         "navigation_source": "ui"
       }
@@ -72,19 +72,19 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18682/#Account/create",
-      "timestamp": 1798398856.4420166,
+      "timestamp": 1798702806.0774155,
       "selectors": [
         {
           "kind": "css",
           "value": "input[data-name=\"name\"]"
         }
       ],
-      "value": "CrossApp Espo Create CA04 Demo"
+      "value": "CrossApp Espo Create CB06 Demo"
     },
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18682/#Account/create",
-      "timestamp": 1798398856.4518394,
+      "timestamp": 1798702806.086228,
       "selectors": [
         {
           "kind": "css",
@@ -96,31 +96,31 @@
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18682/#Account/create",
-      "timestamp": 1798398856.4680908,
+      "timestamp": 1798702806.1006,
       "selectors": [
         {
           "kind": "css",
           "value": "input.form-control.email-address"
         }
       ],
-      "value": "demo.espo.create.ca04@example.test"
+      "value": "demo.espo.create.cb06@example.test"
     },
     {
       "kind": "fill",
       "url": "http://127.0.0.1:18682/#Account/create",
-      "timestamp": 1798398856.537803,
+      "timestamp": 1798702806.1536405,
       "selectors": [
         {
           "kind": "css",
           "value": "textarea[data-name=\"description\"]"
         }
       ],
-      "value": "Demo account creation CA04"
+      "value": "Demo account creation CB06"
     },
     {
       "kind": "click",
       "url": "http://127.0.0.1:18682/#Account/create",
-      "timestamp": 1798398856.5398695,
+      "timestamp": 1798702806.155654,
       "selectors": [
         {
           "kind": "role",
@@ -139,8 +139,8 @@
     },
     {
       "kind": "navigate",
-      "url": "http://127.0.0.1:18682/#Account/view/6b3163888e5de9b31",
-      "timestamp": 1798398856.6342936,
+      "url": "http://127.0.0.1:18682/#Account/view/6b3606d6329f9df14",
+      "timestamp": 1798702806.2707124,
       "context": {
         "navigation_source": "ui"
       }

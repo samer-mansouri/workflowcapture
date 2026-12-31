@@ -1,0 +1,102 @@
+{
+  "version": "1",
+  "id": "c5bf1724-7d34-4720-b941-b3249d7142ad",
+  "events": [
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/",
+      "timestamp": 1798702824.8425524,
+      "context": {
+        "navigation_source": "existing_tab"
+      }
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/",
+      "timestamp": 1798702824.869384,
+      "context": {
+        "navigation_source": "native"
+      }
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18683/",
+      "timestamp": 1798702824.9380891,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "New project",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "New project"
+        },
+        {
+          "kind": "css",
+          "value": "div.page-header > ul > li:nth-of-type(1) > a.js-modal-medium"
+        }
+      ]
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18683/",
+      "timestamp": 1798702824.9875054,
+      "selectors": [
+        {
+          "kind": "label",
+          "value": "Name"
+        },
+        {
+          "kind": "css",
+          "value": "#form-name"
+        }
+      ],
+      "value": "HeldOut Demo Project"
+    },
+    {
+      "kind": "fill",
+      "url": "http://127.0.0.1:18683/",
+      "timestamp": 1798702825.0177574,
+      "selectors": [
+        {
+          "kind": "label",
+          "value": "Identifier"
+        },
+        {
+          "kind": "css",
+          "value": "#form-identifier"
+        }
+      ],
+      "value": "HODP0"
+    },
+    {
+      "kind": "click",
+      "url": "http://127.0.0.1:18683/",
+      "timestamp": 1798702825.0192196,
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Save",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Save"
+        },
+        {
+          "kind": "css",
+          "value": "button.btn.btn-blue"
+        }
+      ]
+    },
+    {
+      "kind": "navigate",
+      "url": "http://127.0.0.1:18683/project/2",
+      "timestamp": 1798702825.0767837,
+      "context": {
+        "navigation_source": "ui"
+      }
+    }
+  ]
+}
