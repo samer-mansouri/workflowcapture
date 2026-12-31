@@ -83,7 +83,7 @@ The API validates structure, enforces a `1,000,000`-byte serialized recording li
   ```
   - `recording.version`: `"1"`
   - `recording.id`: `1..128` chars
-  - `recording.events`: `1..5000` events (`kind`: `"navigate" | "click" | "fill" | "select"`, `url`: `http`/`https` URL, `timestamp`: finite non-negative number, optional `selectors`, `value`, `context`)
+  - `recording.events`: `1..5000` events (`kind`: `"navigate" | "click" | "fill" | "select" | "observe"`, `url`: `http`/`https` URL, `timestamp`: finite non-negative number, optional `selectors`, `value`, `context`)
   - `name`: optional `1..256` chars
 - Response `201 Created` (`RawRecordingResponse`):
   ```json

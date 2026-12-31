@@ -58,6 +58,26 @@ def _raw_recording(recording_id: str = "rec-1") -> dict:
                 "selectors": [{"kind": "label", "value": "Customer"}],
                 "value": "Alder Ridge Labs",
             },
+            {
+                "kind": "click",
+                "url": "https://example.test/form",
+                "timestamp": 103.0,
+                "selectors": [{"kind": "role", "role": "button", "value": "Save"}],
+            },
+            {
+                "kind": "observe",
+                "url": "https://example.test/form",
+                "timestamp": 104.0,
+                "selectors": [{"kind": "css", "value": "#customer-view"}],
+                "value": "Alder Ridge Labs",
+            },
+            {
+                "kind": "observe",
+                "url": "https://example.test/form",
+                "timestamp": 105.0,
+                "selectors": [{"kind": "css", "value": "#token-view"}],
+                "value": "Bearer leaked_tok_12345",
+            },
         ],
     }
 
@@ -86,7 +106,7 @@ def test_raw_recording_redacts_lists_gets_and_enforces_size_and_project_scope():
     assert created.status_code == 201
     body = created.json()
     assert body["recording_id"] == "rec-1"
-    assert body["event_count"] == 3
+    assert body["event_count"] == 6
     assert body["size_bytes"] > 0
 
     stored_text = created.text
@@ -94,9 +114,13 @@ def test_raw_recording_redacts_lists_gets_and_enforces_size_and_project_scope():
     assert "tok123" not in stored_text
     assert "MySecretPass!" not in stored_text
     assert "leak" not in stored_text
+    assert "leaked_tok_12345" not in stored_text
     assert "Alder Ridge Labs" in stored_text
     assert body["recording"]["events"][0]["url"] == "https://example.test/login?page=1"
     assert body["recording"]["events"][1].get("value") is None
+    assert body["recording"]["events"][4]["kind"] == "observe"
+    assert body["recording"]["events"][4]["value"] == "Alder Ridge Labs"
+    assert body["recording"]["events"][5].get("value") is None
 
     listed = client.get("/v1/recordings/raw", headers=_headers("p1", "test-api-key-000001"))
     assert listed.status_code == 200

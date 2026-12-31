@@ -428,3 +428,230 @@ async def test_read_workflow_ending_on_record_page_warns_without_fabricating_out
     result = await compile_recording(capture, FixtureProvider(payload))
     assert result.workflow.outputs == []
     assert any("record page" in w.lower() and "no output" in w.lower() for w in result.warnings)
+
+
+@run_async
+async def test_compile_derives_text_equals_from_observe_when_no_url_postcondition():
+    capture = {
+        "version": "1",
+        "id": "cap-inline-observe",
+        "events": [
+            {"kind": "navigate", "url": "https://example.test/profile", "timestamp": 1},
+            {"kind": "fill", "url": "https://example.test/profile", "timestamp": 2,
+             "selectors": [{"kind": "label", "value": "Name"}, {"kind": "css", "value": "#name"}],
+             "value": "Alice"},
+            {"kind": "fill", "url": "https://example.test/profile", "timestamp": 3,
+             "selectors": [{"kind": "label", "value": "Note"}, {"kind": "css", "value": "#note"}],
+             "value": "Static Note"},
+            {"kind": "click", "url": "https://example.test/profile", "timestamp": 4,
+             "selectors": [{"kind": "role", "role": "button", "value": "Save"}, {"kind": "css", "value": "#save"}]},
+            {"kind": "observe", "url": "https://example.test/profile", "timestamp": 5,
+             "selectors": [{"kind": "css", "value": "#view-name"}], "value": "Alice"},
+            {"kind": "observe", "url": "https://example.test/profile", "timestamp": 6,
+             "selectors": [{"kind": "css", "value": "#view-note"}], "value": "Static Note"},
+        ],
+    }
+    payload = {
+        "workflow": {
+            "version": "1", "id": "inline_save", "name": "Inline Save", "objective": "Save profile",
+            "parameters": {"name": {"type": "string", "required": True, "min_length": 1}},
+            "outputs": [], "preconditions": [], "postconditions": [],
+            "evidence": ["event 1", "event 2", "event 3", "event 4", "event 5"],
+            "risk": "write", "review_required": True,
+            "actions": [
+                {"id": "go", "kind": "navigate", "url": "https://example.test/profile", "evidence": ["event 1"]},
+                {"id": "fill_name", "kind": "fill", "selectors": [{"kind": "label", "value": "Name"}],
+                 "value": "${name}", "side_effect": False, "evidence": ["event 2"]},
+                {"id": "fill_note", "kind": "fill", "selectors": [{"kind": "label", "value": "Note"}],
+                 "value": "Static Note", "side_effect": False, "evidence": ["event 3"]},
+                {"id": "save", "kind": "click", "selectors": [{"kind": "role", "role": "button", "value": "Save"}],
+                 "side_effect": True, "evidence": ["event 4"]},
+            ],
+        },
+        "decisions": [{"action_id": "save", "explanation": "Save profile inline.", "evidence": ["event 4", "event 5"]}],
+        "warnings": [],
+    }
+    result = await compile_recording(capture, FixtureProvider(payload))
+    assert [c.model_dump(exclude_none=True) for c in result.workflow.postconditions] == [
+        {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#view-name"}], "value": "${name}"}
+    ]
+    assert not any("could not derive url postcondition" in w.lower() for w in result.warnings)
+
+
+@run_async
+async def test_compile_prefers_url_template_over_observe_and_skips_observe_for_nav_and_risk():
+    # 1. URL evidence keeps priority even when an observe event appears between click and navigate.
+    nav_capture = {
+        "version": "1",
+        "id": "cap-url-prio",
+        "events": [
+            {"kind": "navigate", "url": "https://example.test/edit", "timestamp": 1},
+            {"kind": "fill", "url": "https://example.test/edit", "timestamp": 2,
+             "selectors": [{"kind": "label", "value": "Name"}], "value": "Alice"},
+            {"kind": "click", "url": "https://example.test/edit", "timestamp": 3,
+             "selectors": [{"kind": "role", "role": "button", "value": "Save"}]},
+            {"kind": "observe", "url": "https://example.test/edit", "timestamp": 4,
+             "selectors": [{"kind": "css", "value": "#view-name"}], "value": "Alice"},
+            {"kind": "navigate", "url": "https://example.test/view/42", "timestamp": 5,
+             "context": {"navigation_source": "ui"}},
+        ],
+    }
+    nav_payload = {
+        "workflow": {
+            "version": "1", "id": "save_nav", "name": "Save Nav", "objective": "Save and view",
+            "parameters": {"name": {"type": "string", "required": True}},
+            "outputs": [], "preconditions": [], "postconditions": [],
+            "evidence": ["event 1", "event 2", "event 3", "event 4", "event 5"],
+            "risk": "write", "review_required": True,
+            "actions": [
+                {"id": "go", "kind": "navigate", "url": "https://example.test/edit", "evidence": ["event 1"]},
+                {"id": "fill_name", "kind": "fill", "selectors": [{"kind": "label", "value": "Name"}],
+                 "value": "${name}", "side_effect": False, "evidence": ["event 2"]},
+                {"id": "save", "kind": "click", "selectors": [{"kind": "role", "role": "button", "value": "Save"}],
+                 "side_effect": True, "evidence": ["event 3"]},
+            ],
+        },
+        "decisions": [{"action_id": "save", "explanation": "Save form.", "evidence": ["event 3"]}],
+        "warnings": [],
+    }
+    nav_res = await compile_recording(nav_capture, FixtureProvider(nav_payload))
+    assert [(c.kind, c.value) for c in nav_res.workflow.postconditions] == [
+        ("url_template", "https://example.test/view/*")
+    ]
+
+    # 1b. Transition tracking skips observe events when checking post-navigation assertions,
+    #     and default workflow evidence preserves 1-based indices including observe.
+    post_nav_check_payload = {
+        "workflow": {
+            "version": "1", "id": "save_nav_check", "name": "Save Nav", "objective": "Save and view",
+            "parameters": {"name": {"type": "string", "required": True}},
+            "outputs": [], "preconditions": [], "postconditions": [],
+            "evidence": [],
+            "risk": "write", "review_required": True,
+            "actions": [
+                {"id": "go", "kind": "navigate", "url": "https://example.test/edit", "evidence": ["event 1"]},
+                {"id": "fill_name", "kind": "fill", "selectors": [{"kind": "label", "value": "Name"}],
+                 "value": "${name}", "side_effect": False, "evidence": ["event 2"]},
+                {"id": "save", "kind": "click", "selectors": [{"kind": "role", "role": "button", "value": "Save"}],
+                 "side_effect": True, "evidence": ["event 3"]},
+                {"id": "bad_assert", "kind": "assert",
+                 "condition": {"kind": "visible", "selectors": [{"kind": "role", "role": "button", "value": "Save"}]}},
+            ],
+        },
+        "decisions": [{"action_id": "save", "explanation": "Save form.", "evidence": ["event 3"]}],
+        "warnings": [],
+    }
+    with pytest.raises(ValueError, match="could not be compiled"):
+        await compile_recording(nav_capture, FixtureProvider(post_nav_check_payload))
+
+    no_ev_payload = dict(nav_payload)
+    no_ev_payload["workflow"] = dict(nav_payload["workflow"], evidence=[])
+    ev_res = await compile_recording(nav_capture, FixtureProvider(no_ev_payload))
+    assert ev_res.workflow.evidence[3] == "capture event 4: observe"
+    assert ev_res.workflow.evidence[4] == "capture event 5: navigate"
+
+    # 2. Observe event never satisfies cited recorded event for an interactive action.
+    bad_cite_payload = {
+        "workflow": {
+            "version": "1", "id": "bad_cite", "name": "Bad Cite", "objective": "Click",
+            "parameters": {"name": {"type": "string", "required": True}},
+            "outputs": [], "preconditions": [], "postconditions": [],
+            "evidence": ["event 1"], "risk": "write", "review_required": True,
+            "actions": [
+                {"id": "go", "kind": "navigate", "url": "https://example.test/edit", "evidence": ["event 1"]},
+                {"id": "bad_click", "kind": "click", "selectors": [{"kind": "css", "value": "#view-name"}],
+                 "side_effect": True, "evidence": ["event 4"]},
+            ],
+        },
+        "decisions": [{"action_id": "bad_click", "explanation": "Wrongly cited observe.", "evidence": ["event 4"]}],
+        "warnings": [],
+    }
+    with pytest.raises(ValueError, match="could not be compiled"):
+        await compile_recording(nav_capture, FixtureProvider(bad_cite_payload))
+
+    # 3. Observe events do not count toward risk inference on read workflows.
+    read_capture = {
+        "version": "1",
+        "id": "cap-read-observe",
+        "events": [
+            {"kind": "navigate", "url": "https://example.test/search", "timestamp": 1},
+            {"kind": "fill", "url": "https://example.test/search", "timestamp": 2,
+             "selectors": [{"kind": "label", "value": "Search"}], "value": "Acme"},
+            {"kind": "click", "url": "https://example.test/search", "timestamp": 3,
+             "selectors": [{"kind": "role", "role": "button", "value": "Search"}]},
+            {"kind": "observe", "url": "https://example.test/search", "timestamp": 4,
+             "selectors": [{"kind": "css", "value": "#edit-result-banner"}], "value": "Acme"},
+        ],
+    }
+    read_payload = {
+        "workflow": {
+            "version": "1", "id": "search_read", "name": "Search", "objective": "Search",
+            "parameters": {"q": {"type": "string", "required": True}},
+            "outputs": [], "preconditions": [], "postconditions": [],
+            "evidence": ["event 1", "event 2", "event 3", "event 4"],
+            "risk": "read", "review_required": False,
+            "actions": [
+                {"id": "go", "kind": "navigate", "url": "https://example.test/search", "evidence": ["event 1"]},
+                {"id": "fill_q", "kind": "fill", "selectors": [{"kind": "label", "value": "Search"}],
+                 "value": "${q}", "side_effect": False, "evidence": ["event 2"]},
+                {"id": "search", "kind": "click", "selectors": [{"kind": "role", "role": "button", "value": "Search"}],
+                 "side_effect": False, "evidence": ["event 3"]},
+            ],
+        },
+        "decisions": [{"action_id": "search", "explanation": "Run search.", "evidence": ["event 3"]}],
+        "warnings": [],
+    }
+    read_provider = FixtureProvider(read_payload)
+    read_res = await compile_recording(read_capture, read_provider)
+    assert read_res.workflow.risk == "read"
+    assert read_res.workflow.review_required is False
+    assert '"observe" events' in read_provider.calls[0]
+
+
+@run_async
+async def test_compile_ignores_observe_outside_final_write_window_and_warns_when_unparameterized():
+    capture = {
+        "version": "1",
+        "id": "cap-window",
+        "events": [
+            {"kind": "navigate", "url": "https://example.test/profile", "timestamp": 1},
+            {"kind": "fill", "url": "https://example.test/profile", "timestamp": 2,
+             "selectors": [{"kind": "label", "value": "Name"}], "value": "Alice"},
+            {"kind": "click", "url": "https://example.test/profile", "timestamp": 3,
+             "selectors": [{"kind": "role", "role": "button", "value": "Preview"}]},
+            {"kind": "observe", "url": "https://example.test/profile", "timestamp": 4,
+             "selectors": [{"kind": "css", "value": "#preview-name"}], "value": "Alice"},
+            {"kind": "click", "url": "https://example.test/profile", "timestamp": 5,
+             "selectors": [{"kind": "role", "role": "button", "value": "Save"}]},
+            {"kind": "observe", "url": "https://example.test/profile", "timestamp": 6,
+             "selectors": [{"kind": "css", "value": "#static-status"}], "value": "Done"},
+            {"kind": "click", "url": "https://example.test/profile", "timestamp": 7,
+             "selectors": [{"kind": "role", "role": "button", "value": "Close"}]},
+            {"kind": "observe", "url": "https://example.test/profile", "timestamp": 8,
+             "selectors": [{"kind": "css", "value": "#later-name"}], "value": "Alice"},
+        ],
+    }
+    payload = {
+        "workflow": {
+            "version": "1", "id": "save_only", "name": "Save", "objective": "Save",
+            "parameters": {"name": {"type": "string", "required": True}},
+            "outputs": [], "preconditions": [], "postconditions": [],
+            "evidence": ["event 1"], "risk": "write", "review_required": True,
+            "actions": [
+                {"id": "go", "kind": "navigate", "url": "https://example.test/profile", "evidence": ["event 1"]},
+                {"id": "fill_name", "kind": "fill", "selectors": [{"kind": "label", "value": "Name"}],
+                 "value": "${name}", "side_effect": False, "evidence": ["event 2"]},
+                {"id": "preview", "kind": "click", "selectors": [{"kind": "role", "role": "button", "value": "Preview"}],
+                 "side_effect": False, "evidence": ["event 3"]},
+                {"id": "save", "kind": "click", "selectors": [{"kind": "role", "role": "button", "value": "Save"}],
+                 "side_effect": True, "evidence": ["event 5"]},
+                {"id": "close", "kind": "click", "selectors": [{"kind": "role", "role": "button", "value": "Close"}],
+                 "side_effect": False, "evidence": ["event 7"]},
+            ],
+        },
+        "decisions": [{"action_id": "save", "explanation": "Save.", "evidence": ["event 5"]}],
+        "warnings": [],
+    }
+    result = await compile_recording(capture, FixtureProvider(payload))
+    assert result.workflow.postconditions == []
+    assert any("could not derive url postcondition" in w.lower() for w in result.warnings)

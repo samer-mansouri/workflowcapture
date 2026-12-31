@@ -21,7 +21,7 @@ from .schema import (
 
 _SENSITIVE = SENSITIVE_KEY_RE
 _SENSITIVE_QUERY = SENSITIVE_QUERY_KEY_RE
-_ALLOWED_KINDS = {"navigate", "click", "fill", "select"}
+_ALLOWED_KINDS = {"navigate", "click", "fill", "select", "observe"}
 
 
 class Recorder:
@@ -34,6 +34,7 @@ class Recorder:
         self._events: list[dict[str, Any]] = []
         self._pages: set[Any] = set()
         self._pending_navigation: dict[Any, str] = {}
+        self._observe_open: dict[Any, bool] = {}
         self._started = False
         self._stopped = False
 
@@ -89,6 +90,7 @@ class Recorder:
     def _on_navigation(self, page: Any, frame: Any) -> None:
         if getattr(frame, "parent_frame", None) is not None:
             return
+        self._observe_open[page] = False
         url = getattr(page, "url", "")
         if callable(url):
             url = url()
@@ -103,16 +105,31 @@ class Recorder:
         if not page or frame != page.main_frame or not self._is_allowed(frame.url):
             return
         kind = payload.get("kind")
-        if kind not in {"click", "fill", "select"}:
+        if kind not in {"click", "fill", "select", "observe"}:
             return
         url = frame.url
         selectors = self._clean_selectors(payload.get("selectors"))
+        if kind == "observe":
+            selectors = [sel for sel in selectors if sel["kind"] == "css"]
         if not selectors:
             return
-        if kind == "click" and page is not None:
+        if kind == "click":
             self._pending_navigation[page] = "ui"
-        value = payload.get("value") if kind in {"fill", "select"} else None
+            self._observe_open[page] = True
+        elif kind in {"fill", "select"}:
+            self._observe_open[page] = False
+        elif not self._observe_open.get(page, False):
+            return
+        value = payload.get("value") if kind in {"fill", "select", "observe"} else None
         if value is not None and not isinstance(value, str):
+            return
+        if kind == "observe" and (
+            not isinstance(value, str)
+            or len(value) < 3
+            or len(value) > 500
+            or _SENSITIVE.search(value)
+            or SENSITIVE_VALUE_RE.search(value)
+        ):
             return
         self._append(kind, url, selectors=selectors, value=value)
 
@@ -196,6 +213,7 @@ _INIT_SCRIPT = r"""
 (() => {
   if (window.__workflowcapture_install) return;
   const sensitive = new RegExp(__SENSITIVE_KEY_PATTERN__, 'i');
+  const sensitiveValue = new RegExp(__SENSITIVE_VALUE_PATTERN__, 'i');
   const puaRe = /[\uE000-\uF8FF]|[\uDB80-\uDBFF][\uDC00-\uDFFF]/;
   const cssEscape = (window.CSS && CSS.escape) || (value => String(value).replace(/[^a-zA-Z0-9_-]/g, '\\$&'));
   const attrEscape = value => String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
@@ -432,11 +450,176 @@ _INIT_SCRIPT = r"""
     add('css', css(element));
     return result;
   };
+  // A value that becomes visible after a click is evidence that an in-page save was accepted.
+  const SKIP_OBSERVE_TAGS = new Set([
+    'script', 'style', 'template', 'option', 'input', 'textarea', 'select', 'noscript',
+  ]);
+  const FORM_CONTROL_SELECTOR = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+  const trackedFills = new Map();
+  let activeObserver = null;
+
+  const stopObserver = () => {
+    if (!activeObserver) return;
+    const obs = activeObserver;
+    activeObserver = null;
+    obs.observer.disconnect();
+    clearTimeout(obs.deadlineTimer);
+    if (obs.checkTimer !== null) clearTimeout(obs.checkTimer);
+    window.removeEventListener('pagehide', stopObserver, true);
+    window.removeEventListener('hashchange', stopObserver, true);
+    window.removeEventListener('popstate', stopObserver, true);
+  };
+
+  const hasVisibleAncestorChain = el => {
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      if (isHidden(cur)) return false;
+      cur = cur.parentElement;
+    }
+    return true;
+  };
+
+  const findDisplayedElements = targets => {
+    const found = new Map();
+    if (!targets.length || !document.body || !hasVisibleAncestorChain(document.body)) return found;
+    const targetSet = new Set(targets);
+    let minLen = Infinity;
+    for (const t of targetSet) {
+      if (t.length < minLen) minLen = t.length;
+    }
+    const visit = el => {
+      const subtreeMatched = new Set();
+      if (!(el instanceof Element)) return subtreeMatched;
+      const tag = el.localName;
+      if (!tag || SKIP_OBSERVE_TAGS.has(tag) || el.isContentEditable) return subtreeMatched;
+      if (isHidden(el)) return subtreeMatched;
+      if ((el.textContent || '').length < minLen) return subtreeMatched;
+      for (const child of Array.from(el.children || [])) {
+        const childMatched = visit(child);
+        for (const m of childMatched) subtreeMatched.add(m);
+      }
+      if (!el.querySelector(FORM_CONTROL_SELECTOR)) {
+        let hasBox = true;
+        if (typeof el.getBoundingClientRect === 'function') {
+          const rect = el.getBoundingClientRect();
+          hasBox = rect.width > 0 || rect.height > 0;
+        }
+        if (hasBox) {
+          const rawText = typeof el.innerText === 'string' ? el.innerText : el.textContent;
+          const txt = collapse(rawText);
+          if (targetSet.has(txt) && !subtreeMatched.has(txt)) {
+            subtreeMatched.add(txt);
+            if (!found.has(txt)) found.set(txt, el);
+          }
+        }
+      }
+      return subtreeMatched;
+    };
+    visit(document.body);
+    return found;
+  };
+
+  const startObserver = () => {
+    stopObserver();
+    const candidates = [];
+    for (const val of trackedFills.values()) {
+      if (!candidates.includes(val)) candidates.push(val);
+    }
+    if (!candidates.length) return;
+    const initialMatches = findDisplayedElements(candidates);
+    const pending = candidates.filter(val => !initialMatches.has(val));
+    if (!pending.length) return;
+
+    const clickUrl = location.href;
+    const emitted = new Set();
+    let emittedCount = 0;
+
+    const check = () => {
+      if (!activeObserver) return;
+      if (location.href !== clickUrl) {
+        stopObserver();
+        return;
+      }
+      const remaining = pending.filter(val => !emitted.has(val));
+      if (!remaining.length || emittedCount >= 5) {
+        stopObserver();
+        return;
+      }
+      const matches = findDisplayedElements(remaining);
+      for (const val of remaining) {
+        if (emittedCount >= 5) break;
+        const el = matches.get(val);
+        if (!el) continue;
+        const cssSel = css(el);
+        if (!cssSel) continue;
+        emitted.add(val);
+        emittedCount += 1;
+        window.__workflowcapture_record({
+          kind: 'observe',
+          selectors: [{kind: 'css', value: cssSel}],
+          value: val,
+        });
+      }
+      if (emittedCount >= 5 || emitted.size >= pending.length) {
+        stopObserver();
+      }
+    };
+
+    const scheduleCheck = () => {
+      if (!activeObserver || activeObserver.checkTimer !== null) return;
+      activeObserver.checkTimer = setTimeout(() => {
+        if (!activeObserver) return;
+        activeObserver.checkTimer = null;
+        check();
+      }, 50);
+    };
+    const observer = new MutationObserver(scheduleCheck);
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+    });
+    const deadlineTimer = setTimeout(() => {
+      check();
+      stopObserver();
+    }, 5000);
+    activeObserver = {observer, checkTimer: null, deadlineTimer};
+    window.addEventListener('pagehide', stopObserver, true);
+    window.addEventListener('hashchange', stopObserver, true);
+    window.addEventListener('popstate', stopObserver, true);
+  };
+
   const send = (kind, element, value) => {
     if (!element || !window.__workflowcapture_record) return;
-    const data = {kind, selectors: selectors(element)};
-    if (kind !== 'click') data.value = value ?? (element.value || '');
+    const sels = selectors(element);
+    if (!sels.length) {
+      if (kind === 'fill') trackedFills.delete(element);
+      return;
+    }
+    stopObserver();
+    const data = {kind, selectors: sels};
+    if (kind !== 'click') {
+      const rawValue = value ?? (element.value || '');
+      data.value = rawValue;
+      if (kind === 'fill') {
+        const collapsed = collapse(rawValue);
+        if (
+          collapsed.length >= 3 &&
+          collapsed.length <= 500 &&
+          rawValue.length <= 500 &&
+          !sensitive.test(rawValue) &&
+          !sensitive.test(collapsed) &&
+          !sensitiveValue.test(rawValue)
+        ) {
+          trackedFills.set(element, collapsed);
+        } else {
+          trackedFills.delete(element);
+        }
+      }
+    }
     window.__workflowcapture_record(data);
+    if (kind === 'click') startObserver();
   };
   let installed = false;
   window.__workflowcapture_install = () => {
@@ -462,4 +645,6 @@ _INIT_SCRIPT = r"""
   };
   window.__workflowcapture_install();
 })();
-""".replace("__SENSITIVE_KEY_PATTERN__", json.dumps(SENSITIVE_KEY_PATTERN))
+""".replace("__SENSITIVE_KEY_PATTERN__", json.dumps(SENSITIVE_KEY_PATTERN)).replace(
+    "__SENSITIVE_VALUE_PATTERN__", json.dumps(SENSITIVE_VALUE_RE.pattern)
+)
