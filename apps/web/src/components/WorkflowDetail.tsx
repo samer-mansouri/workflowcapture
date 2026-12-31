@@ -22,6 +22,9 @@ function defaultInputs(workflow: Workflow): Record<string, unknown> {
   )
 }
 
+// Names whose values must not be shown on screen while they are typed.
+const SENSITIVE_NAME = /pass(?:word|wd)?|secret|token|credential|api[_-]?key|private[_-]?key|(?:^|[_-])(?:pin|otp|cvv|cvc)(?:$|[_-])/i
+
 function parseParameterInput(raw: string | boolean, param: Parameter): unknown {
   if (param.type === 'boolean') return Boolean(raw)
   const str = String(raw)
@@ -376,8 +379,11 @@ export function WorkflowDetail({
                                 ? 'checkbox'
                                 : value.type === 'integer' || value.type === 'number'
                                   ? 'number'
-                                  : 'text'
+                                  : SENSITIVE_NAME.test(name)
+                                    ? 'password'
+                                    : 'text'
                             }
+                            autoComplete={SENSITIVE_NAME.test(name) ? 'off' : undefined}
                             step={value.type === 'integer' ? 1 : value.type === 'number' ? 'any' : undefined}
                             checked={value.type === 'boolean' ? Boolean(inputValues[name]) : undefined}
                             value={value.type === 'boolean' ? undefined : String(inputValues[name] ?? '')}
