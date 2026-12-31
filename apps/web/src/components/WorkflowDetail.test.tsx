@@ -248,4 +248,36 @@ describe('WorkflowDetail approval', () => {
     expect(container.textContent).toContain('workflow failed schema validation')
     expect(container.textContent).toContain('workflow.name')
   })
+
+  it('masks sensitive parameters in the run form', async () => {
+    const workflow = makeWorkflow('read')
+    workflow.definition.parameters = {
+      account_password: { type: 'string', required: true },
+      shipping: { type: 'string', required: true },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse([workflow])))
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    act(() =>
+      root?.render(
+        <WorkflowDetail
+          workflow={workflow}
+          credentials={credentials}
+          onBack={() => undefined}
+          onSaved={() => undefined}
+          onExecution={() => undefined}
+        />,
+      ),
+    )
+    await flush()
+
+    const inputs = Object.fromEntries(
+      Array.from(container.querySelectorAll('label.parameter-input')).map((label) => [
+        label.querySelector('code')?.textContent,
+        label.querySelector('input')?.type,
+      ]),
+    )
+    expect(inputs).toMatchObject({ account_password: 'password', shipping: 'text' })
+  })
 })

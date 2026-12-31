@@ -1,4 +1,4 @@
-import { SENSITIVE_KEY_RE } from './urls.js';
+import { SENSITIVE_KEY_RE, isSensitiveText } from './urls.js';
 
 export type Selector = { kind: 'role' | 'label' | 'text' | 'css'; value: string; role?: string };
 
@@ -19,7 +19,7 @@ export function collapse(value: string | null | undefined): string {
 }
 
 export function cleanValue(value: string | null | undefined): string | null {
-  return typeof value === 'string' && value.length > 0 && value.length <= MAX_SELECTOR_LENGTH && !SENSITIVE_KEY_RE.test(value)
+  return typeof value === 'string' && value.length > 0 && value.length <= MAX_SELECTOR_LENGTH && !isSensitiveText(value)
     ? value
     : null;
 }
@@ -36,13 +36,13 @@ function stableDataValue(attr: Attr): string | null {
   return stableValue(attr.value);
 }
 
-function cssEscape(value: string): string {
+export function cssEscape(value: string): string {
   return typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
     ? CSS.escape(value)
     : String(value).replace(/[^a-zA-Z0-9_-]/g, '\\$&');
 }
 
-function attrEscape(value: string): string {
+export function attrEscape(value: string): string {
   return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 

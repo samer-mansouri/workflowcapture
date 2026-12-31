@@ -533,6 +533,19 @@ def test_extension_observe_events() -> None:
                 assert obs["selectors"] == [{"kind": "css", "value": css}]
                 assert await page.locator(obs["selectors"][0]["value"]).count() == 1
 
+            # An error message that repeats the value is not evidence of a save.
+            captured.clear()
+            await page.locator("#f1").fill("Only In Alert")
+            await page.locator("#other-btn").click()
+            await page.evaluate("""() => {
+                const alert = document.createElement('div');
+                alert.setAttribute('role', 'alert');
+                alert.innerHTML = 'Refused: <b>Only In Alert</b>';
+                document.body.appendChild(alert);
+            }""")
+            await page.wait_for_timeout(200)
+            assert not any(m["event"]["kind"] == "observe" for m in captured)
+
             # Excluded containers must never produce observe events.
             captured.clear()
             await page.locator("#f1").fill("Excluded Val")

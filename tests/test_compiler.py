@@ -642,3 +642,44 @@ async def test_compile_ignores_observe_outside_final_write_window_and_warns_when
     result = await compile_recording(capture, FixtureProvider(payload))
     assert result.workflow.postconditions == []
     assert any("could not derive url postcondition" in w.lower() for w in result.warnings)
+
+
+@pytest.mark.parametrize(("events_after_save", "alias"), [
+    # The value was entered on an earlier page, so a refused save would show it too.
+    ([{"kind": "observe", "url": "https://example.test/edit", "value": "operator"}], None),
+    # Two parameters share the recorded value, so it is unknown which one is displayed.
+    ([{"kind": "observe", "url": "https://example.test/edit", "value": "Alder Labs"}], "Alder Labs"),
+    # The page was left before the value appeared.
+    ([
+        {"kind": "navigate", "url": "https://example.test/edit"},
+        {"kind": "observe", "url": "https://example.test/edit", "value": "Alder Labs"},
+    ], None),
+])
+def test_observed_values_that_cannot_prove_the_save_are_ignored(events_after_save, alias):
+    from workflowcapture.compiler import _derive_observe_postconditions
+    from workflowcapture.schema import Workflow
+
+    events = [
+        {"kind": "fill", "url": "https://example.test/login", "value": "operator"},
+        {"kind": "navigate", "url": "https://example.test/edit"},
+        {"kind": "fill", "url": "https://example.test/edit", "value": "Alder  Labs"},
+        {"kind": "click", "url": "https://example.test/edit"},
+        *({**event, "selectors": [{"kind": "css", "value": "#shown"}]} for event in events_after_save),
+    ]
+    literals = {"user": {"operator"}, "name": {"Alder  Labs"}}
+    if alias:
+        literals["alias"] = {alias}
+    workflow = Workflow.model_validate({
+        "version": "1", "id": "w", "name": "w", "objective": "w", "risk": "write", "review_required": True,
+        "actions": [{"id": "save", "kind": "click", "selectors": [{"kind": "css", "value": "#s"}], "side_effect": True}],
+    })
+    assert _derive_observe_postconditions(workflow, events, 4, literals) is False
+    assert workflow.postconditions == []
+
+    valid = [*events[:4], {
+        "kind": "observe", "url": "https://example.test/edit", "value": "Alder Labs",
+        "selectors": [{"kind": "css", "value": "#shown"}],
+    }]
+    literals.pop("alias", None)
+    assert _derive_observe_postconditions(workflow, valid, 4, literals) is True
+    assert workflow.postconditions[0].value == "${name}"

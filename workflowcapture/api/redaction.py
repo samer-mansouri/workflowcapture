@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from ..schema import sanitize_fragment
+from ..schema import SENSITIVE_KEY_PATTERN, SENSITIVE_QUERY_KEY_RE, SENSITIVE_VALUE_RE, sanitize_fragment
 from .models import RawRecording
 
 MAX_RAW_RECORDING_BYTES = 1_000_000
@@ -15,13 +15,14 @@ MAX_RAW_REQUEST_BYTES = 1_050_000
 MAX_REQUEST_BODY_BYTES = 1_048_576
 REDACTED_PLACEHOLDER = "[REDACTED]"
 
+# Stored data is held to a stricter rule than capture: the shared definition plus broad key names.
 _SENSITIVE_KEY = re.compile(
-    r"(?:pass(?:word|wd)?|secret|token|csrf|xsrf|auth(?:orization)?|"
-    r"api[_-]?key|credential|credit|card|cvv|cvc|ssn)",
+    SENSITIVE_KEY_PATTERN + r"|auth(?:orization)?|credit|card",
     re.IGNORECASE,
 )
 _SENSITIVE_VALUE = re.compile(
-    r"(?:^bearer\s+\S+|^sk-[A-Za-z0-9_-]{12,}|^ghp_[A-Za-z0-9]{20,}|^AIza[0-9A-Za-z_-]{20,})",
+    SENSITIVE_VALUE_RE.pattern
+    + r"|(?<![A-Za-z0-9])(?:sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})",
     re.IGNORECASE,
 )
 
@@ -43,7 +44,9 @@ def _sanitize_url(url: str) -> str:
     query_pairs = [
         (key, value)
         for key, value in parse_qsl(parts.query, keep_blank_values=True)
-        if not _SENSITIVE_KEY.search(key) and not _SENSITIVE_VALUE.search(value)
+        if not _SENSITIVE_KEY.search(key)
+        and not SENSITIVE_QUERY_KEY_RE.search(key)
+        and not _SENSITIVE_VALUE.search(value)
     ]
     # Hash-routed applications keep their page identity in the fragment.
     fragment = sanitize_fragment(parts.fragment)
