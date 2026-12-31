@@ -179,7 +179,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (state.active && sender.tab.id === state.tabId && recorder) {
         const raw = message.event as Event | undefined;
         if (!raw || typeof raw !== 'object') throw new Error('Invalid event');
-        if (raw.kind !== 'click' && raw.kind !== 'fill' && raw.kind !== 'select') {
+        if (raw.kind !== 'click' && raw.kind !== 'fill' && raw.kind !== 'select' && raw.kind !== 'observe') {
           throw new Error('Invalid event kind');
         }
         if (typeof raw.url !== 'string' || originOf(raw.url) !== senderOrigin) {
@@ -190,10 +190,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           url: raw.url,
           timestamp: typeof raw.timestamp === 'number' ? raw.timestamp : Date.now(),
           selectors: raw.selectors,
-          ...(raw.kind === 'fill' || raw.kind === 'select' ? { value: raw.value } : {}),
+          ...(raw.kind === 'fill' || raw.kind === 'select' || raw.kind === 'observe' ? { value: raw.value } : {}),
         };
-        if (event.kind === 'click') pendingUiNavigationAt = Date.now();
-        recorder.add(event);
+        const recorded = recorder.add(event);
+        if (recorded && event.kind === 'click') pendingUiNavigationAt = Date.now();
         await save();
       }
       return { ok: true, active: state.active };

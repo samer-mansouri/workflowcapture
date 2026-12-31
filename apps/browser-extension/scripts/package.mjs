@@ -20,13 +20,19 @@ await writeFile(join(output, 'manifest.json'), `${JSON.stringify(manifest, null,
 const popup = await readFile(join(root, 'popup.html'), 'utf8');
 await writeFile(join(output, 'popup.html'), popup.replace('dist/popup.js', 'popup.js'));
 
-const coreSource = await readFile(join(output, 'core.js'), 'utf8');
-const contentSource = await readFile(join(output, 'content.js'), 'utf8');
-const bundledCore = coreSource.replace(/^export\s+/gm, '');
-const bundledContent = contentSource.replace(/^import\s+[^;]+;\r?\n?/gm, '');
+const contentModules = ['urls.js', 'selectors.js', 'observe.js', 'content.js'];
+const parts = [];
+for (const moduleName of contentModules) {
+  const source = await readFile(join(output, moduleName), 'utf8');
+  const stripped = source
+    .replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\r?\n?/gm, '')
+    .replace(/^export\s*\{[^}]*\};\r?\n?/gm, '')
+    .replace(/^export\s+/gm, '');
+  parts.push(stripped);
+}
 await writeFile(
   join(output, 'content.js'),
-  `(() => {\n'use strict';\n${bundledCore}\n${bundledContent}\n})();\n`,
+  `(() => {\n'use strict';\n${parts.join('\n')}\n})();\n`,
 );
 
 console.log(`Packaged extension in ${output}`);
