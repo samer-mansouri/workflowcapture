@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from ..schema import sanitize_fragment
 from .models import RawRecording
 
 MAX_RAW_RECORDING_BYTES = 1_000_000
@@ -44,7 +45,9 @@ def _sanitize_url(url: str) -> str:
         for key, value in parse_qsl(parts.query, keep_blank_values=True)
         if not _SENSITIVE_KEY.search(key) and not _SENSITIVE_VALUE.search(value)
     ]
-    return urlunsplit((parts.scheme, netloc, parts.path, urlencode(query_pairs), ""))
+    # Hash-routed applications keep their page identity in the fragment.
+    fragment = sanitize_fragment(parts.fragment)
+    return urlunsplit((parts.scheme, netloc, parts.path, urlencode(query_pairs), fragment))
 
 
 def _sanitize_selectors(raw_selectors: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:

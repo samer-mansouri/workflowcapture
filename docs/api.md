@@ -54,7 +54,7 @@ Unauthenticated readiness probe.
 
 ### `POST /v1/recordings/raw`
 Persist an untrusted raw browser recording (compatible with the browser extension export and `Recorder` export format).
-The API validates structure, enforces a `1,000,000`-byte serialized recording limit, and redacts sensitive fields before storage (URL credentials/fragments, sensitive query parameters, sensitive `context` keys, and input `value` on sensitive selectors).
+The API validates structure, enforces a `1,000,000`-byte serialized recording limit, and redacts sensitive fields before storage (URL credentials, sensitive query parameters and fragment segments, sensitive `context` keys, and input `value` on sensitive selectors).
 
 - Request body (`RawRecordingCreate`):
   ```json
@@ -271,7 +271,7 @@ Search indexed workflow capabilities in the authenticated project using GraphRAG
 ### `POST /v1/workflows/{workflow_id}/versions/{version}/executions`
 Validate inputs against the workflow's parameter schema and enqueue an execution job. Write or review-required workflows (`risk: "write"` or `review_required: true`) require `approved: true`, which records `approved_by` and `approved_at` per execution.
 The background worker executes only against explicit operator-configured per-project `allowed_origins` (never derived from the workflow, failing closed when unset, and rejecting loopback/private/link-local origins unless `allow_private_origins` is explicitly opted in for the project). Any failure after a side-effect action may have been dispatched is persisted as `uncertain` with durable replay state.
-Sensitive keys and credential-like values in execution `inputs`, `outputs`, and event `detail` are redacted (`"[REDACTED]"`) in API responses and persisted outputs/events.
+Sensitive keys and credential-like values in execution `inputs`, `outputs`, and event `detail` are redacted (`"[REDACTED]"`) in API responses and persisted outputs/events. Queued and running jobs need the original inputs, so stored inputs are redacted when the run reaches a terminal status.
 
 - Request body (`ExecutionCreate`):
   ```json
