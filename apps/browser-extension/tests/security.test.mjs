@@ -355,4 +355,75 @@ function createChromeHarness(initialStorage = {}, initialPermissions = []) {
   );
 }
 
+// 6. Observe events and same-document navigation_source attribution.
+{
+  const harness = createChromeHarness(
+    {
+      active: true,
+      tab_id: 1,
+      allowed_origins: ['https://spa.example.test'],
+      recording: {
+        version: '1',
+        id: 'rec-spa',
+        events: [{ kind: 'navigate', url: 'https://spa.example.test/#Account/list', timestamp: 1, context: { navigation_source: 'existing_tab' } }],
+      },
+    },
+    ['https://spa.example.test/*'],
+  );
+  globalThis.chrome = harness.chromeMock;
+  const listeners = [];
+  const origAdd = harness.chromeMock.tabs.onUpdated.addListener;
+  harness.chromeMock.tabs.onUpdated.addListener = fn => {
+    listeners.push(fn);
+    origAdd(fn);
+  };
+  await import(`../dist/background.js?t=spa-${Date.now()}`);
+
+  const sender = {
+    id: EXT_ID,
+    tab: { id: 1, url: 'https://spa.example.test/#Account/list' },
+    url: 'https://spa.example.test/#Account/list',
+    origin: 'https://spa.example.test',
+  };
+
+  const clickRes = await harness.sendMessage(
+    {
+      type: 'event',
+      event: { kind: 'click', url: 'https://spa.example.test/#Account/list', timestamp: 2, selectors: [{ kind: 'css', value: '#save-btn' }] },
+    },
+    sender,
+  );
+  assert.equal(clickRes.ok, true);
+
+  const observeRes = await harness.sendMessage(
+    {
+      type: 'event',
+      event: { kind: 'observe', url: 'https://spa.example.test/#Account/list', timestamp: 3, selectors: [{ kind: 'css', value: '#saved-name' }], value: 'Acme Corp' },
+    },
+    sender,
+  );
+  assert.equal(observeRes.ok, true);
+
+  const badObserveRes = await harness.sendMessage(
+    {
+      type: 'event',
+      event: { kind: 'observe', url: 'https://spa.example.test/#Account/list', timestamp: 4, selectors: [{ kind: 'css', value: '#saved-name' }], value: 'ab' },
+    },
+    sender,
+  );
+  assert.equal(badObserveRes.ok, true);
+
+  listeners[0](1, { url: 'https://spa.example.test/#Account/view/42' }, { id: 1, url: 'https://spa.example.test/#Account/view/42' });
+  await new Promise(resolve => setTimeout(resolve, 20));
+
+  const events = harness.storage.recording.events;
+  assert.equal(events.length, 4);
+  assert.equal(events[1].kind, 'click');
+  assert.equal(events[2].kind, 'observe');
+  assert.equal(events[2].value, 'Acme Corp');
+  assert.equal(events[3].kind, 'navigate');
+  assert.equal(events[3].url, 'https://spa.example.test/#Account/view/42');
+  assert.deepEqual(events[3].context, { navigation_source: 'ui' });
+}
+
 console.log('extension security regression tests passed');

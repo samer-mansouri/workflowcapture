@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -11,6 +12,7 @@ from playwright.async_api import async_playwright
 
 from workflowcapture.compiler import compile_recording
 from workflowcapture.executor import _resolve_selector
+from workflowcapture.recorder import _INIT_SCRIPT, Recorder
 from workflowcapture.schema import Selector
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -264,6 +266,321 @@ def test_extension_does_not_record_without_host_permission() -> None:
                     await context.close()
 
     with ThreadingHTTPServer(("127.0.0.1", 0), _FixtureHandler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            asyncio.run(exercise(f"http://127.0.0.1:{server.server_port}"))
+        finally:
+            server.shutdown()
+            thread.join(timeout=2)
+
+
+def _ext_module_bundle(*module_names: str, exports: str) -> str:
+    parts: list[str] = []
+    for name in module_names:
+        src = (DIST_DIR / name).read_text(encoding="utf-8")
+        src = re.sub(r"^import\s+[\s\S]*?from\s+['\"][^'\"]+['\"];\r?\n?", "", src, flags=re.MULTILINE)
+        src = re.sub(r"^export\s*\{[^}]*\};\r?\n?", "", src, flags=re.MULTILINE)
+        src = re.sub(r"^export\s+", "", src, flags=re.MULTILINE)
+        parts.append(src)
+    return f"(() => {{\n'use strict';\n{chr(10).join(parts)}\n{exports}\n}})();"
+
+
+def test_extension_selector_and_url_parity_with_recorder() -> None:
+    _ensure_built()
+    ext_bundle = _ext_module_bundle(
+        "urls.js",
+        "selectors.js",
+        exports="window.__ext_selectorFor = selectorFor; window.__ext_sanitizeUrl = sanitizeUrl;",
+    )
+    rec_script = _INIT_SCRIPT.replace(
+        "const send =",
+        "window.__rec_selectors = selectors;\n  const send =",
+        1,
+    )
+    html = """<!doctype html>
+    <html>
+      <head>
+        <style>
+          .pua-before::before { content: "\\e001"; }
+        </style>
+      </head>
+      <body>
+        <button id="icon-pua" class="pua-before" aria-hidden="false"></button>
+        <button id="icon-labelled" aria-label="Delete item"><svg><path d="M0 0"></path></svg></button>
+        <a id="nested-link" href="#Account/view/123"><span>Open</span> <span>Account</span></a>
+        <label for="customer_name">Customer name</label>
+        <input id="customer_name" name="customer_name" type="text">
+        <button id="aria-btn" aria-label="Close dialog">&times;</button>
+        <button data-testid="row-action-only">Perform action</button>
+        <input id="submit-btn" type="submit" value="Save changes">
+        <div class="dup-group">
+          <button>Duplicate</button>
+          <button>Duplicate</button>
+        </div>
+        <div class="l1"><div class="l2"><div class="l3"><div class="l4"><div class="l5"><div class="l6"><button>Deep button</button></div></div></div></div></div></div>
+        <input id="author" name="author" type="text">
+        <input id="business_card" name="business_card" type="text">
+        <input id="customer_code" name="customer_code" type="text">
+        <input id="totp" name="totp" type="text">
+        <input id="session_id" name="session_id" type="text">
+        <input id="api_key" name="api_key" type="text">
+      </body>
+    </html>"""
+
+    test_targets = [
+        "#icon-pua",
+        "#icon-labelled",
+        "#nested-link",
+        "#customer_name",
+        "#aria-btn",
+        '[data-testid="row-action-only"]',
+        "#submit-btn",
+        ".dup-group > button:nth-of-type(1)",
+        ".dup-group > button:nth-of-type(2)",
+        ".l6 > button",
+        "#author",
+        "#business_card",
+        "#customer_code",
+        "#totp",
+        "#session_id",
+        "#api_key",
+    ]
+
+    shared_urls = [
+        "https://example.test/app#Account/view/123",
+        "https://example.test/app#Account/token/secret-val/view",
+        "https://example.test/app#Account/view?tab=1&token=secret",
+        "https://example.test/app#access_token=abc&tab=info",
+        "https://example.test/app#?code=oauth123&view=list",
+        "https://example.test/app?code=oauth123&state=ok#home",
+        "https://example.test/app?note=bearer%20abc.def&tab=1#sec",
+        "https://example.test/app?note=-----BEGIN%20RSA%20PRIVATE%20KEY-----&tab=1",
+        "https://example.test/app?customer_code=C100&session_date=2026-01-01#cards",
+        "https://example.test/app?session_id=s123&totp=123456&pin=1234&otp=5678&sid=999&tab=1",
+        "https://example.test/app#token/abc",
+        "https://user:pass@example.test/app",
+    ]
+
+    async def exercise() -> None:
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            await page.set_content(html)
+            await page.add_script_tag(content=rec_script)
+            await page.add_script_tag(content=ext_bundle)
+
+            for target in test_targets:
+                rec_sels, ext_sels = await page.evaluate(
+                    """(sel) => {
+                        const el = document.querySelector(sel);
+                        return [window.__rec_selectors(el), window.__ext_selectorFor(el)];
+                    }""",
+                    target,
+                )
+                assert ext_sels == rec_sels, f"Selector mismatch for {target}: ext={ext_sels!r} rec={rec_sels!r}"
+                if rec_sels:
+                    css_sels = [s["value"] for s in ext_sels if s["kind"] == "css"]
+                    for css in css_sels:
+                        assert await page.locator(css).count() == 1, f"Non-unique CSS selector {css!r} for {target}"
+
+            # Confirm role selector omitted for PUA glyph button
+            pua_sels = await page.evaluate("() => window.__ext_selectorFor(document.querySelector('#icon-pua'))")
+            assert not any(s["kind"] == "role" for s in pua_sels)
+
+            # Confirm data-attribute-only element uses data-testid CSS selector
+            data_sels = await page.evaluate(
+                """() => window.__ext_selectorFor(document.querySelector('[data-testid="row-action-only"]'))"""
+            )
+            assert any(s["kind"] == "css" and "data-testid=" in s["value"] for s in data_sels)
+
+            # Confirm URL sanitization matches the Python recorder
+            recorder = Recorder({"https://example.test"})
+            for raw_url in shared_urls:
+                ext_url = await page.evaluate("(u) => window.__ext_sanitizeUrl(u)", raw_url)
+                before_len = len(recorder._events)
+                recorder._append("navigate", raw_url)
+                rec_url = recorder._events[-1]["url"] if len(recorder._events) > before_len else None
+                assert ext_url == rec_url, f"URL mismatch for {raw_url!r}: ext={ext_url!r} rec={rec_url!r}"
+
+            await browser.close()
+
+    asyncio.run(exercise())
+
+
+def test_extension_observe_events() -> None:
+    _ensure_built()
+    content_js = (DIST_DIR / "content.js").read_text(encoding="utf-8")
+
+    class _ObserveHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(
+                b"""<!doctype html>
+                <html><body>
+                  <input id="f1" name="f1" type="text">
+                  <input id="f2" name="f2" type="text">
+                  <input id="f3" name="f3" type="text">
+                  <input id="f4" name="f4" type="text">
+                  <input id="f5" name="f5" type="text">
+                  <input id="f6" name="f6" type="text">
+                  <input id="short" name="short" type="text">
+                  <input id="preexisting" name="preexisting" type="text">
+                  <input id="token_field" name="token_field" type="text">
+                  <div id="already-visible">Already Shown</div>
+                  <div id="display-area"></div>
+                  <div id="excluded">
+                    <script type="text/plain" id="ex-script"></script>
+                    <textarea id="ex-textarea"></textarea>
+                    <select id="ex-select"><option id="ex-option"></option></select>
+                    <div contenteditable="true" id="ex-edit"></div>
+                    <div id="ex-with-input"><input type="hidden"></div>
+                  </div>
+                  <button id="save-inline" type="button">Save inline</button>
+                  <button id="other-btn" type="button">Other</button>
+                  <script>
+                    document.getElementById('save-inline').addEventListener('click', () => {
+                      const area = document.getElementById('display-area');
+                      for (let i = 1; i <= 6; i++) {
+                        const val = document.getElementById('f' + i).value;
+                        if (!val) continue;
+                        const wrap = document.createElement('div');
+                        const inner = document.createElement('span');
+                        inner.className = 'saved-val-' + i;
+                        inner.textContent = val;
+                        wrap.appendChild(inner);
+                        area.appendChild(wrap);
+                      }
+                      const sh = document.getElementById('short').value;
+                      if (sh) {
+                        const el = document.createElement('span');
+                        el.id = 'saved-short';
+                        el.textContent = sh;
+                        area.appendChild(el);
+                      }
+                      const tk = document.getElementById('token_field').value;
+                      if (tk) {
+                        const el = document.createElement('span');
+                        el.id = 'saved-token';
+                        el.textContent = tk;
+                        area.appendChild(el);
+                      }
+                    });
+                  </script>
+                </body></html>"""
+            )
+
+        def log_message(self, *args: object) -> None:
+            return
+
+    async def exercise(origin: str) -> None:
+        captured: list[dict] = []
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            context = await browser.new_context()
+            await context.expose_binding("__ext_send", lambda _src, msg: captured.append(msg))
+            await context.add_init_script(
+                """(() => {
+                    window.chrome = {
+                        runtime: {
+                            sendMessage: (msg) => {
+                                window.__ext_send(msg);
+                                return Promise.resolve({ ok: true });
+                            }
+                        }
+                    };
+                })();"""
+            )
+            await context.add_init_script(script=content_js)
+            page = await context.new_page()
+            await page.goto(origin)
+
+            # Fill 6 valid fields, 1 short, 1 preexisting, 1 sensitive.
+            await page.locator("#f1").fill("First   Value")
+            await page.locator("#f2").fill("Second Value")
+            await page.locator("#f3").fill("Third Value")
+            await page.locator("#f4").fill("Fourth Value")
+            await page.locator("#f5").fill("Fifth Value")
+            await page.locator("#f6").fill("Sixth Value")
+            await page.locator("#short").fill("ab")
+            await page.locator("#preexisting").fill("Already Shown")
+            await page.locator("#token_field").fill("bearer secret-token")
+
+            await page.locator("#save-inline").click()
+            await page.wait_for_timeout(200)
+
+            observes = [m["event"] for m in captured if m["event"]["kind"] == "observe"]
+            # At most 5, in field-fill order, deepest element (span.saved-val-i), collapsed text.
+            assert len(observes) == 5, observes
+            assert [o["value"] for o in observes] == [
+                "First Value",
+                "Second Value",
+                "Third Value",
+                "Fourth Value",
+                "Fifth Value",
+            ]
+            for i, obs in enumerate(observes, start=1):
+                assert obs["selectors"] == [{"kind": "css", "value": f"span.saved-val-{i}"}]
+                assert await page.locator(obs["selectors"][0]["value"]).count() == 1
+
+            # Excluded containers must never produce observe events.
+            captured.clear()
+            await page.locator("#f1").fill("Excluded Val")
+            await page.locator("#other-btn").click()
+            await page.evaluate(
+                """() => {
+                    document.getElementById('ex-script').textContent = 'Excluded Val';
+                    document.getElementById('ex-textarea').value = 'Excluded Val';
+                    document.getElementById('ex-option').textContent = 'Excluded Val';
+                    document.getElementById('ex-edit').textContent = 'Excluded Val';
+                    document.getElementById('ex-with-input').appendChild(document.createTextNode('Excluded Val'));
+                }"""
+            )
+            await page.wait_for_timeout(200)
+            assert not any(m["event"]["kind"] == "observe" for m in captured)
+
+            # Next recorded interaction stops pending observer.
+            captured.clear()
+            await page.locator("#f1").fill("Late Value")
+            await page.locator("#other-btn").click()
+            await page.evaluate(
+                """() => {
+                    setTimeout(() => {
+                        const s = document.createElement('span');
+                        s.id = 'late-span';
+                        s.textContent = 'Late Value';
+                        document.body.appendChild(s);
+                    }, 120);
+                }"""
+            )
+            await page.wait_for_timeout(30)
+            await page.locator("#f2").fill("Cancels Observer")
+            await page.wait_for_timeout(250)
+            late_observes = [m["event"] for m in captured if m["event"]["kind"] == "observe"]
+            assert not any(o["value"] == "Late Value" for o in late_observes)
+
+            # Navigation cancels pending observer.
+            captured.clear()
+            await page.locator("#f1").fill("Nav Cancelled")
+            await page.locator("#other-btn").click()
+            await page.evaluate(
+                """() => {
+                    location.hash = '#moved';
+                    const s = document.createElement('span');
+                    s.id = 'nav-span';
+                    s.textContent = 'Nav Cancelled';
+                    document.body.appendChild(s);
+                }"""
+            )
+            await page.wait_for_timeout(200)
+            nav_observes = [m["event"] for m in captured if m["event"]["kind"] == "observe"]
+            assert not nav_observes
+
+            await browser.close()
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), _ObserveHandler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
