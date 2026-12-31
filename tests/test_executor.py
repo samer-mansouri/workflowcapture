@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -66,6 +67,14 @@ def _workflow(base: str) -> Workflow:
             {"id": "read", "kind": "read_text", "selectors": [{"kind": "css", "value": "#output"}], "output": "message"},
         ],
     })
+
+
+def _allow_slow_pages(workflow: Workflow) -> Workflow:
+    """Give page steps a normal limit, so that only the tested condition uses the short default."""
+    for action in workflow.actions:
+        if action.kind in {"navigate", "fill", "click"}:
+            action.timeout_ms = 10_000
+    return workflow
 
 
 def test_real_browser_order_outputs_side_effects_and_evidence(loopback, tmp_path: Path):
@@ -411,6 +420,7 @@ def test_workflow_postconditions_wait_up_to_bounded_timeout(loopback, monkeypatc
     wf_fail.postconditions = [
         {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "never_arrives"}
     ]
+    _allow_slow_pages(wf_fail)
 
     async def run_fail():
         async with async_playwright() as playwright:
@@ -433,6 +443,7 @@ def test_workflow_postconditions_wait_up_to_bounded_timeout(loopback, monkeypatc
         "postconditions": [{"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "never_arrives"}],
         "actions": [{"id": "go", "kind": "navigate", "url": base}],
     })
+    _allow_slow_pages(wf_read_fail)
 
     async def run_read_fail():
         async with async_playwright() as playwright:
@@ -489,7 +500,7 @@ def test_write_without_postcondition_or_rejected_by_page_returns_uncertain_with_
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     base = f"http://127.0.0.1:{server.server_port}"
-    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 300)
+    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 1_000)
 
     try:
         # 1. Write workflow with NO postcondition must return 'uncertain' with 'write dispatched but not confirmed'.
@@ -518,6 +529,9 @@ def test_write_without_postcondition_or_rejected_by_page_returns_uncertain_with_
                 {"id": "save", "kind": "click", "selectors": [{"kind": "css", "value": "#save"}], "side_effect": True},
             ],
         })
+
+        _allow_slow_pages(wf_no_post)
+        _allow_slow_pages(wf_tpl)
 
         async def run_all():
             async with async_playwright() as playwright:
@@ -675,7 +689,7 @@ def test_inline_save_end_to_end_observe_compile_and_execute(monkeypatch):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     base = f"http://127.0.0.1:{server.server_port}"
-    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 300)
+    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 1_000)
 
     try:
         async def run():
@@ -695,6 +709,7 @@ def test_inline_save_end_to_end_observe_compile_and_execute(monkeypatch):
 
                     # 2. Compile recording -> derives text_equals postcondition from observe event.
                     compilation = await compile_recording(recording, _CompileProvider(base))
+                    _allow_slow_pages(compilation.workflow)
 
                     # 3. Execute with different valid input -> succeeded.
                     ok_page = await browser.new_page()
@@ -722,7 +737,9 @@ def test_inline_save_end_to_end_observe_compile_and_execute(monkeypatch):
                     already_wf = compilation.workflow.model_copy(
                         update={
                             "actions": [
-                                Action.model_validate({"id": "go", "kind": "navigate", "url": base + "/already-shown"}),
+                                Action.model_validate(
+                                    {"id": "go", "kind": "navigate", "url": base + "/already-shown", "timeout_ms": 10_000}
+                                ),
                                 *compilation.workflow.actions[1:],
                             ]
                         }
@@ -797,6 +814,7 @@ def test_weak_evidence_does_not_confirm_a_write(monkeypatch, proof):
                 threading.Thread(target=server.serve_forever, daemon=True).start()
                 base = f"http://127.0.0.1:{server.server_port}"
                 workflow.actions[0].url = f"{base}/"
+                _allow_slow_pages(workflow)
                 result = await execute(
                     workflow, {}, page, allowed_origins={base}, approved=True, allow_private_origins=True
                 )
@@ -821,3 +839,33 @@ def _static_page(html: str) -> type[BaseHTTPRequestHandler]:
             pass
 
     return _Page
+
+
+def test_step_timeout_is_named_in_the_error():
+    class _SlowPage(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            time.sleep(1)
+
+        def log_message(self, *_args):
+            pass
+
+    async def run():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            with ThreadingHTTPServer(("127.0.0.1", 0), _SlowPage) as server:
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+                base = f"http://127.0.0.1:{server.server_port}"
+                workflow = Workflow.model_validate({
+                    "version": "1", "id": "w", "name": "w", "objective": "w", "risk": "read", "review_required": False,
+                    "actions": [{"id": "open", "kind": "navigate", "url": f"{base}/", "timeout_ms": 200}],
+                })
+                result = await execute(workflow, {}, page, allowed_origins={base}, allow_private_origins=True)
+                await browser.close()
+                server.shutdown()
+            return result
+
+    result = asyncio.run(run())
+    assert result.status == "failed"
+    assert "action open failed: " in (result.error or "")
+    assert "timed out" in (result.error or "").lower() or "timeout" in (result.error or "").lower()
