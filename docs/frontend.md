@@ -1,38 +1,75 @@
-# WorkflowCapture Frontend (`apps/web`)
+# Web application
 
-React + TypeScript + Vite web application for managing the full WorkflowCapture lifecycle against the v1 HTTP API.
+`apps/web` is a React and TypeScript application built with Vite. It uses only the public [HTTP API](api.md) and has no UI, routing or state library.
 
-## Architecture and Screens
+## Pages
 
-- **Project connection (`src/components/ProjectSetup.tsx`)**: Authenticates with `X-Project-ID` and `Authorization: Bearer <token>` against `GET /v1/workflows` and stores credentials in `sessionStorage` for the active browser tab.
-- **Workflows (`src/components/WorkflowList.tsx`, `src/components/WorkflowDetail.tsx`, `src/components/VersionCompare.tsx`)**:
-  - Lists workflows from `GET /v1/workflows` and version history via `GET /v1/workflows/{workflow_id}/versions`.
-  - Renders the ordered action graph, a generated parameter input form (`string`, `integer`, `number`, `boolean`, `choices`, length/pattern hints, `timeout_seconds`), and an explicit confirmation dialog before dispatching `risk: "write"` or `review_required: true` workflows (`POST /v1/workflows/{workflow_id}/versions/{version}/executions`).
-  - Edits workflow metadata, risk, parameters, steps, and selectors (`src/components/ActionEditor.tsx`), saves new versions via `POST /v1/workflows/{workflow_id}/versions`, displays server `422` validation errors, and compares any two saved versions side by side.
-- **Recordings & compiler (`src/components/Recording.tsx`)**:
-  - Imports exported browser extension recordings (file upload or JSON paste) via `POST /v1/recordings/raw` and lists persisted raw recordings (`GET /v1/recordings/raw`, `GET /v1/recordings/raw/{recording_id}`).
-  - Previews server-redacted recording events.
-  - Compiles a raw recording via `POST /v1/recordings/{recording_id}/compile` with progress indicator, model/token usage, compiler decisions, warnings, and provider error/unavailable handling (`503 compiler_unconfigured`, `502 compiler_failed`).
-  - Opens the compiled draft in the workflow editor and saves validated workflows via `POST /v1/recordings`, displaying returned knowledge ingestion status.
-- **Executions (`src/components/ExecutionList.tsx`, `src/components/ExecutionMonitor.tsx`)**:
-  - Lists and filters project executions via `GET /v1/executions` (`workflow_id`, `workflow_version`, `status`).
-  - Polls active executions (`GET /v1/executions/{execution_id}` / `GET /v1/executions/{execution_id}/events`), stops on terminal states (`succeeded`, `failed`, `cancelled`, `uncertain`), renders an explicit warning for `uncertain` outcomes, and displays the sequenced event timeline including recovery events (failed selector, proposed repair, and cited evidence).
-- **Capability search (`src/components/CapabilitySearch.tsx`)**:
-  - Queries `GET /v1/capabilities/search` and renders GraphRAG results (depth, score, vector score, seed keys, prerequisites, references, selectors) beside the dense vector baseline.
-- **Audit log (`src/components/AuditLog.tsx`)**:
-  - Displays project audit events via `GET /v1/audit-events`.
+| Address | Purpose |
+| --- | --- |
+| `/workflows` | Every workflow with its effect, last outcome and recent runs |
+| `/workflows/:id` | Steps, inputs, and what a run needs. `?version=` opens an earlier version |
+| `/workflows/:id/run` | Enter values, review, and approve. `?from=<run id>` copies the values of an earlier run |
+| `/workflows/:id/runs` | Runs of one workflow |
+| `/workflows/:id/versions` | Compare two versions field by field |
+| `/workflows/:id/edit` | Edit a draft and save it as a new version |
+| `/runs` | All runs, filtered by status, workflow and version |
+| `/runs/:id` | One run, live while it is active |
+| `/runs/compare` | Two runs side by side |
+| `/recordings` | Import a recording, preview it, compile it and save the result |
+| `/search` | Search recorded steps, with the vector-only results beside them |
+| `/audit` | Project audit events |
+| `/settings` | Connection, server status and disconnect |
+
+Refresh, back and shared links work on every page. Input values never appear in an address.
+
+## Running a workflow
+
+1. **Values.** Inputs appear in the order the steps use them and are checked against the workflow's rules. Secrets are hidden while typing.
+2. **Review and approve.** Workflows that save data, or that ask for a review, show the values, the site, the steps that write and how the save will be confirmed. Nothing is sent until **Approve and run** is selected.
+3. **Run.** The page follows each step and ends with the confirmation. A run that could not be confirmed is shown as uncertain, never as successful, with advice to check the application before running it again.
+
+A run always uses a saved version. Edits live in a separate draft, and leaving a changed draft asks first.
+
+An optional text input left blank is sent as empty text when a step uses it, because the worker cannot fill a field with a value it was not given. If the input's rules do not allow empty text, the form asks for a value.
+
+The API records approval when a run is created. There is no queue of pending approvals and no way to cancel a run, so the interface offers neither.
+
+## Security
+
+- The project ID and key are kept in `sessionStorage` for the current tab and sent only as request headers.
+- Values of sensitive inputs are hidden in the review, on run pages and in comparisons. They are not copied when a run is repeated.
+- Imported recordings are shown as the redacted copy returned by the server. The original text is discarded after the import.
+
+## Source layout
+
+| Directory | Contents |
+| --- | --- |
+| `src/lib/` | API client, router, session, input checks, and the logic that describes workflows, runs and changes |
+| `src/ui/` | Shared components and `styles.css`, which defines the design tokens |
+| `src/features/` | Pages, grouped by area |
+| `src/test/` | Tests that drive the whole application against a scripted API, and unit tests for `src/lib/` |
+
+### Design rules
+
+- Petrol is the interface colour. Green, amber, red and blue are used only for run outcomes, always with an icon and a word.
+- The step track shows a workflow, a live run and a finished run in the same form.
+- Monospace text marks exact values: addresses, selectors, IDs and inputs.
+- Layouts change at 1080 and 760 pixels. On phones, tables become stacked rows.
+
+The typefaces are Atkinson Hyperlegible Next and Mono, served with the application.
 
 ## Configuration
 
-- `VITE_API_BASE_URL`: Optional API base URL prefix (defaults to empty string for same-origin proxy).
-- `WORKFLOWCAPTURE_API_PROXY`: Vite dev server proxy target for `/v1`, `/health`, and `/ready` (defaults to `http://127.0.0.1:8000`).
+- `VITE_API_BASE_URL`: API address. Empty by default, which uses the address that serves the application.
+- `WORKFLOWCAPTURE_API_PROXY`: API address used by the development server. Defaults to `http://127.0.0.1:8000`.
 
-## Development and Verification
+## Development
 
-Run from `apps/web`:
+Requires Node.js 22. Run from `apps/web`:
 
 ```bash
 npm ci
+npm run dev
 npm test
 npm run build
 ```
