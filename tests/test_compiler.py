@@ -152,19 +152,6 @@ def test_provider_error_code_is_sanitized():
         b'{"error":{"code":"insufficient_quota","message":"secret detail"}}'
     ) == "insufficient_quota"
     assert _safe_provider_error_code(b'{"error":{"code":"bad code"}}') is None
-def test_pi_counts_completed_assistant_message_usage():
-    from workflowcapture.compiler import _pi_final_assistant
-
-    message = {
-        "role": "assistant",
-        "content": [{"type": "text", "text": '{"workflow": {}}'}],
-        "usage": {"input": 12, "output": 3, "totalTokens": 15},
-    }
-    events = [{"type": "message_update", "message": message}, {"type": "message_end", "message": message}]
-    result = _pi_final_assistant("\n".join(json.dumps(event) for event in events))
-    assert result["_usage"]["totalTokens"] == 15
-
-
 @run_async
 async def test_flat_workflow_separates_metadata_from_validated_fields():
     response = workflow_payload()

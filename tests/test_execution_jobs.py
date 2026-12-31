@@ -456,3 +456,27 @@ def test_idle_worker_keeps_checking_for_runs_abandoned_after_it_started(monkeypa
         return repository.checks
 
     assert asyncio.run(run()) >= 2
+
+
+@pytest.mark.parametrize("terminal_path", ["finish", "abandoned"])
+def test_stored_secret_inputs_are_redacted_once_the_run_ends(tmp_path, terminal_path):
+    store = Store(f"sqlite:///{tmp_path / 'jobs.db'}")
+    store.add_project("p", "project", "test-api-key-jobs-3")
+    store.create_workflow("p", "job", {"version": "1", "id": "job", "name": "job", "objective": "x", "risk": "read", "review_required": False, "actions": []})
+    job = store.execution("p", "job", 1, {"account_password": "s3cret-value", "customer": "Alder Ridge Labs"})
+    repository = StoreJobRepository(store)
+
+    def stored_inputs() -> str:
+        return store._execute("SELECT inputs FROM executions WHERE id=?", (job["id"],)).fetchone()[0]
+
+    claimed = repository.claim_next("worker")
+    assert claimed["inputs"]["account_password"] == "s3cret-value"
+    if terminal_path == "finish":
+        repository.finish(job["id"], "succeeded")
+    else:
+        store._execute("UPDATE executions SET claimed_at=datetime('now', '-311 seconds') WHERE id=?", (job["id"],))
+        assert repository.recover_running("other-worker") == 1
+
+    assert "s3cret-value" not in stored_inputs()
+    assert "Alder Ridge Labs" in stored_inputs()
+    store._conn.close()

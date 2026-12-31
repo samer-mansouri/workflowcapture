@@ -291,6 +291,7 @@ class StoreJobRepository:
                     (reason, _now(), *ids),
                 ).rowcount
         for exec_id, project_id, workflow_id, workflow_version in rows:
+            self._redact_stored_inputs(str(exec_id))
             self._record_event(
                 str(project_id),
                 str(exec_id),
@@ -371,6 +372,14 @@ class StoreJobRepository:
     def workflow(self, project_id: str, workflow_id: str, version: int) -> Mapping[str, Any] | None:
         return self.store.get_workflow(project_id, workflow_id, version)
 
+    def _redact_stored_inputs(self, execution_id: str) -> None:
+        """Drop secrets that a finished run no longer needs; the caller commits."""
+        row = self.store._execute("SELECT inputs FROM executions WHERE id=?", (execution_id,)).fetchone()
+        inputs = row[0] if isinstance(row[0], dict) else json.loads(row[0])
+        self.store._execute(
+            "UPDATE executions SET inputs=? WHERE id=?", (json.dumps(redact_mapping(inputs)), execution_id)
+        )
+
     def finish(self, execution_id: str, status: str, outputs: dict[str, Any] | None = None, error: str | None = None) -> None:
         if status not in _TERMINAL:
             raise ValueError(f"invalid terminal status: {status}")
@@ -393,6 +402,7 @@ class StoreJobRepository:
                 (status, json.dumps(safe_outputs), error, _now(), execution_id),
             )
         if project_id is not None:
+            self._redact_stored_inputs(str(execution_id))
             self._record_event(
                 project_id,
                 str(execution_id),

@@ -1,4 +1,5 @@
-import { selectorFor, redactedValue, sensitive } from './core.js';
+import { FillObserver } from './observe.js';
+import { redactedValue, selectorFor, sensitive } from './selectors.js';
 
 const INSTALLED_KEY = '__workflowcapture_installed';
 const IGNORED_INPUT_TYPES = new Set(['password', 'hidden', 'file', 'checkbox', 'radio', 'submit', 'button', 'reset', 'image']);
@@ -14,6 +15,8 @@ if (!(globalThis as Record<string, unknown>)[INSTALLED_KEY]) {
     }
   };
 
+  const fillObserver = new FillObserver(event => send(event));
+
   const common = (element: Element) => ({
     url: location.href,
     timestamp: Date.now(),
@@ -27,6 +30,7 @@ if (!(globalThis as Record<string, unknown>)[INSTALLED_KEY]) {
     const data = common(target);
     if (!data.selectors.length) return;
     send({ kind: 'click', ...data });
+    fillObserver.onClick();
   }, true);
 
   document.addEventListener('change', event => {
@@ -37,6 +41,7 @@ if (!(globalThis as Record<string, unknown>)[INSTALLED_KEY]) {
       const value = redactedValue(target);
       const data = common(target);
       if (value === undefined || !data.selectors.length) return;
+      fillObserver.stop();
       send({ kind: 'select', ...data, value });
       return;
     }
@@ -46,7 +51,9 @@ if (!(globalThis as Record<string, unknown>)[INSTALLED_KEY]) {
       const value = redactedValue(target);
       const data = common(target);
       if (value === undefined || !data.selectors.length) return;
+      fillObserver.stop();
       send({ kind: 'fill', ...data, value });
+      fillObserver.trackFill(target, value);
     }
   }, true);
 
@@ -59,6 +66,8 @@ if (!(globalThis as Record<string, unknown>)[INSTALLED_KEY]) {
     const value = redactedValue(target);
     const data = common(target);
     if (value === undefined || !data.selectors.length) return;
+    fillObserver.stop();
     send({ kind: 'fill', ...data, value });
+    fillObserver.trackFill(target, value);
   }, true);
 }

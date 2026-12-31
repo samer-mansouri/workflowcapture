@@ -82,12 +82,14 @@ docker compose ps
 
 ## Bootstrap a project and verify the API
 
-The API does not expose a project creation endpoint, so register a project and API key in PostgreSQL using `PostgresStore` (set `PROJECT_API_KEY` to at least 16 characters):
+Projects are created from the command line rather than through the API. The command prints a generated API key once; to choose your own (at least 16 characters), pass it as `-e WORKFLOWCAPTURE_PROJECT_KEY`.
 
 ```sh
-docker compose exec -T -e BOOTSTRAP_PROJECT_ID=demo-project -e BOOTSTRAP_API_KEY="$PROJECT_API_KEY" api \
-  python -c "import os; from workflowcapture.api.postgres import PostgresStore; s = PostgresStore(os.environ['WORKFLOWCAPTURE_DATABASE_URL']); s.add_project(os.environ['BOOTSTRAP_PROJECT_ID'], 'Demo Project', os.environ['BOOTSTRAP_API_KEY']); s.close()"
+docker compose exec -T api python -m workflowcapture.api.manage create-project demo-project --name "Demo project"
+export PROJECT_API_KEY=<the printed key>
 ```
+
+`list-projects` shows the configured projects, and `set-origins` replaces the application origins a project may automate.
 
 Verify health, frontend serving, create a workflow recording, and read it back:
 
@@ -123,13 +125,11 @@ WC_TARGET_NETWORK=<target-docker-network> \
   docker compose -f compose.yml -f infrastructure/deploy/compose.target-network.yml up -d --wait
 ```
 
-Target the application using its container or service hostname on that external network (for example `http://<target-service-or-container>`), not `127.0.0.1`. Because Docker bridge addresses are RFC1918 private IPs, explicitly allowlist the target origin on the project with `allow_private_origins=True` (private-address blocking stays on by default for all other projects):
+Target the application using its container or service hostname on that external network (for example `http://<target-service-or-container>`), not `127.0.0.1`. Because Docker bridge addresses are RFC1918 private IPs, explicitly allowlist the target origin on the project with `--allow-private-origins` (private-address blocking stays on by default for all other projects):
 
 ```sh
-docker compose exec -T \
-  -e BOOTSTRAP_PROJECT_ID=demo-project \
-  -e TARGET_ORIGIN="http://<target-service-or-container>" \
-  api python -c "import os; from workflowcapture.api.postgres import PostgresStore; s = PostgresStore(os.environ['WORKFLOWCAPTURE_DATABASE_URL']); s.set_project_origins(os.environ['BOOTSTRAP_PROJECT_ID'], [os.environ['TARGET_ORIGIN']], allow_private_origins=True); s.close()"
+docker compose exec -T api python -m workflowcapture.api.manage \
+  set-origins demo-project http://<target-service-or-container> --allow-private-origins
 ```
 
 ### Option 2: Target application running directly on the host
