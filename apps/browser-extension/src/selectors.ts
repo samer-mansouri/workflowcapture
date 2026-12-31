@@ -24,6 +24,18 @@ export function cleanValue(value: string | null | undefined): string | null {
     : null;
 }
 
+// Frameworks regenerate these identifiers on every render, so they cannot be replayed.
+const GENERATED_VALUE_RE = /^(?:view|ember|react-|radix-|mui-|headlessui-|ui-id-)[\w:-]*\d+$/i;
+
+function stableValue(value: string): string | null {
+  return cleanValue(value) && !GENERATED_VALUE_RE.test(value) ? value : null;
+}
+
+function stableDataValue(attr: Attr): string | null {
+  if (!attr.name.startsWith('data-') || attr.name.endsWith('-cid') || SENSITIVE_KEY_RE.test(attr.name)) return null;
+  return stableValue(attr.value);
+}
+
 function cssEscape(value: string): string {
   return typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
     ? CSS.escape(value)
@@ -55,7 +67,7 @@ function cleanAttrSelector(el: Element): string | null {
   const tag = tagOf(el);
   if (!tag) return null;
   const id = (el as HTMLElement).id || el.getAttribute('id') || '';
-  if (id && cleanValue(id)) {
+  if (id && stableValue(id)) {
     const idSel = `#${cssEscape(id)}`;
     if (isUniqueCss(idSel)) return idSel;
   }
@@ -65,8 +77,7 @@ function cleanAttrSelector(el: Element): string | null {
     if (isUniqueCss(nameSel)) return nameSel;
   }
   for (const attr of Array.from(el.attributes || [])) {
-    if (!attr.name.startsWith('data-') || SENSITIVE_KEY_RE.test(attr.name)) continue;
-    const val = cleanValue(attr.value);
+    const val = stableDataValue(attr);
     if (!val || val.length > 120) continue;
     const dataSel = `${tag}[${attr.name}="${attrEscape(val)}"]`;
     if (isUniqueCss(dataSel)) return dataSel;
@@ -98,8 +109,7 @@ export function cssSelector(element: Element): string | null {
     } else {
       let addedData = false;
       for (const attr of Array.from(current.attributes || [])) {
-        if (!attr.name.startsWith('data-') || SENSITIVE_KEY_RE.test(attr.name)) continue;
-        const val = cleanValue(attr.value);
+        const val = stableDataValue(attr);
         if (val && val.length <= 120) {
           part += `[${attr.name}="${attrEscape(val)}"]`;
           addedData = true;

@@ -448,7 +448,13 @@ def test_extension_observe_events() -> None:
                         if (!val) continue;
                         const wrap = document.createElement('div');
                         const inner = document.createElement('span');
-                        inner.className = 'saved-val-' + i;
+                        if (i === 2) {
+                          wrap.setAttribute('data-view-cid', 'view397');
+                          wrap.className = 'saved-val-2';
+                          inner.setAttribute('data-value', val);
+                        } else {
+                          inner.className = 'saved-val-' + i;
+                        }
                         inner.textContent = val;
                         wrap.appendChild(inner);
                         area.appendChild(wrap);
@@ -522,7 +528,9 @@ def test_extension_observe_events() -> None:
                 "Fifth Value",
             ]
             for i, obs in enumerate(observes, start=1):
-                assert obs["selectors"] == [{"kind": "css", "value": f"span.saved-val-{i}"}]
+                # The second value sits in an element whose own attributes repeat it, inside a generated view id.
+                css = "div.saved-val-2:nth-of-type(2)" if i == 2 else f"span.saved-val-{i}"
+                assert obs["selectors"] == [{"kind": "css", "value": css}]
                 assert await page.locator(obs["selectors"][0]["value"]).count() == 1
 
             # Excluded containers must never produce observe events.

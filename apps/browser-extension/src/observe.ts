@@ -87,6 +87,17 @@ function findDisplayedElement(value: string): Element | null {
   return findDeepestVisibleMatch(root, value);
 }
 
+/** Attributes often repeat the displayed value; such a selector would only match this one record. */
+function reusableSelector(element: Element, value: string): string | null {
+  const literal = value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').toLowerCase();
+  for (let el: Element | null = element; el && tagOf(el) !== 'body'; el = el.parentElement) {
+    if (collapse(el.textContent || '') !== value || containsFormControl(el)) return null;
+    const css = cssSelector(el);
+    if (css && !css.toLowerCase().includes(literal)) return css;
+  }
+  return null;
+}
+
 export class FillObserver {
   private readonly tracked = new Map<Element, string>();
   private pageUrl = '';
@@ -224,7 +235,7 @@ export class FillObserver {
       if (isSensitiveText(value)) continue;
       const el = findDisplayedElement(value);
       if (!el) continue;
-      const css = cssSelector(el);
+      const css = reusableSelector(el, value);
       if (!css) continue;
       this.emitted.add(value);
       this.emit({
