@@ -712,6 +712,9 @@ async def record_demonstration(
                 await page.locator('[data-name="emailAddress"] input.email-address').fill(values["emailAddress"])
                 await page.get_by_role("button", name="Save", exact=True).click()
                 await page.get_by_role("button", name="Edit", exact=True).wait_for(state="visible")
+                # The save keeps the same URL; stay until the recorder has seen the stored values displayed.
+                await page.locator('[data-name="emailAddress"]').get_by_text(values["emailAddress"]).wait_for()
+                await page.wait_for_timeout(500)
             elif workflow_id == "espocrm_create_contact":
                 await page.goto(base)
                 await page.locator('a[href="#Contact"]').click()

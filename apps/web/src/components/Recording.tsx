@@ -375,7 +375,7 @@ export function Recording({ credentials, onSaved, onUnauthorized }: RecordingPro
                     <td className="break-cell">
                       {ev.value !== undefined && ev.value !== null && ev.value !== '' ? (
                         <code>{ev.value}</code>
-                      ) : ev.kind === 'fill' || ev.kind === 'select' ? (
+                      ) : ev.kind === 'fill' || ev.kind === 'select' || ev.kind === 'observe' ? (
                         <span className="badge write">Redacted / empty</span>
                       ) : (
                         '—'

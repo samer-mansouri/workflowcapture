@@ -591,3 +591,170 @@ def test_write_without_postcondition_or_rejected_by_page_returns_uncertain_with_
     finally:
         server.shutdown()
         thread.join()
+
+
+def test_inline_save_end_to_end_observe_compile_and_execute(monkeypatch):
+    import workflowcapture.executor as executor_mod
+    from workflowcapture.compiler import compile_recording
+    from workflowcapture.recorder import Recorder
+
+    class _InlineEditorHandler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            if self.path == "/already-shown":
+                body = b"""<!doctype html><html><body>
+                    <span id="view-name">Bob</span>
+                    <div id="form-box">
+                      <label for="name">Name</label><input id="name">
+                      <button id="save" type="button">Save</button>
+                    </div>
+                    <script>
+                      document.getElementById('save').onclick = () => {};
+                    </script>
+                </body></html>"""
+            else:
+                body = b"""<!doctype html><html><body>
+                    <div id="form-box">
+                      <label for="name">Name</label><input id="name">
+                      <button id="save" type="button">Save</button>
+                      <div id="err" role="alert" style="display:none"></div>
+                    </div>
+                    <div id="view-box" style="display:none">
+                      <span id="view-name"></span>
+                    </div>
+                    <script>
+                      document.getElementById('save').onclick = () => {
+                        const val = document.getElementById('name').value.trim();
+                        if (val === 'REJECT') {
+                          const err = document.getElementById('err');
+                          err.textContent = 'Save rejected by validation';
+                          err.style.display = 'block';
+                          return;
+                        }
+                        setTimeout(() => {
+                          document.getElementById('form-box').style.display = 'none';
+                          document.getElementById('view-name').textContent = val;
+                          document.getElementById('view-box').style.display = 'block';
+                        }, 40);
+                      };
+                    </script>
+                </body></html>"""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    class _CompileProvider:
+        def __init__(self, base: str):
+            self.base = base
+
+        async def complete(self, prompt: str):
+            return {
+                "workflow": {
+                    "version": "1", "id": "inline_edit", "name": "Inline Edit", "objective": "Save name inline",
+                    "parameters": {"name": {"type": "string", "required": True, "min_length": 1}},
+                    "outputs": [], "preconditions": [], "postconditions": [],
+                    "evidence": ["event 1", "event 2", "event 3", "event 4"],
+                    "risk": "write", "review_required": True,
+                    "actions": [
+                        {"id": "go", "kind": "navigate", "url": self.base + "/", "evidence": ["event 1"]},
+                        {"id": "fill_name", "kind": "fill", "selectors": [{"kind": "label", "value": "Name"}],
+                         "value": "${name}", "side_effect": False, "evidence": ["event 2"]},
+                        {"id": "save", "kind": "click", "selectors": [{"kind": "role", "role": "button", "value": "Save"}],
+                         "side_effect": True, "evidence": ["event 3"]},
+                    ],
+                },
+                "decisions": [{"action_id": "save", "explanation": "Submit inline edit.", "evidence": ["event 3", "event 4"]}],
+                "warnings": [],
+            }
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _InlineEditorHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 300)
+
+    try:
+        async def run():
+            async with async_playwright() as playwright:
+                browser = await playwright.chromium.launch()
+                try:
+                    # 1. Record valid inline save with "Alice".
+                    rec_ctx = await browser.new_context()
+                    recorder = Recorder({base}, allow_private_origins=True)
+                    await recorder.start(rec_ctx)
+                    rec_page = await rec_ctx.new_page()
+                    await rec_page.goto(base + "/")
+                    await rec_page.locator("#name").fill("Alice")
+                    await rec_page.locator("#save").click()
+                    await rec_page.wait_for_timeout(100)
+                    recording = await recorder.stop()
+
+                    # 2. Compile recording -> derives text_equals postcondition from observe event.
+                    compilation = await compile_recording(recording, _CompileProvider(base))
+
+                    # 3. Execute with different valid input -> succeeded.
+                    ok_page = await browser.new_page()
+                    ok_res = await execute(
+                        compilation.workflow,
+                        {"name": "Bob"},
+                        ok_page,
+                        allowed_origins={base},
+                        approved=True,
+                        allow_private_origins=True,
+                    )
+
+                    # 4. Execute with rejected input (element stays missing) -> uncertain.
+                    rej_page = await browser.new_page()
+                    rej_res = await execute(
+                        compilation.workflow,
+                        {"name": "REJECT"},
+                        rej_page,
+                        allowed_origins={base},
+                        approved=True,
+                        allow_private_origins=True,
+                    )
+
+                    # 5. Execute when text_equals is already true before the write -> uncertain.
+                    already_wf = compilation.workflow.model_copy(
+                        update={
+                            "actions": [
+                                Action.model_validate({"id": "go", "kind": "navigate", "url": base + "/already-shown"}),
+                                *compilation.workflow.actions[1:],
+                            ]
+                        }
+                    )
+                    already_page = await browser.new_page()
+                    already_res = await execute(
+                        already_wf,
+                        {"name": "Bob"},
+                        already_page,
+                        allowed_origins={base},
+                        approved=True,
+                        allow_private_origins=True,
+                    )
+                    return recording, compilation, ok_res, rej_res, already_res
+                finally:
+                    await browser.close()
+
+        recording, compilation, ok_res, rej_res, already_res = asyncio.run(run())
+        assert [e["kind"] for e in recording["events"]] == ["navigate", "fill", "click", "observe"]
+        assert [c.model_dump(exclude_none=True) for c in compilation.workflow.postconditions] == [
+            {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#view-name"}], "value": "${name}"}
+        ]
+        assert compilation.warnings == []
+
+        assert ok_res.status == "succeeded", ok_res.error
+
+        assert rej_res.status == "uncertain"
+        assert "write dispatched but not confirmed" in (rej_res.error or "")
+        assert "Save rejected by validation" in (rej_res.error or "")
+
+        assert already_res.status == "uncertain"
+        assert "write dispatched but not confirmed" in (already_res.error or "")
+    finally:
+        server.shutdown()
+        thread.join()
