@@ -609,11 +609,16 @@ input:disabled {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  flex-wrap: wrap;
   padding: 6px var(--s3);
   margin-bottom: var(--s4);
   background: var(--uncertain-tint);
   color: var(--uncertain);
+}
+.stale > * {
+  flex: none;
+}
+.stale > span {
+  flex: 0 1 auto;
 }
 .notice-region {
   position: fixed;

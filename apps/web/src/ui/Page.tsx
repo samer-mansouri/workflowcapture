@@ -1,7 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { hasNavigated } from '../lib/router'
 import { Link } from './Link'
 
-/** Page title and actions. Moves focus to the heading so screen readers announce the new page. */
+/**
+ * Page title and actions. After a page change, focus moves to the heading so screen readers announce it.
+ * On first load it stays at the top, so the skip link and navigation come first.
+ */
 export function PageHeader({
   title,
   documentTitle,
@@ -23,6 +27,7 @@ export function PageHeader({
     document.title = name ? `${name} | WorkflowCapture` : 'WorkflowCapture'
   }, [name])
   useEffect(() => {
+    if (!hasNavigated()) return
     if (document.activeElement === document.body || document.activeElement?.closest('nav, main')) {
       heading.current?.focus({ preventScroll: true })
     }

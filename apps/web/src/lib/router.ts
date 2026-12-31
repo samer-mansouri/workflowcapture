@@ -10,6 +10,7 @@ const listeners = new Set<() => void>()
 let blocker: ((proceed: () => void) => void) | null = null
 let currentHref = typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search
 let snapshot = read()
+let moved = false
 
 function read(): Location {
   if (typeof window === 'undefined') return { path: '/', query: new URLSearchParams() }
@@ -17,6 +18,7 @@ function read(): Location {
 }
 
 function notify() {
+  moved = true
   currentHref = window.location.pathname + window.location.search
   snapshot = read()
   listeners.forEach((listener) => listener())
@@ -51,6 +53,9 @@ export function navigate(href: string, options: { replace?: boolean; force?: boo
 export function setNavigationGuard(guard: ((proceed: () => void) => void) | null) {
   blocker = guard
 }
+
+/** Whether the person has changed page since the application loaded. */
+export const hasNavigated = () => moved
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
