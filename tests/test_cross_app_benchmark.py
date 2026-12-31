@@ -237,7 +237,7 @@ def test_observed_cross_app_artifacts_are_valid_and_free_of_credentials():
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     assert summary["totals"]["workflow_count"] == 8
     assert summary["totals"]["compile_succeeded"] == 8
-    assert summary["totals"]["total_passed_runs"] == 35
+    assert summary["totals"]["total_passed_runs"] == 40
     assert summary["totals"]["total_runs"] == 40
     assert summary["totals"]["all_invalid_rejected"] is True
     assert summary["totals"]["all_unapproved_refused"] is True
@@ -248,7 +248,7 @@ def test_observed_cross_app_artifacts_are_valid_and_free_of_credentials():
         compiled = json.loads((wf_dir / "compiled.json").read_text(encoding="utf-8"))
         wf_data = compiled["workflow"]
         wf = Workflow.model_validate(wf_data)
-        mapped = map_parameters(wf, execution_parameter_sets(wf_id, "CA04")[0])
+        mapped = map_parameters(wf, execution_parameter_sets(wf_id, "CB06")[0])
         assert wf.bind_inputs(mapped) == mapped
     raw_text = "\n".join(p.read_text(encoding="utf-8") for p in observed_root.rglob("*.json"))
     for forbidden in ("DOLI_ADMIN_PASSWORD", "ESPO_ADMIN_PASSWORD", "OPENAI_API_KEY", "sk-"):

@@ -1,72 +1,142 @@
 # WorkflowCapture
 
-WorkflowCapture turns a browser demonstration into a validated workflow with typed inputs, runs it deterministically, and reports a save as successful only when the page confirms it.
+WorkflowCapture turns one browser demonstration into a reusable, parameterized workflow. You perform a task once in a web application; WorkflowCapture records it, compiles it into a typed definition, and runs it again with new data. It reports a save as successful only when the application shows that it happened.
 
-It includes a Playwright recorder and a browser extension, a Pydantic workflow schema, an OpenAI compiler, a deterministic Playwright executor, an API with a background worker, a web application for the full lifecycle, a Neo4j and Qdrant knowledge store, and selector repair from stored evidence. To run everything, follow the [deployment guide](docs/deployment.md). Results on Dolibarr and EspoCRM, including failures, are in the [evaluation](docs/evaluation.md). The runtime accepts generic browser actions with semantic selectors, conditions, branches, and evidence. Dolibarr selectors, Compose configuration, seed scripts, and verification stay in the demo and benchmark directories.
+[![CI](https://github.com/samer-mansouri/workflowcapture/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/samer-mansouri/workflowcapture/actions/workflows/ci.yml)
+
+## Why
+
+Repetitive work in CRMs, ERPs and back-office tools often has no usable API. Recorded scripts repeat the exact values of the demonstration, break when a page changes, and usually report "done" as soon as the last click was sent. AI agents that drive a browser are flexible, but they cost a model call per step and can behave differently every time.
+
+WorkflowCapture uses a language model once, to compile the recording. The result is a definition that people can read, review and version, and it runs without a model.
+
+## How it works
 
 ```mermaid
 flowchart LR
-    A[Browser demonstration] --> B[Redacted event export]
-    B --> C[Structured compiler]
-    C --> D[Validated workflow v1]
-    D --> E[Reviewed Playwright execution]
-    E --> F[Browser evidence]
-    E --> G[Independent Dolibarr REST read-back]
+    A[Record<br/>extension or Playwright] --> B[Redacted<br/>event log]
+    B --> C[Compile<br/>LLM + validation]
+    C --> D[Review and<br/>version]
+    D --> E[Run with<br/>new inputs]
+    E --> F{Save<br/>confirmed?}
+    F -- yes --> G[succeeded]
+    F -- no --> H[uncertain]
+    E -. stale selector on a<br/>non-writing step .-> I[Repair from<br/>stored evidence]
+    I -.-> E
 ```
 
-## First Dolibarr benchmark
+- **Record.** A Chromium extension or the Python recorder captures clicks, inputs and navigation with several selectors for each element. Passwords and other sensitive fields are never recorded.
+- **Compile.** An OpenAI model proposes steps and parameters. Deterministic code checks the proposal against the recording and rejects selectors or addresses that were never observed.
+- **Review.** The web application shows the steps, parameters and warnings. Every edit creates a new version, and writes need explicit approval.
+- **Run.** A background worker executes the workflow in Chromium, restricted to the origins allowed for the project. A write is never repeated automatically.
+- **Confirm.** After a save, the worker waits for evidence such as the new record's address or the saved value on the page. Without it, the run ends as `uncertain` instead of `succeeded`.
+- **Repair.** If a selector stops matching on a step that does not write, the worker can replace it with one recorded for the same step in an earlier version.
 
-This section records the first milestone. See the [evaluation](docs/evaluation.md) for current results.
+The [architecture guide](docs/architecture.md) explains the components and the reasoning behind them.
 
-| Check | Observed result |
+![Approving a run of the compiled Dolibarr workflow](docs/images/approve-run.png)
+
+## Results
+
+The acceptance scenario signs in to Dolibarr, an open-source ERP, opens the customer form, fills in eight fields and saves. It then onboards five other customers. Every result is checked through Dolibarr's own REST API, not only through the status WorkflowCapture reports.
+
+| Check | Result |
 | --- | --- |
-| Capture | 16 events with 10 direct interactions |
-| Raw replay | 11 dispatched actions after the demo record was reset through the browser. REST confirmed the restored town. |
-| Live compilation | GPT-5.6-Luna produced 12 validated actions and six required string parameters. The compiler used 8,352 reported raw tokens and took 26.527 seconds on its successful invocation. Earlier attempts failed structured validation. |
-| Replay with new inputs | Five of five synthetic customers changed as intended. REST confirmed that the other customer records stayed unchanged on every run. |
-| Invalid input | Missing company name was rejected before browser activity. REST snapshots matched before and after. |
+| Recording | 13 clicks and inputs, 18 events |
+| Compilation | 14 steps and 9 parameters in 11 s, 8,793 tokens |
+| Five new customers | 5 of 5 stored with exactly the submitted values, 2.6 to 3.1 s each |
+| Invalid or refused actions | 6 of 6 handled correctly, no data changed |
+| Outdated selector | Repaired in the same run, one correct record |
 
-This run used one application version and one workflow. The five browser runs took 1.856 to 2.303 seconds each including action evidence and excluding model compilation. The observations cover only the seeded local data and the tested interface state. See the [recording](benchmarks/dolibarr/observed/recording.json), [live workflow](benchmarks/dolibarr/observed/live-workflow.json), and [verification report](benchmarks/dolibarr/observed/verification.json).
+The [evaluation](docs/evaluation.md) covers eight workflows on Dolibarr and EspoCRM and a third application that was not used during development, including what failed.
 
-![Native Dolibarr customer card after the demonstrated contact update](benchmarks/dolibarr/observed/customer.png)
+## Try it
 
-## Run the demo
+You need Docker with Compose, Python 3.10 or newer, and an OpenAI API key.
 
-Use Python 3.10 or newer, Docker Compose, and a local Chromium installation managed by Playwright. Start and seed the [Dolibarr demo](demo-environments/dolibarr/README.md). Then run these commands from the repository root.
+**1. Start and seed the demo application.** Follow the [Dolibarr demo guide](demo-environments/dolibarr/README.md). It leaves Dolibarr on `http://127.0.0.1:18681` and its settings in `~/.config/workflowcapture`.
+
+**2. Configure and start WorkflowCapture.**
+
+```sh
+cp .env.example .env
+for name in POSTGRES_PASSWORD NEO4J_PASSWORD QDRANT_API_KEY; do
+  sed -i "s/^$name=.*/$name=$(openssl rand -hex 24)/" .env
+done
+# Now set OPENAI_API_KEY in .env
+
+export WC_TARGET_NETWORK=workflowcapture-dolibarr_default
+export COMPOSE_FILE=compose.yml:infrastructure/deploy/compose.target-network.yml
+docker compose up -d --build --wait
+```
+
+The second Compose file lets the worker reach Dolibarr's container network. If Docker reports that the address pool overlaps, set another range in `WC_DEPLOY_SUBNET` in `.env`; ports can be changed there too.
+
+**3. Create a project** that may automate the demo application. Keep the key it prints.
+
+```sh
+docker compose exec -T api python -m workflowcapture.api.manage create-project demo-project \
+  --name "Demo project" --origin http://workflowcapture-dolibarr-app-1 --allow-private-origins
+```
+
+**4. Run the acceptance scenario.** It takes about two minutes. Add `--headed` to watch the recording.
+
+```sh
+python -m pip install -e .
+python -m playwright install chromium
+export WORKFLOWCAPTURE_PROJECT_KEY=<the printed key>
+python -m benchmarks.acceptance.run --env-file ~/.config/workflowcapture/dolibarr.env
+```
+
+The recording, the compiled workflow and the report are written to `artifacts/acceptance`.
+
+**5. Explore the result.** Open `http://127.0.0.1:18080` and connect with `demo-project` and its key. You can inspect the workflow, compare its versions, run it with your own values, and follow each run step by step.
+
+| Service | Address |
+| --- | --- |
+| Web application | `http://127.0.0.1:18080` |
+| API and OpenAPI docs | `http://127.0.0.1:18000/docs` |
+| Dolibarr demo | `http://127.0.0.1:18681` |
+
+To record your own workflow, build and load the [browser extension](docs/browser-extension.md), then import the exported recording in the web application.
+
+## Development
 
 ```sh
 python -m pip install -e '.[test]'
 python -m playwright install chromium
-python -m pytest -q
+ruff check .
+pytest -q
 
-demo_dir="$HOME/.local/share/workflowcapture-private"
-out=artifacts/dolibarr
-bench=benchmarks.dolibarr.dolibarr_benchmark
-
-python -m "$bench" capture --env-file "$demo_dir/dolibarr.env" --output-dir "$out"
-python -m "$bench" replay --env-file "$demo_dir/dolibarr.env" \
-  --recording "$out/dolibarr-recording.json"
-
-python -m "$bench" verify --env-file "$demo_dir/dolibarr.env" \
-  --api-key-file "$demo_dir/dolibarr-api-key" \
-  --workflow benchmarks/dolibarr/observed/live-workflow.json \
-  --customer "Blue Fern Studio" --approved --variant 1 \
-  --output "$out/blue-fern.json" --evidence-dir "$out/evidence"
+(cd apps/web && npm ci && npm test && npm run build)
+(cd apps/browser-extension && npm ci && npm test)
 ```
 
-Run the same verification for Cedar Quay Systems, Dune Harbor Retail, Elm Grove Materials, and Fox Meadow Works. Use an unused integer for `--variant` to make repeated runs observable. Add `--invalid` to exercise required-input rejection and compare before and after snapshots. The benchmark's `compile` command uses the original local Pi adapter; the API and the cross-application harness compile with `OPENAI_API_KEY`.
+The extension needs Node.js 22. Tests use fixtures and need no API key. Tests for PostgreSQL run when `WORKFLOWCAPTURE_TEST_POSTGRES_URL` points to an empty database.
 
-```sh
-python -m "$bench" compile --env-file "$demo_dir/dolibarr.env" \
-  --recording "$out/dolibarr-recording.json" --output "$out/live-workflow.json"
-```
+| Directory | Contents |
+| --- | --- |
+| `workflowcapture/` | Recorder, compiler, executor, API, worker, retrieval and repair |
+| `apps/web/` | React web application |
+| `apps/browser-extension/` | Manifest V3 recorder |
+| `benchmarks/` | Acceptance scenario, evaluations and their recorded results |
+| `demo-environments/` | Dolibarr and EspoCRM with synthetic data |
 
-The schema is available through `Workflow.model_json_schema()` in `workflowcapture.schema`. Deterministic tests use synthetic fixtures and require no paid model access.
+## Limitations
 
-## Scope and security
+- WorkflowCapture is a self-hosted prototype. It has project API keys but no user accounts, and one key can both create and approve a run.
+- A workflow covers one linear task. Conditions and branches exist in the schema, but the compiler does not infer them from a recording.
+- Passwords are never recorded, so sign-in steps need a password parameter added during review.
+- A save can only be confirmed if the application shows a new address or the saved values afterwards. Otherwise the run is `uncertain` and someone has to check it.
+- Repair covers non-writing steps whose element was recorded in an earlier version. It does not handle a redesigned page.
+- Recording depends on Chromium. Files, drag and drop, and content in nested frames are not recorded.
 
-- The browser recorder filters common credential fields and sensitive query parameters. Review exported content before sharing it. Screenshots may contain visible business information.
-- The runtime requires approval for workflows declared as writes and avoids retrying declared side effects. The test deployment assumes an isolated local browser context with authorized origins. It does not provide production browser containment or generic exactly-once execution.
-- A saved workflow is repaired only from stored evidence for the same step, and only for steps that do not write.
-- A save that does not change the page address, such as an EspoCRM inline edit, is reported as `uncertain` because nothing on the page confirms it.
-- One project API key can both create and approve a write run. Use separate projects where two-person approval is required.
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Deployment](docs/deployment.md)
+- [HTTP API](docs/api.md)
+- [Workflow format and execution rules](docs/workflow-contract.md)
+- [Selector repair](docs/recovery.md)
+- [Browser extension](docs/browser-extension.md) and [web application](docs/frontend.md)
+- [Evaluation](docs/evaluation.md) and [retrieval evaluation](docs/retrieval-evaluation.md)

@@ -6,7 +6,6 @@ import asyncio
 import json
 import os
 import re
-import tempfile
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Protocol
 from urllib.error import HTTPError, URLError
@@ -134,94 +133,6 @@ class OpenAICompatibleProvider:
             return payload
         except (KeyError, IndexError, TypeError) as exc:
             raise ValueError("provider response has no assistant content") from exc
-
-
-class PiProvider:
-    """Run Pi as a bounded, tool-less semantic JSON subprocess."""
-
-    def __init__(
-        self,
-        *,
-        executable: str = "pi",
-        model: str = "mirai/gpt-5.6-luna",
-        timeout: float = 90.0,
-    ) -> None:
-        self.executable = executable
-        self.model = model
-        self.timeout = timeout
-        self.usage_records: list[dict[str, Any]] = []
-
-    async def complete(self, prompt: str) -> Any:
-        args = [
-            self.executable, "--model", self.model, "--mode", "json", "--print",
-            "--no-tools", "--no-extensions", "--no-mcp", "--no-skills",
-            "--no-prompt-templates", "--no-context-files", "--no-themes",
-            "--no-session",
-        ]
-        try:
-            with tempfile.TemporaryFile() as stdin_file:
-                stdin_file.write(prompt.encode("utf-8"))
-                stdin_file.flush()
-                stdin_file.seek(0)
-                process = await asyncio.create_subprocess_exec(
-                    *args,
-                    stdin=stdin_file,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                )
-                stdout, stderr = await asyncio.wait_for(process.communicate(), self.timeout)
-        except asyncio.TimeoutError as exc:
-            process.kill()
-            await process.communicate()
-            raise TimeoutError("Pi compiler call exceeded its wall-clock bound") from exc
-        if process.returncode != 0:
-            detail = stderr.decode("utf-8", "replace")[-1000:]
-            raise RuntimeError(f"Pi compiler exited with {process.returncode}: {detail}")
-        result = _pi_final_assistant(stdout.decode("utf-8", "replace"))
-        if isinstance(result, Mapping) and isinstance(result.get("_usage"), Mapping):
-            self.usage_records.append(dict(result["_usage"]))
-        return result
-
-
-def _pi_final_assistant(output: str) -> dict[str, Any] | str:
-    """Use only final assistant message events; ignore tool and intermediate events."""
-    messages: list[tuple[Any, Any]] = []
-    for line in output.splitlines():
-        try:
-            event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(event, Mapping):
-            continue
-        message = event.get("message")
-        event_type = str(event.get("type", ""))
-        role = message.get("role") if isinstance(message, Mapping) else event.get("role")
-        if role == "assistant" and event_type == "message_end" and isinstance(message, Mapping):
-            text = _content_text(message.get("content"))
-            if text:
-                messages.append((text, message.get("usage")))
-    if not messages:
-        raise ValueError("Pi output contains no final assistant message")
-    text, usage = messages[-1]
-    try:
-        value = json.loads(_strip_json_fence(text))
-    except json.JSONDecodeError:
-        value = text
-    if isinstance(value, dict) and usage is not None:
-        value = dict(value)
-        value["_usage"] = usage
-    return value
-
-
-def _content_text(content: Any) -> str:
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        return "".join(
-            item.get("text", "") for item in content
-            if isinstance(item, Mapping) and isinstance(item.get("text"), str)
-        )
-    return ""
 
 
 def _strip_json_fence(text: str) -> str:
@@ -547,6 +458,8 @@ def _capture_implies_write(capture: Mapping[str, Any]) -> bool:
         if not isinstance(event, Mapping):
             continue
         kind = event.get("kind")
+        if kind == "observe":
+            continue
         url = event.get("url")
         if isinstance(url, str):
             parts = urlsplit(url)
@@ -904,11 +817,12 @@ def _ground_and_restore_workflow(
         if action.selectors:
             if cited:
                 if action.kind in INTERACTIVE_ACTION_KINDS:
-                    if not cited_with_selectors:
+                    interactive_cited = [entry for entry in cited_with_selectors if not _is_observation(entry[1])]
+                    if not interactive_cited:
                         raise ValueError(
                             f"action {action.id!r} ({action.kind}) must cite the recorded event containing its selectors"
                         )
-                    pool = cited_with_selectors
+                    pool = interactive_cited
                 else:
                     pool = cited_with_selectors or all_selector_events
             else:
@@ -972,10 +886,13 @@ def _ground_and_restore_workflow(
 
         # Track if this interactive action immediately triggered a UI navigation to a new URL.
         if action.kind in INTERACTIVE_ACTION_KINDS and cited:
-            last_idx = max(cited)
+            last_idx = max((idx for idx in cited if not _is_observation(events[idx - 1])), default=total_events)
             if last_idx < total_events:
                 cur_ev = events[last_idx - 1]
-                nxt_ev = events[last_idx]
+                pos = last_idx
+                while pos < total_events and _is_observation(events[pos]):
+                    pos += 1
+                nxt_ev = events[pos] if pos < total_events else None
                 if (
                     isinstance(cur_ev, Mapping)
                     and isinstance(nxt_ev, Mapping)
@@ -983,7 +900,7 @@ def _ground_and_restore_workflow(
                     and isinstance(nxt_ev.get("url"), str)
                     and nxt_ev.get("url") != cur_ev.get("url")
                 ):
-                    transitioned_to = (last_idx + 1, nxt_ev["url"])
+                    transitioned_to = (pos + 1, nxt_ev["url"])
                 else:
                     transitioned_to = None
         elif action.kind == "navigate" and cited:
@@ -1027,7 +944,15 @@ def _ground_and_restore_workflow(
         cond.selectors = restored_post
         grounded_postconditions.append(cond)
     workflow.postconditions = grounded_postconditions
-    _derive_write_url_postcondition(workflow, events, param_literals, warnings)
+    write_idx, url_warning = _derive_write_url_postcondition(workflow, events, param_literals)
+    if url_warning is None:
+        return
+    if write_idx is None or not _derive_observe_postconditions(workflow, events, write_idx, param_literals):
+        warnings.append(url_warning)
+
+
+def _is_observation(event: Any) -> bool:
+    return isinstance(event, Mapping) and event.get("kind") == "observe"
 
 
 def _find_action_event_index(
@@ -1037,8 +962,9 @@ def _find_action_event_index(
     workflow_params: Mapping[str, Any],
 ) -> int | None:
     cited = _cited_event_indices(action, len(events))
-    if cited:
-        return max(cited)
+    interactions = [idx for idx in cited if not _is_observation(events[idx - 1])]
+    if interactions:
+        return max(interactions)
     if not action.selectors:
         return None
     pool = [
@@ -1056,29 +982,33 @@ def _derive_write_url_postcondition(
     workflow: Workflow,
     events: list[Any],
     param_literals: dict[str, set[str]],
-    warnings: list[str],
-) -> None:
-    """Deterministically derive a url_template postcondition from post-write UI navigation."""
+) -> tuple[int | None, str | None]:
+    """Derive a url_template postcondition from post-write UI navigation.
+
+    Returns the final write's event index and, when no postcondition could be derived, the reason.
+    """
     last_write = next((action for action in reversed(workflow.actions) if action.side_effect), None)
     if last_write is None:
-        return
+        return None, None
     write_idx = _find_action_event_index(last_write, events, param_literals, workflow.parameters)
     if write_idx is None:
-        warnings.append(
-            "Could not derive URL postcondition: recorded event for the final write action could not be located."
+        return (
+            None,
+            "Could not derive URL postcondition: recorded event for the final write action could not be located.",
         )
-        return
     form_ev = events[write_idx - 1]
     form_url = form_ev.get("url") if isinstance(form_ev, Mapping) else None
     if not isinstance(form_url, str) or not form_url:
-        warnings.append(
-            "Could not derive URL postcondition: form URL for the final write action is missing."
+        return (
+            write_idx,
+            "Could not derive URL postcondition: form URL for the final write action is missing.",
         )
-        return
 
     ui_nav_urls: list[str] = []
     for ev in events[write_idx:]:
         if not isinstance(ev, Mapping):
+            continue
+        if ev.get("kind") == "observe":
             continue
         if ev.get("kind") != "navigate":
             break
@@ -1088,10 +1018,10 @@ def _derive_write_url_postcondition(
             ui_nav_urls.append(ev["url"])
 
     if not ui_nav_urls:
-        warnings.append(
-            "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL (no post-write UI navigation recorded)."
+        return (
+            write_idx,
+            "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL (no post-write UI navigation recorded).",
         )
-        return
 
     recorded_inputs = {
         ev["value"]
@@ -1104,12 +1034,65 @@ def _derive_write_url_postcondition(
     }
     template = derive_url_template(ui_nav_urls[-1], form_url, recorded_inputs)
     if template is None:
-        warnings.append(
-            "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL."
+        return (
+            write_idx,
+            "Could not derive URL postcondition: resulting URL cannot be told apart from the form URL.",
         )
-        return
 
     workflow.postconditions.append(Condition(kind="url_template", value=template))
+    return write_idx, None
+
+
+def _derive_observe_postconditions(
+    workflow: Workflow,
+    events: list[Any],
+    write_idx: int,
+    param_literals: Mapping[str, set[str]],
+) -> bool:
+    """Derive text_equals postconditions from saved values that appeared after the final write.
+
+    Only values entered on the page being saved count: a search term or user name from an
+    earlier page would also be displayed when the save is refused.
+    """
+    page_url = events[write_idx - 1].get("url")
+    entered: set[str] = set()
+    for ev in reversed(events[:write_idx]):
+        if not isinstance(ev, Mapping) or ev.get("url") != page_url or ev.get("kind") == "navigate":
+            break
+        if ev.get("kind") == "fill" and isinstance(ev.get("value"), str):
+            entered.add(" ".join(ev["value"].split()))
+    derived = False
+    for ev in events[write_idx:]:
+        if not isinstance(ev, Mapping):
+            continue
+        kind = ev.get("kind")
+        if kind != "observe" or ev.get("url") != page_url:
+            break
+        obs_val = ev.get("value")
+        if not isinstance(obs_val, str) or obs_val not in entered:
+            continue
+        css_selectors = [
+            Selector.model_validate(sel)
+            for sel in _event_selectors(ev)
+            if sel["kind"] == "css"
+        ]
+        if not css_selectors:
+            continue
+        matching = [
+            name for name, literals in param_literals.items()
+            if obs_val in {" ".join(literal.split()) for literal in literals}
+        ]
+        if len(matching) != 1:
+            continue
+        cond = Condition(
+            kind="text_equals",
+            selectors=[css_selectors[0]],
+            value=f"${{{matching[0]}}}",
+        )
+        if cond not in workflow.postconditions:
+            workflow.postconditions.append(cond)
+        derived = True
+    return derived
 
 
 def _ends_on_record_page(capture: Mapping[str, Any]) -> bool:
@@ -1139,6 +1122,8 @@ def _ends_on_record_page(capture: Mapping[str, Any]) -> bool:
     if nav_source == "ui":
         for ev in reversed(events[:-1]):
             if not isinstance(ev, Mapping):
+                continue
+            if ev.get("kind") == "observe":
                 continue
             if ev.get("kind") == "click":
                 return _is_clean_link(ev.get("selectors"))
@@ -1206,10 +1191,11 @@ Rules:
 - Infer required string parameters with safe ${{name}} references for user-supplied changing text in fill/select actions; do not set defaults for entity/customer/record names.
 - Explicitly classify every click, fill, and select action with "side_effect": true or false. Only clearly read-only actions (such as search/filter inputs, search/filter buttons, or read-only record navigation links) may set side_effect to false inside a "read" workflow; mark any mutating, state-changing, or doubtful interaction as side_effect: true with risk: "write" and review_required: true, and never retry an uncertain side effect (retries: 0).
 - Treat navigation_source "ui" as resulting state evidence of the preceding action, NOT an additional navigate action. Omit unrelated existing_tab context.
+- Treat "observe" events as resulting state evidence of the preceding click, NOT as actions, and never cite an "observe" event as the recorded event for a click, fill, or select action.
 - Preserve the initial explicit navigate destination, keep all navigate URLs within observed capture origins, and never interpolate parameters in a URL origin.
 - Never navigate to, wait for, assign, or assert exact equality (url_equals) with observed record-specific URLs or partial URL paths (e.g. ?socid=..., ?id=..., #Record/view/...).
 - Ground every selector in the recorded event it cites. Copy recorded selector values verbatim (including any leading icon glyphs/whitespace in role.value, or use the recorded text/css selectors). Use exact dynamic role/text selectors (parameterized the same way as the fill, e.g. ${{name}}) for business record links, and omit positional CSS alternatives on dynamic record selections. Preserve recorded selector alternatives when non-parameterized. Never invent selectors, roles, or text that were never recorded.
 - Never wait for or assert visibility of a submit/save/create/add/delete button after clicking it when a navigation or page transition follows. Only emit workflow postconditions whose target element was observed on the final recorded page; otherwise leave postconditions as [].
 - For read workflows where the recording ends on a record page and no field read was recorded, emit outputs: [] and add a warning explaining no output was recorded; never invent read_text selectors or fabricate outputs."""
 
-__all__ = ["Compilation", "OpenAICompatibleProvider", "PiProvider", "compile_recording"]
+__all__ = ["Compilation", "OpenAICompatibleProvider", "compile_recording"]

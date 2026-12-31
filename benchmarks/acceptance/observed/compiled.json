@@ -1,0 +1,502 @@
+{
+  "version": "1",
+  "id": "create-customer-dolibarr",
+  "name": "Create Customer in Dolibarr",
+  "objective": "Create a new customer in Dolibarr with all standard information fields.",
+  "parameters": {
+    "username": {
+      "type": "string",
+      "required": true,
+      "default": null,
+      "min_length": null,
+      "max_length": null,
+      "pattern": null,
+      "choices": null
+    },
+    "customer_name": {
+      "type": "string",
+      "required": true,
+      "default": null,
+      "min_length": null,
+      "max_length": null,
+      "pattern": null,
+      "choices": null
+    },
+    "alias_name": {
+      "type": "string",
+      "required": true,
+      "default": null,
+      "min_length": null,
+      "max_length": null,
+      "pattern": null,
+      "choices": null
+    },
+    "address": {
+      "type": "string",
+      "required": true,
+      "default": null,
+      "min_length": null,
+      "max_length": null,
+      "pattern": null,
+      "choices": null
+    },
+    "zipcode": {
+      "type": "string",
+      "required": true,
+      "default": null,
+      "min_length": null,
+      "max_length": null,
+      "pattern": null,
+      "choices": null
+    },
+    "town": {
+      "type": "string",
+      "required": true,
+      "default": null,
+      "min_length": null,
+      "max_length": null,
+      "pattern": null,
+      "choices": null
+    },
+    "phone": {
+      "type": "string",
+      "required": true,
+      "default": null,
+      "min_length": null,
+      "max_length": null,
+      "pattern": null,
+      "choices": null
+    },
+    "email": {
+      "type": "string",
+      "required": true,
+      "default": null,
+      "min_length": null,
+      "max_length": null,
+      "pattern": null,
+      "choices": null
+    },
+    "url": {
+      "type": "string",
+      "required": true,
+      "default": null,
+      "min_length": null,
+      "max_length": null,
+      "pattern": null,
+      "choices": null
+    }
+  },
+  "outputs": [],
+  "actions": [
+    {
+      "id": "navigate_login",
+      "kind": "navigate",
+      "selectors": null,
+      "value": null,
+      "url": "http://workflowcapture-dolibarr-app-1/",
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": false,
+      "evidence": [
+        "event 1"
+      ]
+    },
+    {
+      "id": "fill_username",
+      "kind": "fill",
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#username",
+          "role": null
+        }
+      ],
+      "value": "${username}",
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": false,
+      "evidence": [
+        "event 2"
+      ]
+    },
+    {
+      "id": "click_login",
+      "kind": "click",
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Login",
+          "role": "button"
+        },
+        {
+          "kind": "css",
+          "value": "input.button",
+          "role": null
+        }
+      ],
+      "value": null,
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": true,
+      "evidence": [
+        "event 3"
+      ]
+    },
+    {
+      "id": "click_third_parties",
+      "kind": "click",
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Third parties",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "Third parties",
+          "role": null
+        },
+        {
+          "kind": "css",
+          "value": "#mainmenua_companies",
+          "role": null
+        }
+      ],
+      "value": null,
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": false,
+      "evidence": [
+        "event 5"
+      ]
+    },
+    {
+      "id": "click_new_customer",
+      "kind": "click",
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "New Customer",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "New Customer",
+          "role": null
+        },
+        {
+          "kind": "css",
+          "value": "div.menu_contenu.menu_contenu_societe_card:nth-of-type(8) > a.vsmenu",
+          "role": null
+        }
+      ],
+      "value": null,
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": false,
+      "evidence": [
+        "event 7"
+      ]
+    },
+    {
+      "id": "fill_customer_name",
+      "kind": "fill",
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#name",
+          "role": null
+        }
+      ],
+      "value": "${customer_name}",
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": false,
+      "evidence": [
+        "event 9"
+      ]
+    },
+    {
+      "id": "fill_alias_name",
+      "kind": "fill",
+      "selectors": [
+        {
+          "kind": "label",
+          "value": "Alias name (commercial, trademark, ...)",
+          "role": null
+        },
+        {
+          "kind": "css",
+          "value": "#name_alias_input",
+          "role": null
+        }
+      ],
+      "value": "${alias_name}",
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": false,
+      "evidence": [
+        "event 10"
+      ]
+    },
+    {
+      "id": "fill_address",
+      "kind": "fill",
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#address",
+          "role": null
+        }
+      ],
+      "value": "${address}",
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": false,
+      "evidence": [
+        "event 11"
+      ]
+    },
+    {
+      "id": "fill_zipcode",
+      "kind": "fill",
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#zipcode",
+          "role": null
+        }
+      ],
+      "value": "${zipcode}",
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": false,
+      "evidence": [
+        "event 12"
+      ]
+    },
+    {
+      "id": "fill_town",
+      "kind": "fill",
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#town",
+          "role": null
+        }
+      ],
+      "value": "${town}",
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": false,
+      "evidence": [
+        "event 13"
+      ]
+    },
+    {
+      "id": "fill_phone",
+      "kind": "fill",
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#phone",
+          "role": null
+        }
+      ],
+      "value": "${phone}",
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": false,
+      "evidence": [
+        "event 14"
+      ]
+    },
+    {
+      "id": "fill_email",
+      "kind": "fill",
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#email",
+          "role": null
+        }
+      ],
+      "value": "${email}",
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": false,
+      "evidence": [
+        "event 15"
+      ]
+    },
+    {
+      "id": "fill_url",
+      "kind": "fill",
+      "selectors": [
+        {
+          "kind": "css",
+          "value": "#url",
+          "role": null
+        }
+      ],
+      "value": "${url}",
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": false,
+      "evidence": [
+        "event 16"
+      ]
+    },
+    {
+      "id": "click_create_third_party",
+      "kind": "click",
+      "selectors": [
+        {
+          "kind": "role",
+          "value": "Create third party",
+          "role": "button"
+        },
+        {
+          "kind": "css",
+          "value": "input[name=\"save\"]",
+          "role": null
+        }
+      ],
+      "value": null,
+      "url": null,
+      "output": null,
+      "depends_on": [],
+      "timeout_ms": null,
+      "retries": 0,
+      "condition": null,
+      "postcondition": null,
+      "then": null,
+      "otherwise": null,
+      "side_effect": true,
+      "evidence": [
+        "event 17"
+      ]
+    }
+  ],
+  "preconditions": [],
+  "postconditions": [
+    {
+      "kind": "url_template",
+      "selectors": null,
+      "value": "http://workflowcapture-dolibarr-app-1/societe/card.php?id=*&socid=*",
+      "variable": null
+    }
+  ],
+  "evidence": [
+    "capture event 1: navigate",
+    "capture event 2: fill",
+    "capture event 3: click",
+    "capture event 4: navigate",
+    "capture event 5: click",
+    "capture event 6: navigate",
+    "capture event 7: click",
+    "capture event 8: navigate",
+    "capture event 9: fill",
+    "capture event 10: fill",
+    "capture event 11: fill",
+    "capture event 12: fill",
+    "capture event 13: fill",
+    "capture event 14: fill",
+    "capture event 15: fill",
+    "capture event 16: fill",
+    "capture event 17: click",
+    "capture event 18: navigate"
+  ],
+  "risk": "write",
+  "review_required": true
+}

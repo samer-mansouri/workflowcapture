@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -66,6 +67,14 @@ def _workflow(base: str) -> Workflow:
             {"id": "read", "kind": "read_text", "selectors": [{"kind": "css", "value": "#output"}], "output": "message"},
         ],
     })
+
+
+def _allow_slow_pages(workflow: Workflow) -> Workflow:
+    """Give page steps a normal limit, so that only the tested condition uses the short default."""
+    for action in workflow.actions:
+        if action.kind in {"navigate", "fill", "click"}:
+            action.timeout_ms = 10_000
+    return workflow
 
 
 def test_real_browser_order_outputs_side_effects_and_evidence(loopback, tmp_path: Path):
@@ -411,6 +420,7 @@ def test_workflow_postconditions_wait_up_to_bounded_timeout(loopback, monkeypatc
     wf_fail.postconditions = [
         {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "never_arrives"}
     ]
+    _allow_slow_pages(wf_fail)
 
     async def run_fail():
         async with async_playwright() as playwright:
@@ -433,6 +443,7 @@ def test_workflow_postconditions_wait_up_to_bounded_timeout(loopback, monkeypatc
         "postconditions": [{"kind": "text_equals", "selectors": [{"kind": "css", "value": "#status"}], "value": "never_arrives"}],
         "actions": [{"id": "go", "kind": "navigate", "url": base}],
     })
+    _allow_slow_pages(wf_read_fail)
 
     async def run_read_fail():
         async with async_playwright() as playwright:
@@ -489,7 +500,7 @@ def test_write_without_postcondition_or_rejected_by_page_returns_uncertain_with_
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     base = f"http://127.0.0.1:{server.server_port}"
-    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 300)
+    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 1_000)
 
     try:
         # 1. Write workflow with NO postcondition must return 'uncertain' with 'write dispatched but not confirmed'.
@@ -518,6 +529,9 @@ def test_write_without_postcondition_or_rejected_by_page_returns_uncertain_with_
                 {"id": "save", "kind": "click", "selectors": [{"kind": "css", "value": "#save"}], "side_effect": True},
             ],
         })
+
+        _allow_slow_pages(wf_no_post)
+        _allow_slow_pages(wf_tpl)
 
         async def run_all():
             async with async_playwright() as playwright:
@@ -591,3 +605,267 @@ def test_write_without_postcondition_or_rejected_by_page_returns_uncertain_with_
     finally:
         server.shutdown()
         thread.join()
+
+
+def test_inline_save_end_to_end_observe_compile_and_execute(monkeypatch):
+    import workflowcapture.executor as executor_mod
+    from workflowcapture.compiler import compile_recording
+    from workflowcapture.recorder import Recorder
+
+    class _InlineEditorHandler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            if self.path == "/already-shown":
+                body = b"""<!doctype html><html><body>
+                    <span id="view-name">Bob</span>
+                    <div id="form-box">
+                      <label for="name">Name</label><input id="name">
+                      <button id="save" type="button">Save</button>
+                    </div>
+                    <script>
+                      document.getElementById('save').onclick = () => {};
+                    </script>
+                </body></html>"""
+            else:
+                body = b"""<!doctype html><html><body>
+                    <div id="form-box">
+                      <label for="name">Name</label><input id="name">
+                      <button id="save" type="button">Save</button>
+                      <div id="err" role="alert" style="display:none"></div>
+                    </div>
+                    <div id="view-box" style="display:none">
+                      <span id="view-name"></span>
+                    </div>
+                    <script>
+                      document.getElementById('save').onclick = () => {
+                        const val = document.getElementById('name').value.trim();
+                        if (val === 'REJECT') {
+                          const err = document.getElementById('err');
+                          err.textContent = 'Save rejected by validation';
+                          err.style.display = 'block';
+                          return;
+                        }
+                        setTimeout(() => {
+                          document.getElementById('form-box').style.display = 'none';
+                          document.getElementById('view-name').textContent = val;
+                          document.getElementById('view-box').style.display = 'block';
+                        }, 40);
+                      };
+                    </script>
+                </body></html>"""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    class _CompileProvider:
+        def __init__(self, base: str):
+            self.base = base
+
+        async def complete(self, prompt: str):
+            return {
+                "workflow": {
+                    "version": "1", "id": "inline_edit", "name": "Inline Edit", "objective": "Save name inline",
+                    "parameters": {"name": {"type": "string", "required": True, "min_length": 1}},
+                    "outputs": [], "preconditions": [], "postconditions": [],
+                    "evidence": ["event 1", "event 2", "event 3", "event 4"],
+                    "risk": "write", "review_required": True,
+                    "actions": [
+                        {"id": "go", "kind": "navigate", "url": self.base + "/", "evidence": ["event 1"]},
+                        {"id": "fill_name", "kind": "fill", "selectors": [{"kind": "label", "value": "Name"}],
+                         "value": "${name}", "side_effect": False, "evidence": ["event 2"]},
+                        {"id": "save", "kind": "click", "selectors": [{"kind": "role", "role": "button", "value": "Save"}],
+                         "side_effect": True, "evidence": ["event 3"]},
+                    ],
+                },
+                "decisions": [{"action_id": "save", "explanation": "Submit inline edit.", "evidence": ["event 3", "event 4"]}],
+                "warnings": [],
+            }
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _InlineEditorHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 1_000)
+
+    try:
+        async def run():
+            async with async_playwright() as playwright:
+                browser = await playwright.chromium.launch()
+                try:
+                    # 1. Record valid inline save with "Alice".
+                    rec_ctx = await browser.new_context()
+                    recorder = Recorder({base}, allow_private_origins=True)
+                    await recorder.start(rec_ctx)
+                    rec_page = await rec_ctx.new_page()
+                    await rec_page.goto(base + "/")
+                    await rec_page.locator("#name").fill("Alice")
+                    await rec_page.locator("#save").click()
+                    await rec_page.wait_for_timeout(100)
+                    recording = await recorder.stop()
+
+                    # 2. Compile recording -> derives text_equals postcondition from observe event.
+                    compilation = await compile_recording(recording, _CompileProvider(base))
+                    _allow_slow_pages(compilation.workflow)
+
+                    # 3. Execute with different valid input -> succeeded.
+                    ok_page = await browser.new_page()
+                    ok_res = await execute(
+                        compilation.workflow,
+                        {"name": "Bob"},
+                        ok_page,
+                        allowed_origins={base},
+                        approved=True,
+                        allow_private_origins=True,
+                    )
+
+                    # 4. Execute with rejected input (element stays missing) -> uncertain.
+                    rej_page = await browser.new_page()
+                    rej_res = await execute(
+                        compilation.workflow,
+                        {"name": "REJECT"},
+                        rej_page,
+                        allowed_origins={base},
+                        approved=True,
+                        allow_private_origins=True,
+                    )
+
+                    # 5. Execute when text_equals is already true before the write -> uncertain.
+                    already_wf = compilation.workflow.model_copy(
+                        update={
+                            "actions": [
+                                Action.model_validate(
+                                    {"id": "go", "kind": "navigate", "url": base + "/already-shown", "timeout_ms": 10_000}
+                                ),
+                                *compilation.workflow.actions[1:],
+                            ]
+                        }
+                    )
+                    already_page = await browser.new_page()
+                    already_res = await execute(
+                        already_wf,
+                        {"name": "Bob"},
+                        already_page,
+                        allowed_origins={base},
+                        approved=True,
+                        allow_private_origins=True,
+                    )
+                    return recording, compilation, ok_res, rej_res, already_res
+                finally:
+                    await browser.close()
+
+        recording, compilation, ok_res, rej_res, already_res = asyncio.run(run())
+        assert [e["kind"] for e in recording["events"]] == ["navigate", "fill", "click", "observe"]
+        assert [c.model_dump(exclude_none=True) for c in compilation.workflow.postconditions] == [
+            {"kind": "text_equals", "selectors": [{"kind": "css", "value": "#view-name"}], "value": "${name}"}
+        ]
+        assert compilation.warnings == []
+
+        assert ok_res.status == "succeeded", ok_res.error
+
+        assert rej_res.status == "uncertain"
+        assert "write dispatched but not confirmed" in (rej_res.error or "")
+        assert "Save rejected by validation" in (rej_res.error or "")
+
+        assert already_res.status == "uncertain"
+        assert "write dispatched but not confirmed" in (already_res.error or "")
+    finally:
+        server.shutdown()
+        thread.join()
+
+
+@pytest.mark.parametrize("proof", ["skipped_final_write", "variable", "hidden_text"])
+def test_weak_evidence_does_not_confirm_a_write(monkeypatch, proof):
+    import workflowcapture.executor as executor_mod
+
+    monkeypatch.setattr(executor_mod, "_DEFAULT_TIMEOUT_MS", 300)
+    save = {"id": "save", "kind": "click", "selectors": [{"kind": "css", "value": "#save"}], "side_effect": True}
+    extra: list[dict] = []
+    postconditions: list[dict] = []
+    if proof == "skipped_final_write":
+        extra = [{**save, "id": "finish", "condition": {
+            "kind": "visible", "selectors": [{"kind": "css", "value": "#never"}],
+        }}]
+    elif proof == "variable":
+        extra = [
+            {"id": "note", "kind": "assign", "output": "done", "value": "yes"},
+            {"id": "check", "kind": "assert", "condition": {"kind": "variable_equals", "variable": "done", "value": "yes"}},
+        ]
+    else:
+        postconditions = [{"kind": "text_equals", "selectors": [{"kind": "css", "value": "#hidden"}], "value": "Saved"}]
+    workflow = Workflow.model_validate({
+        "version": "1", "id": "w", "name": "w", "objective": "w", "risk": "write", "review_required": True,
+        "postconditions": postconditions,
+        "actions": [{"id": "open", "kind": "navigate", "url": "http://app.example.test/"}, save, *extra],
+    })
+    page_html = (
+        "<button id=save onclick=\"document.querySelector('#hidden').textContent='Saved'\">Save</button>"
+        "<p id=never style='display:none'>x</p><p id=hidden style='display:none'></p>"
+    )
+
+    async def run():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            with ThreadingHTTPServer(("127.0.0.1", 0), _static_page(page_html)) as server:
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+                base = f"http://127.0.0.1:{server.server_port}"
+                workflow.actions[0].url = f"{base}/"
+                _allow_slow_pages(workflow)
+                result = await execute(
+                    workflow, {}, page, allowed_origins={base}, approved=True, allow_private_origins=True
+                )
+                server.shutdown()
+            await browser.close()
+            return result
+
+    result = asyncio.run(run())
+    assert {"action_id": "save", "kind": "click", "status": "succeeded"} in result.events
+    assert result.status == "uncertain", result
+
+
+def _static_page(html: str) -> type[BaseHTTPRequestHandler]:
+    class _Page(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(html.encode())
+
+        def log_message(self, *_args):
+            pass
+
+    return _Page
+
+
+def test_step_timeout_is_named_in_the_error():
+    class _SlowPage(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            time.sleep(1)
+
+        def log_message(self, *_args):
+            pass
+
+    async def run():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            with ThreadingHTTPServer(("127.0.0.1", 0), _SlowPage) as server:
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+                base = f"http://127.0.0.1:{server.server_port}"
+                workflow = Workflow.model_validate({
+                    "version": "1", "id": "w", "name": "w", "objective": "w", "risk": "read", "review_required": False,
+                    "actions": [{"id": "open", "kind": "navigate", "url": f"{base}/", "timeout_ms": 200}],
+                })
+                result = await execute(workflow, {}, page, allowed_origins={base}, allow_private_origins=True)
+                await browser.close()
+                server.shutdown()
+            return result
+
+    result = asyncio.run(run())
+    assert result.status == "failed"
+    assert "action open failed: " in (result.error or "")
+    assert "timed out" in (result.error or "").lower() or "timeout" in (result.error or "").lower()

@@ -1,0 +1,224 @@
+{
+  "status": "succeeded",
+  "model": "gpt-4.1",
+  "duration_seconds": 5.134,
+  "usage": {
+    "prompt_tokens": 2534,
+    "completion_tokens": 886,
+    "total_tokens": 3420,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "usage_records": [
+    {
+      "prompt_tokens": 2534,
+      "completion_tokens": 886,
+      "total_tokens": 3420,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  ],
+  "workflow": {
+    "version": "1",
+    "id": "create_new_project",
+    "name": "Create New Project",
+    "objective": "Create a new project by filling out the name and identifier, then saving.",
+    "parameters": {
+      "name": {
+        "type": "string",
+        "required": true
+      },
+      "identifier": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "outputs": [],
+    "actions": [
+      {
+        "id": "navigate_home",
+        "kind": "navigate",
+        "url": "http://127.0.0.1:18683/",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 2"
+        ]
+      },
+      {
+        "id": "click_new_project",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "New project",
+            "role": "link"
+          },
+          {
+            "kind": "text",
+            "value": "New project"
+          },
+          {
+            "kind": "css",
+            "value": "div.page-header > ul > li:nth-of-type(1) > a.js-modal-medium"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 3"
+        ]
+      },
+      {
+        "id": "fill_name",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Name"
+          },
+          {
+            "kind": "css",
+            "value": "#form-name"
+          }
+        ],
+        "value": "${name}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 4"
+        ]
+      },
+      {
+        "id": "fill_identifier",
+        "kind": "fill",
+        "selectors": [
+          {
+            "kind": "label",
+            "value": "Identifier"
+          },
+          {
+            "kind": "css",
+            "value": "#form-identifier"
+          }
+        ],
+        "value": "${identifier}",
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": false,
+        "evidence": [
+          "event 5"
+        ]
+      },
+      {
+        "id": "click_save",
+        "kind": "click",
+        "selectors": [
+          {
+            "kind": "role",
+            "value": "Save",
+            "role": "button"
+          },
+          {
+            "kind": "text",
+            "value": "Save"
+          },
+          {
+            "kind": "css",
+            "value": "button.btn.btn-blue"
+          }
+        ],
+        "depends_on": [],
+        "retries": 0,
+        "side_effect": true,
+        "evidence": [
+          "event 6"
+        ]
+      }
+    ],
+    "preconditions": [],
+    "postconditions": [
+      {
+        "kind": "url_template",
+        "value": "http://127.0.0.1:18683/project/*"
+      }
+    ],
+    "evidence": [
+      "capture event 1: navigate",
+      "capture event 2: navigate",
+      "capture event 3: click",
+      "capture event 4: fill",
+      "capture event 5: fill",
+      "capture event 6: click",
+      "capture event 7: navigate"
+    ],
+    "risk": "write",
+    "review_required": true
+  },
+  "decisions": [
+    {
+      "explanation": "The workflow begins by navigating to the home page, as recorded in the first explicit 'native' navigation event.",
+      "action_id": "navigate_home",
+      "evidence": [
+        "event 2"
+      ]
+    },
+    {
+      "explanation": "Clicking the 'New project' link initiates the project creation process; this is a state-changing action.",
+      "action_id": "click_new_project",
+      "evidence": [
+        "event 3"
+      ]
+    },
+    {
+      "explanation": "The workflow fills the 'Name' field for the new project. The value is parameterized for user input.",
+      "action_id": "fill_name",
+      "evidence": [
+        "event 4"
+      ]
+    },
+    {
+      "explanation": "The workflow fills the 'Identifier' field for the new project, also parameterized.",
+      "action_id": "fill_identifier",
+      "evidence": [
+        "event 5"
+      ]
+    },
+    {
+      "explanation": "Clicking the 'Save' button submits the form, creating the project. This is a state-changing action.",
+      "action_id": "click_save",
+      "evidence": [
+        "event 6"
+      ]
+    },
+    {
+      "explanation": "Navigation to the project page after saving was observed via navigation_source 'ui', which confirms the result, but does not require an additional navigate action.",
+      "evidence": [
+        "event 7"
+      ]
+    }
+  ],
+  "warnings": [
+    "No field reads were recorded on the project record page at the end of the recording, so no outputs are defined."
+  ],
+  "error": null
+}

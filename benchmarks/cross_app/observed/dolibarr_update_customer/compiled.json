@@ -1,13 +1,13 @@
 {
   "status": "succeeded",
   "model": "gpt-4.1",
-  "duration_seconds": 9.377,
+  "duration_seconds": 9.736,
   "usage": {
-    "prompt_tokens": 3197,
-    "completion_tokens": 1750,
-    "total_tokens": 4947,
+    "prompt_tokens": 3236,
+    "completion_tokens": 1910,
+    "total_tokens": 5146,
     "prompt_tokens_details": {
-      "cached_tokens": 0,
+      "cached_tokens": 1792,
       "audio_tokens": 0
     },
     "completion_tokens_details": {
@@ -19,11 +19,11 @@
   },
   "usage_records": [
     {
-      "prompt_tokens": 3197,
-      "completion_tokens": 1750,
-      "total_tokens": 4947,
+      "prompt_tokens": 3236,
+      "completion_tokens": 1910,
+      "total_tokens": 5146,
       "prompt_tokens_details": {
-        "cached_tokens": 0,
+        "cached_tokens": 1792,
         "audio_tokens": 0
       },
       "completion_tokens_details": {
@@ -36,9 +36,9 @@
   ],
   "workflow": {
     "version": "1",
-    "id": "update_company_fields_dolibarr",
-    "name": "Update company address, zipcode, town, phone, and email in Dolibarr",
-    "objective": "Update the address, zipcode, town, phone, and email for a company in Dolibarr, identified by company name.",
+    "id": "update_company_address",
+    "name": "Update Company Address in Dolibarr",
+    "objective": "Update the address, zipcode, town, phone, and email for a specific company in Dolibarr, identified by its name.",
     "parameters": {
       "name": {
         "type": "string",
@@ -68,7 +68,7 @@
     "outputs": [],
     "actions": [
       {
-        "id": "navigate_to_companies_list",
+        "id": "navigate_to_company_list",
         "kind": "navigate",
         "url": "http://127.0.0.1:18681/societe/list.php",
         "depends_on": [],
@@ -79,7 +79,7 @@
         ]
       },
       {
-        "id": "fill_search_name",
+        "id": "fill_search_company_name",
         "kind": "fill",
         "selectors": [
           {
@@ -88,7 +88,9 @@
           }
         ],
         "value": "${name}",
-        "depends_on": [],
+        "depends_on": [
+          "navigate_to_company_list"
+        ],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -104,7 +106,9 @@
             "value": "button[name=\"button_search_x\"]"
           }
         ],
-        "depends_on": [],
+        "depends_on": [
+          "fill_search_company_name"
+        ],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -112,15 +116,21 @@
         ]
       },
       {
-        "id": "click_company_from_results",
+        "id": "click_company_link",
         "kind": "click",
         "selectors": [
           {
             "kind": "text",
             "value": "${name}"
+          },
+          {
+            "kind": "css",
+            "value": "a[data-params=\"{\\\"id\\\":\\\"183\\\",\\\"objecttype\\\":\\\"societe\\\",\\\"option\\\":\\\"\\\",\\\"nofetch\\\":1}\"]"
           }
         ],
-        "depends_on": [],
+        "depends_on": [
+          "click_search_button"
+        ],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -128,7 +138,7 @@
         ]
       },
       {
-        "id": "click_modify_button",
+        "id": "click_modify_link",
         "kind": "click",
         "selectors": [
           {
@@ -145,7 +155,9 @@
             "value": "a.butAction:nth-of-type(2)"
           }
         ],
-        "depends_on": [],
+        "depends_on": [
+          "click_company_link"
+        ],
         "retries": 0,
         "side_effect": false,
         "evidence": [
@@ -153,7 +165,7 @@
         ]
       },
       {
-        "id": "fill_address_field",
+        "id": "fill_address",
         "kind": "fill",
         "selectors": [
           {
@@ -162,7 +174,9 @@
           }
         ],
         "value": "${address}",
-        "depends_on": [],
+        "depends_on": [
+          "click_modify_link"
+        ],
         "retries": 0,
         "side_effect": true,
         "evidence": [
@@ -170,7 +184,7 @@
         ]
       },
       {
-        "id": "fill_zipcode_field",
+        "id": "fill_zipcode",
         "kind": "fill",
         "selectors": [
           {
@@ -179,7 +193,9 @@
           }
         ],
         "value": "${zipcode}",
-        "depends_on": [],
+        "depends_on": [
+          "fill_address"
+        ],
         "retries": 0,
         "side_effect": true,
         "evidence": [
@@ -187,7 +203,7 @@
         ]
       },
       {
-        "id": "fill_town_field",
+        "id": "fill_town",
         "kind": "fill",
         "selectors": [
           {
@@ -196,7 +212,9 @@
           }
         ],
         "value": "${town}",
-        "depends_on": [],
+        "depends_on": [
+          "fill_zipcode"
+        ],
         "retries": 0,
         "side_effect": true,
         "evidence": [
@@ -204,7 +222,7 @@
         ]
       },
       {
-        "id": "fill_phone_field",
+        "id": "fill_phone",
         "kind": "fill",
         "selectors": [
           {
@@ -213,7 +231,9 @@
           }
         ],
         "value": "${phone}",
-        "depends_on": [],
+        "depends_on": [
+          "fill_town"
+        ],
         "retries": 0,
         "side_effect": true,
         "evidence": [
@@ -221,7 +241,7 @@
         ]
       },
       {
-        "id": "fill_email_field",
+        "id": "fill_email",
         "kind": "fill",
         "selectors": [
           {
@@ -230,7 +250,9 @@
           }
         ],
         "value": "${email}",
-        "depends_on": [],
+        "depends_on": [
+          "fill_phone"
+        ],
         "retries": 0,
         "side_effect": true,
         "evidence": [
@@ -251,7 +273,9 @@
             "value": "input[name=\"save\"]"
           }
         ],
-        "depends_on": [],
+        "depends_on": [
+          "fill_email"
+        ],
         "retries": 0,
         "side_effect": true,
         "evidence": [
@@ -289,85 +313,91 @@
   },
   "decisions": [
     {
-      "explanation": "The workflow starts with navigating directly to the companies list, as seen in the second event. The initial navigation event is a context transition, not a workflow-relevant user action.",
-      "action_id": "navigate_to_companies_list",
+      "explanation": "Recorded navigation to the company list page; only this target is preserved since it is in-origin and observed as the initial company management screen.",
+      "action_id": "navigate_to_company_list",
       "evidence": [
         "event 2"
       ]
     },
     {
-      "explanation": "Filling in the search field with the company name is necessary to filter results to the target company. The selector is directly from the event.",
-      "action_id": "fill_search_name",
+      "explanation": "Fill on company search uses the recorded selector and is parameterized as company name (${name}). Marked as side_effect=false since filter/search does not mutate data.",
+      "action_id": "fill_search_company_name",
       "evidence": [
         "event 3"
       ]
     },
     {
-      "explanation": "Clicking the search button executes the search/filter. This is a typical read-only action and not a side effect.",
+      "explanation": "Search button click initiates the company search. As it is a search/filter, side_effect is false.",
       "action_id": "click_search_button",
       "evidence": [
         "event 4"
       ]
     },
     {
-      "explanation": "The company is selected from the filtered results. Since the selector matches the company name and the action simply navigates to the company details, this is a read-only action with no side effect.",
-      "action_id": "click_company_from_results",
+      "explanation": "Company selection uses the recorded text and CSS selector. The selector is parameterized (${name}) for dynamic selection. As this loads the company record, side_effect is false.",
+      "action_id": "click_company_link",
       "evidence": [
         "event 6"
       ]
     },
     {
-      "explanation": "The modify button is clicked to open the edit interface; this generally triggers no state change yet and can be considered read-only.",
-      "action_id": "click_modify_button",
+      "explanation": "Clicking the 'MODIFY' link to open editing mode uses the exact recorded selectors and is not a mutation yet (just navigation). side_effect is false.",
+      "action_id": "click_modify_link",
       "evidence": [
         "event 8"
       ]
     },
     {
-      "explanation": "Filling the address field with the parameterized value updates the entity and represents a write operation.",
-      "action_id": "fill_address_field",
+      "explanation": "Filling the company address is a mutating action and so is side_effect: true. Takes parameter ${address}.",
+      "action_id": "fill_address",
       "evidence": [
         "event 10"
       ]
     },
     {
-      "explanation": "Filling the zipcode field is also a write action, using a required parameter and the observed selector.",
-      "action_id": "fill_zipcode_field",
+      "explanation": "Filling the company zipcode is a mutating action and parameterized (${zipcode}), side_effect: true.",
+      "action_id": "fill_zipcode",
       "evidence": [
         "event 11"
       ]
     },
     {
-      "explanation": "Filling the town field follows the same pattern as the previous fill actions and is a write.",
-      "action_id": "fill_town_field",
+      "explanation": "Filling the town uses the recorded selector and is parameterized (${town}), side_effect: true.",
+      "action_id": "fill_town",
       "evidence": [
         "event 12"
       ]
     },
     {
-      "explanation": "Filling the phone field is a write using the selector and a parameter.",
-      "action_id": "fill_phone_field",
+      "explanation": "Filling the phone uses the recorded selector and is parameterized (${phone}), side_effect: true.",
+      "action_id": "fill_phone",
       "evidence": [
         "event 13"
       ]
     },
     {
-      "explanation": "Filling the email field is another write with a required parameter.",
-      "action_id": "fill_email_field",
+      "explanation": "Filling the email uses the recorded selector and is parameterized (${email}), side_effect: true.",
+      "action_id": "fill_email",
       "evidence": [
         "event 14"
       ]
     },
     {
-      "explanation": "Clicking the save button submits the form and enacts the changes, which is a side effect and must mark the workflow as write and require review.",
+      "explanation": "Saving the changes is a mutating action (side_effect: true), uses recorded role and CSS selector for the save button. No retry is permitted for uncertain side effects.",
       "action_id": "click_save_button",
       "evidence": [
         "event 15"
       ]
+    },
+    {
+      "explanation": "No outputs were recorded as being read from the final page; outputs are therefore left empty.",
+      "evidence": [
+        "event 17"
+      ]
     }
   ],
   "warnings": [
-    "No output fields were explicitly read or captured after updating the company, so outputs are left empty."
+    "No outputs were captured as being read from the final page. The workflow ends after the Save action; no read or extraction was recorded."
   ],
   "error": null
 }

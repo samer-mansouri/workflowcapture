@@ -1,0 +1,130 @@
+{
+  "workflow_id": "kanboard_find_task",
+  "category": "find_task",
+  "risk": "read",
+  "compile_status": "succeeded",
+  "compile_error": null,
+  "passed_runs": 3,
+  "total_runs": 3,
+  "success_rate": 1.0,
+  "invalid_input_check": {
+    "status": "failed",
+    "error": "missing required input: status_and_name",
+    "rejected_before_browser_activity": true,
+    "duration_seconds": 0.0
+  },
+  "unapproved_write_check": {
+    "applicable": false,
+    "note": "Read workflow executes with approved=False",
+    "refused_before_browser_activity": null
+  },
+  "rejected_by_application_check": {
+    "applicable": false,
+    "note": "Read workflow has no write rejection case",
+    "passed": null
+  },
+  "runs": [
+    {
+      "run": 1,
+      "inputs": {
+        "status_and_name": "HeldOut Lookup Task 01",
+        "task_name": "HeldOut Lookup Task 01"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 6,
+      "final_url": "http://127.0.0.1:18683/task/7",
+      "expected_url": "http://127.0.0.1:18683/task/7",
+      "url_matches_target": true,
+      "duration_seconds": 0.764,
+      "passed": true,
+      "target_key": "HeldOut Lookup Task 01",
+      "expected": {
+        "title": "HeldOut Lookup Task 01"
+      },
+      "before": {
+        "title": "HeldOut Lookup Task 01",
+        "description": "Seed lookup description 01",
+        "time_estimated": "2"
+      },
+      "after": {
+        "title": "HeldOut Lookup Task 01",
+        "description": "Seed lookup description 01",
+        "time_estimated": "2"
+      },
+      "changed": false,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
+    },
+    {
+      "run": 2,
+      "inputs": {
+        "status_and_name": "HeldOut Lookup Task 02",
+        "task_name": "HeldOut Lookup Task 02"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 6,
+      "final_url": "http://127.0.0.1:18683/task/8",
+      "expected_url": "http://127.0.0.1:18683/task/8",
+      "url_matches_target": true,
+      "duration_seconds": 0.549,
+      "passed": true,
+      "target_key": "HeldOut Lookup Task 02",
+      "expected": {
+        "title": "HeldOut Lookup Task 02"
+      },
+      "before": {
+        "title": "HeldOut Lookup Task 02",
+        "description": "Seed lookup description 02",
+        "time_estimated": "2"
+      },
+      "after": {
+        "title": "HeldOut Lookup Task 02",
+        "description": "Seed lookup description 02",
+        "time_estimated": "2"
+      },
+      "changed": false,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
+    },
+    {
+      "run": 3,
+      "inputs": {
+        "status_and_name": "HeldOut Lookup Task 03",
+        "task_name": "HeldOut Lookup Task 03"
+      },
+      "executor_status": "succeeded",
+      "executor_error": null,
+      "outputs": {},
+      "events_count": 6,
+      "final_url": "http://127.0.0.1:18683/task/9",
+      "expected_url": "http://127.0.0.1:18683/task/9",
+      "url_matches_target": true,
+      "duration_seconds": 0.414,
+      "passed": true,
+      "target_key": "HeldOut Lookup Task 03",
+      "expected": {
+        "title": "HeldOut Lookup Task 03"
+      },
+      "before": {
+        "title": "HeldOut Lookup Task 03",
+        "description": "Seed lookup description 03",
+        "time_estimated": "2"
+      },
+      "after": {
+        "title": "HeldOut Lookup Task 03",
+        "description": "Seed lookup description 03",
+        "time_estimated": "2"
+      },
+      "changed": false,
+      "matches_expected": true,
+      "unrelated_records_unchanged": true,
+      "unrelated_diffs": []
+    }
+  ]
+}

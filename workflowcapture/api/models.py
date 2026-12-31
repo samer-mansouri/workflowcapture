@@ -23,7 +23,7 @@ class ReadyResponse(StrictAPIModel):
 
 
 class RawEvent(StrictAPIModel):
-    kind: Literal["navigate", "click", "fill", "select"]
+    kind: Literal["navigate", "click", "fill", "select", "observe"]
     url: str = Field(min_length=1, max_length=8192)
     timestamp: float | int
     selectors: list[Selector] | None = Field(default=None, max_length=50)
