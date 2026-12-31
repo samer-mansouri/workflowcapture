@@ -108,11 +108,6 @@ a:hover {
   color: var(--petrol-950);
 }
 code,
-.mono {
-  font-family: var(--mono);
-  font-size: 0.93em;
-  overflow-wrap: anywhere;
-}
 button,
 input,
 select,
@@ -564,10 +559,6 @@ input:disabled {
 .message-warning {
   border-color: var(--uncertain-mid);
   background: var(--uncertain-tint);
-}
-.message-success {
-  border-color: var(--confirmed);
-  background: var(--confirmed-tint);
 }
 .message + .message,
 .message-gap {

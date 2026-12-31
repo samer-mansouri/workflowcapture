@@ -165,10 +165,6 @@ export function describeEvent(event: RawRecordingEvent): Fragment[] {
   }
 }
 
-export function plainText(fragments: Fragment[]): string {
-  return fragments.map((fragment) => fragment.text).join('')
-}
-
 /** Parameters in the order the steps use them. Storage order is alphabetical noise to a reader. */
 export function orderedParameters(definition: Definition): Array<[string, Parameter]> {
   const parameters = definition.parameters || {}

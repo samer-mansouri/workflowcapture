@@ -19,7 +19,7 @@ export function Message({
   children,
   role,
 }: {
-  tone: 'error' | 'warning' | 'info' | 'success'
+  tone: 'error' | 'warning' | 'info'
   title?: ReactNode
   children?: ReactNode
   role?: 'alert' | 'status' | 'note'
