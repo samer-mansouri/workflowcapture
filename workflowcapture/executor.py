@@ -650,7 +650,10 @@ async def execute(
                                 if isinstance(callback_result, Awaitable):
                                     await callback_result
                     if attempt + 1 == attempts:
-                        raise _ExecutionError(f"action {action.id} failed: {exc}") from exc
+                        reason = str(exc) or (
+                            f"timed out after {timeout_ms} ms" if isinstance(exc, asyncio.TimeoutError) else type(exc).__name__
+                        )
+                        raise _ExecutionError(f"action {action.id} failed: {reason}") from exc
             done = {"action_id": action.id, "kind": action.kind, "status": "succeeded"}
             events.append(done)
             write = last_write()
