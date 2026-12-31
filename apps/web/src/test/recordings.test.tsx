@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { act } from 'react'
 import { describe, expect, it } from 'vitest'
-import { click, customer, field, fill, has, lastCall, on, open, page, posts, saved, serveWorkflows, settle, text } from './harness'
+import { click, customer, field, fill, has, lastCall, on, open, page, posts, report, saved, serveWorkflows, settle, text } from './harness'
 
 const raw = {
   id: 'raw-1', recording_id: 'rec-1', version: '1', name: 'New customer', event_count: 2, size_bytes: 900,
@@ -58,6 +58,7 @@ describe('recordings', () => {
     expect(lastCall().body).toEqual({ use_retrieval: true, retrieval_limit: 5 })
     expect(text()).toContain('Check the confirmation')
     expect(text()).toContain('1,234')
+    expect(text()).not.toContain('Does this workflow sign in?')
     await openDisclosure('1 decision')
     expect(text()).toContain('Treated as a save')
 
@@ -75,6 +76,15 @@ describe('recordings', () => {
     await click('Save workflow')
     expect(window.location.pathname).toBe('/workflows/create-customer')
     expect(text()).toContain('Saved version 1. Its steps could not be added to Step search: graph offline')
+  })
+
+  it('points out that a draft without a secret input cannot sign in', async () => {
+    serveWorkflows()
+    on('GET', '/v1/recordings/raw/:id', { body: raw })
+    on('POST', '/v1/recordings/:id/compile', { body: { ...compiled, definition: report } })
+    await open('/recordings/raw-1')
+    await click('Compile')
+    expect(text()).toContain('Passwords are never recorded')
   })
 
   it('says when no compiler is set up and keeps the recording', async () => {

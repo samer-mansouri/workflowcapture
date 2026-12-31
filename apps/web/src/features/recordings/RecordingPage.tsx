@@ -4,7 +4,7 @@ import { describeEvent, formatSelector } from '../../lib/describe'
 import { locateErrors } from '../../lib/edit'
 import { formatBytes, formatDateTime, formatDuration, humanize, plural, shortId } from '../../lib/format'
 import { navigate, paths } from '../../lib/router'
-import { REDACTED } from '../../lib/sensitive'
+import { isSensitiveName, REDACTED } from '../../lib/sensitive'
 import { useNotify, useResource, useSession } from '../../lib/session'
 import type { CompileRequest, CompileResponse, Definition, RawRecording, RawRecordingEvent, Workflow } from '../../lib/types'
 import { useWorkflows } from '../../lib/workflows'
@@ -240,6 +240,7 @@ function DraftReview({
     }
   }
 
+  const hasSecret = Object.keys(draft.parameters || {}).some(isSensitiveName)
   const usage = Object.entries(compiled.usage || {}).filter(([, value]) => typeof value === 'number')
   return (
     <>
@@ -252,6 +253,14 @@ function DraftReview({
               <li key={index}>{warning}</li>
             ))}
           </ul>
+        </Message>
+      )}
+      {!hasSecret && (
+        <Message tone="info" title="Does this workflow sign in?">
+          <p>
+            Passwords are never recorded, so the draft has no step for one. Add an input such as{' '}
+            <code>account_password</code> and a step that enters it before the sign-in button.
+          </p>
         </Message>
       )}
       <div className="message-gap">
